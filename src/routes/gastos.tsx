@@ -34,13 +34,16 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { currency, longDate, todayISO } from "@/lib/format";
-import { moldCostPerCopy, projectExpenses, uid, useStore } from "@/lib/store";
+import { moldCostPerCopy, projectExpenses, projectLabor, uid, useStore } from "@/lib/store";
 import {
   ALL_CATEGORIES,
+  LABOR_ROLES,
   PRODUCTION_STAGES,
   UNITS,
   categoriesFor,
   type Expense,
+  type LaborEntry,
+  type LaborRole,
   type ProductionStage,
   type Unit,
 } from "@/lib/types";
@@ -332,6 +335,9 @@ function CostosPage() {
           </div>
         </CardContent>
       </Card>
+
+      <LaborSection />
+
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
