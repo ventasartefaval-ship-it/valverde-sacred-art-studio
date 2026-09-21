@@ -67,7 +67,7 @@ export function whatsAppLink(phone: string, message?: string) {
 
 export interface WhatsAppOutbox {
   clientId: string;
-  projectId?: string;
+  projectId?: string | undefined;
   template: WhatsAppTemplateId;
   message: string;
   createdAt: string;

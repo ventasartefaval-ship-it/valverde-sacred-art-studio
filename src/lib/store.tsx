@@ -576,7 +576,7 @@ export interface CashFlowResult extends CashFlowRange {
     concept: string;
     kind: "Ingreso" | "Egreso";
     amount: number;
-    code?: string;
+    code?: string | undefined;
   }[];
 }
 

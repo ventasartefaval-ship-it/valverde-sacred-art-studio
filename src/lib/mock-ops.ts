@@ -121,7 +121,7 @@ export const mockPurchases: Purchase[] = [
 export function buildSteps(
   projectId: string,
   workType: WorkType,
-  options?: { done?: number; inProgress?: boolean; startDate?: string; responsible?: string },
+  options?: { done?: number; inProgress?: boolean; startDate?: string | undefined; responsible?: string },
 ): ProductionStep[] {
   const names = STAGE_TEMPLATES[workType] ?? STAGE_TEMPLATES.Otro;
   const done = options?.done ?? 0;
@@ -200,13 +200,16 @@ export const mockDeliveries: Record<string, DeliveryRecord> = {
 
 /** Añade códigos automáticos y el acta de entrega a las obras de ejemplo. */
 export function withProjectOps(projects: Project[]): Project[] {
-  return projects.map((p, index) => ({
+  return projects.map((p, index) => {
+    const delivery = p.delivery ?? mockDeliveries[p.id];
+    return {
     ...p,
     code: p.code ?? `PRO-2026-${String(index + 1).padStart(4, "0")}`,
-    delivery: p.delivery ?? mockDeliveries[p.id],
+    ...(delivery ? { delivery } : {}),
     payments: (p.payments ?? []).map((x, i) => ({
       ...x,
       code: x.code ?? `PAG-2026-${String(index * 10 + i + 1).padStart(4, "0")}`,
     })),
-  }));
+    };
+  });
 }

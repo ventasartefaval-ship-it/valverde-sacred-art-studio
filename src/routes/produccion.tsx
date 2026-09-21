@@ -108,7 +108,7 @@ function ProduccionPage() {
 
   if (!project) {
     return (
-      <AppShell>
+      <AppShell title="Órdenes de trabajo">
         <p className="text-muted-foreground">Aún no hay obras registradas.</p>
       </AppShell>
     );
