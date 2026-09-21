@@ -16,6 +16,8 @@ import { Route as GastosRouteImport } from './routes/gastos'
 import { Route as InventarioRouteImport } from './routes/inventario'
 import { Route as ModelosRouteImport } from './routes/modelos'
 import { Route as MoldesRouteImport } from './routes/moldes'
+import { Route as ProduccionRouteImport } from './routes/produccion'
+import { Route as ProveedoresRouteImport } from './routes/proveedores'
 import { Route as ProyectosRouteImport } from './routes/proyectos'
 import { Route as RentabilidadRouteImport } from './routes/rentabilidad'
 import { Route as ValverdeIaRouteImport } from './routes/valverde-ia'
@@ -56,6 +58,16 @@ const MoldesRoute = MoldesRouteImport.update({
   path: '/moldes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProduccionRoute = ProduccionRouteImport.update({
+  id: '/produccion',
+  path: '/produccion',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProveedoresRoute = ProveedoresRouteImport.update({
+  id: '/proveedores',
+  path: '/proveedores',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProyectosRoute = ProyectosRouteImport.update({
   id: '/proyectos',
   path: '/proyectos',
@@ -85,6 +97,8 @@ export interface FileRoutesByFullPath {
   '/inventario': typeof InventarioRoute
   '/modelos': typeof ModelosRoute
   '/moldes': typeof MoldesRoute
+  '/produccion': typeof ProduccionRoute
+  '/proveedores': typeof ProveedoresRoute
   '/proyectos': typeof ProyectosRoute
   '/rentabilidad': typeof RentabilidadRoute
   '/valverde-ia': typeof ValverdeIaRoute
@@ -98,6 +112,8 @@ export interface FileRoutesByTo {
   '/inventario': typeof InventarioRoute
   '/modelos': typeof ModelosRoute
   '/moldes': typeof MoldesRoute
+  '/produccion': typeof ProduccionRoute
+  '/proveedores': typeof ProveedoresRoute
   '/proyectos': typeof ProyectosRoute
   '/rentabilidad': typeof RentabilidadRoute
   '/valverde-ia': typeof ValverdeIaRoute
@@ -112,6 +128,8 @@ export interface FileRoutesById {
   '/inventario': typeof InventarioRoute
   '/modelos': typeof ModelosRoute
   '/moldes': typeof MoldesRoute
+  '/produccion': typeof ProduccionRoute
+  '/proveedores': typeof ProveedoresRoute
   '/proyectos': typeof ProyectosRoute
   '/rentabilidad': typeof RentabilidadRoute
   '/valverde-ia': typeof ValverdeIaRoute
@@ -127,6 +145,8 @@ export interface FileRouteTypes {
     | '/inventario'
     | '/modelos'
     | '/moldes'
+    | '/produccion'
+    | '/proveedores'
     | '/proyectos'
     | '/rentabilidad'
     | '/valverde-ia'
@@ -140,6 +160,8 @@ export interface FileRouteTypes {
     | '/inventario'
     | '/modelos'
     | '/moldes'
+    | '/produccion'
+    | '/proveedores'
     | '/proyectos'
     | '/rentabilidad'
     | '/valverde-ia'
@@ -153,6 +175,8 @@ export interface FileRouteTypes {
     | '/inventario'
     | '/modelos'
     | '/moldes'
+    | '/produccion'
+    | '/proveedores'
     | '/proyectos'
     | '/rentabilidad'
     | '/valverde-ia'
@@ -167,6 +191,8 @@ export interface RootRouteChildren {
   InventarioRoute: typeof InventarioRoute
   ModelosRoute: typeof ModelosRoute
   MoldesRoute: typeof MoldesRoute
+  ProduccionRoute: typeof ProduccionRoute
+  ProveedoresRoute: typeof ProveedoresRoute
   ProyectosRoute: typeof ProyectosRoute
   RentabilidadRoute: typeof RentabilidadRoute
   ValverdeIaRoute: typeof ValverdeIaRoute
@@ -224,6 +250,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MoldesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/produccion': {
+      id: '/produccion'
+      path: '/produccion'
+      fullPath: '/produccion'
+      preLoaderRoute: typeof ProduccionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/proveedores': {
+      id: '/proveedores'
+      path: '/proveedores'
+      fullPath: '/proveedores'
+      preLoaderRoute: typeof ProveedoresRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/proyectos': {
       id: '/proyectos'
       path: '/proyectos'
@@ -263,6 +303,8 @@ const rootRouteChildren: RootRouteChildren = {
   InventarioRoute: InventarioRoute,
   ModelosRoute: ModelosRoute,
   MoldesRoute: MoldesRoute,
+  ProduccionRoute: ProduccionRoute,
+  ProveedoresRoute: ProveedoresRoute,
   ProyectosRoute: ProyectosRoute,
   RentabilidadRoute: RentabilidadRoute,
   ValverdeIaRoute: ValverdeIaRoute,
