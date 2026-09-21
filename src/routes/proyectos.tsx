@@ -597,9 +597,15 @@ function ProyectosPage() {
                 <Label>Molde utilizado (amortización)</Label>
                 <Select
                   value={editing.moldId ?? "ninguno"}
-                  onValueChange={(v) =>
-                    setEditing({ ...editing, moldId: v === "ninguno" ? undefined : v })
-                  }
+                  onValueChange={(v) => {
+                    if (v === "ninguno") {
+                      const { moldId: _drop, ...rest } = editing;
+                      setEditing(rest);
+                    } else {
+                      setEditing({ ...editing, moldId: v });
+                    }
+                  }}
+
                 >
                   <SelectTrigger className="w-full">
                     <SelectValue />
