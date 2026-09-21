@@ -1,9 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
+  AlertTriangle,
   ArrowUpRight,
   CalendarClock,
+  CalendarX,
   CircleDollarSign,
   FileText,
+  HandCoins,
   Hammer,
   MessageCircle,
   Receipt,
@@ -130,16 +133,17 @@ function Dashboard() {
           hint="Pagos recibidos este mes"
         />
         <Metric
-          label="Gastos del mes"
-          value={currency(m.expensesMonth)}
+          label="Costos del mes"
+          value={currency(m.costsMonth)}
           icon={TrendingDown}
           tone="danger"
+          hint={`Materiales ${currency(m.expensesMonth)} · mano de obra ${currency(m.laborMonth)}`}
         />
         <Metric
-          label="Ganancia estimada del mes"
+          label="Utilidad estimada del mes"
           value={currency(m.netProfit)}
           icon={CircleDollarSign}
-          hint="Ingresos menos gastos del mes"
+          hint="Cobros menos costos y comisiones del mes"
         />
         <Metric
           label="Proyectos activos"
@@ -160,6 +164,41 @@ function Dashboard() {
           value={String(m.pendingSales)}
           icon={Receipt}
           hint="Obras con saldo o en presupuesto"
+        />
+        <Metric
+          label="Comisiones pendientes"
+          value={currency(m.commissionPendingTotal)}
+          icon={HandCoins}
+          tone={m.commissionPendingTotal > 0 ? "danger" : "default"}
+          hint="Generadas solo sobre dinero cobrado"
+        />
+        <Metric
+          label="Comisiones pagadas"
+          value={currency(m.commissionPaidTotal)}
+          icon={HandCoins}
+          hint={`De ${currency(m.commissionGeneratedTotal)} generadas`}
+        />
+        <Metric
+          label="Entregas vencidas"
+          value={String(m.overdueDeliveries.length)}
+          icon={CalendarX}
+          tone={m.overdueDeliveries.length > 0 ? "danger" : "default"}
+          hint={
+            m.overdueDeliveries.length > 0
+              ? m.overdueDeliveries.map((p) => p.name).slice(0, 2).join(" · ")
+              : "Todas las obras al día"
+          }
+        />
+        <Metric
+          label="Alerta de stock bajo"
+          value={String(m.lowStock.length)}
+          icon={AlertTriangle}
+          tone={m.lowStock.length > 0 ? "danger" : "default"}
+          hint={
+            m.lowStock.length > 0
+              ? m.lowStock.map((i) => i.material).slice(0, 2).join(" · ")
+              : "Inventario con existencias suficientes"
+          }
         />
       </div>
 

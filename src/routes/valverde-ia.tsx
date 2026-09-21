@@ -22,7 +22,9 @@ import {
   moldRemainingCopies,
   projectBalance,
   projectExpenses,
+  projectFinance,
   projectPaidPercent,
+  sellerReport,
   useStore,
 } from "@/lib/store";
 
@@ -56,15 +58,30 @@ interface ChatMessage {
 const CHIPS = [
   "¿Cuánto me cuesta producir una Virgen de 160 cm?",
   "¿Cuántos galones de resina estoy utilizando en promedio?",
+  "¿Cuánto me cuesta cada copia utilizando este molde?",
+  "¿Cuál fue el costo estimado frente al costo real de mis proyectos?",
+  "¿A cuánto debería vender esta escultura para obtener un markup del 200%?",
+  "¿A qué precio debo vender si la venta la hace Chiara o Polanco?",
+  "¿Cuánto tengo en comisiones pendientes por pagar?",
   "¿Cuál es mi proyecto más rentable?",
   "¿Qué clientes debo contactar hoy?",
   "¿Cuánto dinero tengo pendiente por cobrar?",
-  "¿A cuánto debería vender esta escultura para obtener un markup del 200%?",
-  "¿Cuánto me cuesta cada copia utilizando este molde?",
+  "¿Cómo va el inventario y qué materiales están en stock bajo?",
 ];
 
 function ValverdeIA() {
-  const { clients, projects, expenses, molds, techSheets, quotes } = useStore();
+  const {
+    clients,
+    projects,
+    expenses,
+    molds,
+    techSheets,
+    quotes,
+    sellers,
+    laborEntries,
+    commissionPayments,
+    inventory,
+  } = useStore();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [status, setStatus] = useState<"ready" | "submitted">("ready");
@@ -84,10 +101,88 @@ function ValverdeIA() {
       const month = new Date().toISOString().slice(0, 7);
       const today = new Date().toISOString().slice(0, 10);
 
-      const realCost = (p: (typeof projects)[number]) => {
-        const mold = p.moldId ? molds.find((m) => m.id === p.moldId) : undefined;
-        return projectExpenses(expenses, p.id) + (mold ? moldCostPerCopy(mold) : 0);
-      };
+      const realCost = (p: (typeof projects)[number]) =>
+        projectFinance(p, expenses, molds, laborEntries, sellers).totalCost;
+
+      if (q.includes("comisi")) {
+        const reports = sellers.map((s) => sellerReport(s, projects, commissionPayments, sellers));
+        const pending = reports.reduce((s, r) => s + r.pending, 0);
+        return [
+          `Tiene **${currency(pending)} en comisiones pendientes por pagar**. Recuerde que la comisión se genera solo sobre el dinero efectivamente cobrado, nunca sobre el saldo pendiente.`,
+          "",
+          ...reports.map(
+            (r) =>
+              `- ${r.seller.name} (${r.seller.commissionRate}%): cobrado ${currency(
+                r.collected,
+              )} · generada ${currency(r.generated)} · pagada ${currency(r.paid)} · pendiente **${currency(
+                r.pending,
+              )}** (${r.status})`,
+          ),
+          "",
+          "Puede registrar los pagos de comisión en la sección Vendedores y Comisiones.",
+        ].join("\n");
+      }
+
+      if (q.includes("chiara") || q.includes("polanco") || q.includes("venta la hace")) {
+        const ref = techSheets[0];
+        const base = ref?.averageCost ?? 900;
+        const lines = sellers.map((s) => {
+          const rate = s.commissionRate / 100;
+          const price = (base * 3) / (1 - rate);
+          const commission = price * rate;
+          return `- Con ${s.name} (${s.commissionRate}%): precio **${currency(
+            price,
+          )}** · comisión ${currency(commission)} · utilidad del taller ${currency(
+            price - base - commission,
+          )}`;
+        });
+        return [
+          `Para mantener la Regla Valverde (×3) con costo real de ${currency(
+            base,
+          )}, el precio se ajusta según quién realiza la venta:`,
+          "",
+          ...lines,
+          "",
+          "En el Cotizador el porcentaje de comisión se incorpora antes de recomendar el precio, así el margen del taller no se reduce.",
+        ].join("\n");
+      }
+
+      if (q.includes("estimado") || q.includes("presupuest") && q.includes("real")) {
+        const rows = projects
+          .map((p) => projectFinance(p, expenses, molds, laborEntries, sellers))
+          .filter((r) => r.estimatedCost > 0);
+        return [
+          "Comparación entre costo estimado y costo real de cada obra:",
+          "",
+          ...rows.map(
+            (r) =>
+              `- ${r.project.name}: estimado ${currency(r.estimatedCost)} · real ${currency(
+                r.totalCost,
+              )} · variación ${r.variance >= 0 ? "+" : ""}${currency(r.variance)} (${r.variancePercent.toFixed(
+                1,
+              )}%) · utilidad neta ${currency(r.netProfit)}`,
+          ),
+          "",
+          "El detalle completo está en la sección Rentabilidad.",
+        ].join("\n");
+      }
+
+      if (q.includes("inventario") || q.includes("stock")) {
+        const low = inventory.filter((i) => i.availableQty <= i.minStock);
+        return [
+          `El inventario tiene **${inventory.length} materiales** registrados y ${low.length} en stock bajo:`,
+          "",
+          ...(low.length
+            ? low.map(
+                (i) =>
+                  `- ${i.material}: ${i.availableQty} ${i.unit} disponibles (mínimo ${i.minStock}) · proveedor ${i.supplier}`,
+              )
+            : ["- Todos los materiales están sobre el stock mínimo."]),
+          "",
+          "Las compras y los consumos por obra se registran en la sección Inventario.",
+        ].join("\n");
+      }
+
 
       if (q.includes("copia") || (q.includes("molde") && !q.includes("cuesta producir"))) {
         return [
@@ -244,7 +339,18 @@ function ValverdeIA() {
         "Pregúnteme por costos de producción, consumo de materiales, rentabilidad, moldes, cobros o seguimientos del día.",
       ].join("\n");
     },
-    [clients, projects, expenses, molds, techSheets, quotes],
+    [
+      clients,
+      projects,
+      expenses,
+      molds,
+      techSheets,
+      quotes,
+      sellers,
+      laborEntries,
+      commissionPayments,
+      inventory,
+    ],
   );
 
 

@@ -7,6 +7,10 @@ import {
   Sparkle,
   Calculator,
   Boxes,
+  HandCoins,
+  Images,
+  PackageSearch,
+  PieChart,
   LogOut,
   Menu,
   MoreHorizontal,
@@ -26,6 +30,10 @@ const NAV = [
   { to: "/proyectos", label: "Proyectos", icon: Hammer },
   { to: "/gastos", label: "Costos y Gastos", icon: Receipt },
   { to: "/moldes", label: "Moldes y Fichas", icon: Boxes },
+  { to: "/inventario", label: "Inventario", icon: PackageSearch },
+  { to: "/modelos", label: "Modelos y Obras", icon: Images },
+  { to: "/vendedores", label: "Vendedores y Comisiones", icon: HandCoins },
+  { to: "/rentabilidad", label: "Rentabilidad", icon: PieChart },
   { to: "/valverde-ia", label: "Valverde IA", icon: Sparkle },
 ] as const;
 

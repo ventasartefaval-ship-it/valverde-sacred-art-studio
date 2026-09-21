@@ -37,21 +37,28 @@ import { Textarea } from "@/components/ui/textarea";
 import { currency, longDate, todayISO } from "@/lib/format";
 import { OBRA_IMAGES } from "@/lib/mock-data";
 import {
+  commissionGenerated,
+  commissionPaid,
   moldCostPerCopy,
   projectBalance,
   projectCollected,
   projectExpenses,
+  projectLabor,
   projectPaidPercent,
   projectProgress,
   uid,
   useStore,
 } from "@/lib/store";
 import {
+  FILE_KINDS,
   PAYMENT_METHODS,
+  PROJECT_PHASES,
   PROJECT_STATUSES,
   WORK_TYPES,
+  type FileKind,
   type PaymentMethod,
   type Project,
+  type ProjectPhase,
   type ProjectStatus,
   type WorkType,
 } from "@/lib/types";
@@ -88,6 +95,12 @@ const emptyProject = (clientId: string): Project => ({
   dueDate: todayISO(),
   status: "Presupuesto",
   notes: "",
+  sellerId: "",
+  commissionRate: 0,
+  estimatedCost: 0,
+  promisedDate: todayISO(),
+  phase: "Pendiente",
+  files: [],
 });
 
 function statusTone(status: ProjectStatus) {
@@ -102,10 +115,15 @@ function ProyectosPage() {
     clients,
     expenses,
     molds,
+    sellers,
+    laborEntries,
+    commissionPayments,
     saveProject,
     deleteProject,
     addPayment,
     deletePayment,
+    addProjectFile,
+    deleteProjectFile,
   } = useStore();
   const [view, setView] = useState<"cards" | "table">("cards");
   const [query, setQuery] = useState("");
@@ -115,6 +133,7 @@ function ProyectosPage() {
     Partial<Record<"name" | "clientId" | "price" | "advance" | "dueDate", string>>
   >({});
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [fileKind, setFileKind] = useState<FileKind>("Avance");
   const [newPayment, setNewPayment] = useState({
     date: todayISO(),
     amount: 0,
@@ -125,6 +144,8 @@ function ProyectosPage() {
   const detail = detailId ? (projects.find((p) => p.id === detailId) ?? null) : null;
 
   const clientName = (id: string) => clients.find((c) => c.id === id)?.organization ?? "Sin cliente";
+
+  const sellerName = (id?: string) => sellers.find((s) => s.id === id)?.name ?? "Venta directa";
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -170,7 +191,12 @@ function ProyectosPage() {
 
   const realCost = (p: Project) => {
     const mold = p.moldId ? molds.find((m) => m.id === p.moldId) : undefined;
-    return projectExpenses(expenses, p.id) + (mold ? moldCostPerCopy(mold) : 0);
+    return (
+      projectExpenses(expenses, p.id) +
+      projectLabor(laborEntries, p.id) +
+      commissionGenerated(p, sellers) +
+      (mold ? moldCostPerCopy(mold) : 0)
+    );
   };
 
   return (
@@ -506,6 +532,124 @@ function ProyectosPage() {
                 </div>
               </div>
 
+              <div>
+                <p className="font-display text-lg">Calendario de producción</p>
+                <div className="gold-rule mt-2 mb-4" />
+                <dl className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Etapa actual</dt>
+                    <dd>{detail.phase ?? "Pendiente"}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Fecha prometida</dt>
+                    <dd>{longDate(detail.promisedDate ?? detail.dueDate)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Vendedor</dt>
+                    <dd>{sellerName(detail.sellerId)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Comisión generada / pagada</dt>
+                    <dd>
+                      {currency(commissionGenerated(detail, sellers))} ·{" "}
+                      {currency(commissionPaid(detail.id, commissionPayments))}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Costo estimado</dt>
+                    <dd>{currency(detail.estimatedCost ?? 0)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Alerta de entrega</dt>
+                    <dd>
+                      {detail.status === "Entregado" ? (
+                        "Obra entregada"
+                      ) : detail.dueDate < todayISO() ? (
+                        <span className="text-destructive">Entrega vencida</span>
+                      ) : (
+                        <span className="text-gold">Entrega próxima</span>
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+
+              <div>
+                <p className="font-display text-lg">Archivos y documentos</p>
+                <div className="gold-rule mt-2 mb-4" />
+                {(detail.files ?? []).length === 0 && (
+                  <p className="text-sm text-muted-foreground">
+                    Aún no hay archivos adjuntos a esta obra.
+                  </p>
+                )}
+                <ul className="space-y-2">
+                  {(detail.files ?? []).map((f) => (
+                    <li
+                      key={f.id}
+                      className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 border-b border-border pb-2 last:border-0"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm">{f.name}</p>
+                        <p className="text-xs text-muted-foreground">{longDate(f.date)}</p>
+                      </div>
+                      <Badge variant="outline" className="shrink-0 text-xs">
+                        {f.kind}
+                      </Badge>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label="Eliminar archivo"
+                        className="text-destructive hover:text-destructive"
+                        onClick={() => {
+                          deleteProjectFile(detail.id, f.id);
+                          toast.success("Archivo eliminado");
+                        }}
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label>Tipo de archivo</Label>
+                    <Select value={fileKind} onValueChange={(v) => setFileKind(v as FileKind)}>
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {FILE_KINDS.map((k) => (
+                          <SelectItem key={k} value={k}>
+                            {k}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Adjuntar (demostración)</Label>
+                    <Input
+                      type="file"
+                      accept="image/*,application/pdf"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        addProjectFile(detail.id, {
+                          id: uid("f"),
+                          name: file.name,
+                          kind: fileKind,
+                          date: todayISO(),
+                        });
+                        toast.success("Archivo adjuntado (demostración)", {
+                          description: file.name,
+                        });
+                        e.target.value = "";
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+
               {detail.notes && (
                 <p className="text-sm whitespace-pre-line text-muted-foreground italic">
                   {detail.notes}
@@ -671,6 +815,89 @@ function ProyectosPage() {
                   aria-invalid={!!errors.dueDate}
                 />
                 {errors.dueDate && <p className="text-xs text-destructive">{errors.dueDate}</p>}
+              </div>
+              <div className="space-y-2">
+                <Label>Fecha prometida al cliente</Label>
+                <Input
+                  type="date"
+                  value={editing.promisedDate ?? editing.dueDate}
+                  onChange={(e) => setEditing({ ...editing, promisedDate: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Etapa del calendario de producción</Label>
+                <Select
+                  value={editing.phase ?? "Pendiente"}
+                  onValueChange={(v) => setEditing({ ...editing, phase: v as ProjectPhase })}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PROJECT_PHASES.map((f) => (
+                      <SelectItem key={f} value={f}>
+                        {f}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Vendedor asignado</Label>
+                <Select
+                  value={editing.sellerId || "ninguno"}
+                  onValueChange={(v) => {
+                    if (v === "ninguno") {
+                      setEditing({ ...editing, sellerId: "", commissionRate: 0 });
+                      return;
+                    }
+                    const seller = sellers.find((s) => s.id === v);
+                    setEditing({
+                      ...editing,
+                      sellerId: v,
+                      commissionRate: seller?.commissionRate ?? 0,
+                    });
+                  }}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ninguno">Sin vendedor (venta directa)</SelectItem>
+                    {sellers.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.name} — {s.commissionRate}%
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Comisión pactada (%)</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  max={60}
+                  step="0.5"
+                  value={editing.commissionRate ?? 0}
+                  onChange={(e) =>
+                    setEditing({ ...editing, commissionRate: Number(e.target.value) })
+                  }
+                />
+                <p className="text-xs text-muted-foreground">
+                  Se genera solo sobre el dinero cobrado.
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label>Costo estimado en la cotización (USD)</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  value={editing.estimatedCost ?? 0}
+                  onChange={(e) =>
+                    setEditing({ ...editing, estimatedCost: Number(e.target.value) })
+                  }
+                />
               </div>
               <div className="space-y-2 sm:col-span-2">
                 <Label>Fotografía referencial</Label>

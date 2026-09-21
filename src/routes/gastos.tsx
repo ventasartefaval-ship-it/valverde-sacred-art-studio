@@ -34,13 +34,16 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { currency, longDate, todayISO } from "@/lib/format";
-import { moldCostPerCopy, projectExpenses, uid, useStore } from "@/lib/store";
+import { moldCostPerCopy, projectExpenses, projectLabor, uid, useStore } from "@/lib/store";
 import {
   ALL_CATEGORIES,
+  LABOR_ROLES,
   PRODUCTION_STAGES,
   UNITS,
   categoriesFor,
   type Expense,
+  type LaborEntry,
+  type LaborRole,
   type ProductionStage,
   type Unit,
 } from "@/lib/types";
@@ -80,7 +83,7 @@ const emptyExpense = (projectId: string): Expense => ({
 });
 
 function CostosPage() {
-  const { expenses, projects, molds, saveExpense, deleteExpense } = useStore();
+  const { expenses, projects, molds, laborEntries, saveExpense, deleteExpense } = useStore();
   const [query, setQuery] = useState("");
   const [projectFilter, setProjectFilter] = useState("todos");
   const [stageFilter, setStageFilter] = useState("todas");
@@ -207,9 +210,10 @@ function CostosPage() {
       <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {projects.map((p) => {
           const spent = projectExpenses(expenses, p.id);
+          const labor = projectLabor(laborEntries, p.id);
           const mold = p.moldId ? molds.find((m) => m.id === p.moldId) : undefined;
           const moldShare = mold ? moldCostPerCopy(mold) : 0;
-          const realCost = spent + moldShare;
+          const realCost = spent + labor + moldShare;
           return (
             <Card key={p.id} className="gap-0 py-5">
               <CardContent className="px-5">
@@ -222,8 +226,12 @@ function CostosPage() {
                     <dd>{currency(p.price)}</dd>
                   </div>
                   <div className="flex justify-between gap-3">
-                    <dt className="text-muted-foreground">Total de gastos</dt>
+                    <dt className="text-muted-foreground">Materiales y gastos</dt>
                     <dd className="text-destructive">{currency(spent)}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted-foreground">Mano de obra</dt>
+                    <dd className="text-destructive">{currency(labor)}</dd>
                   </div>
                   {mold && (
                     <div className="flex justify-between gap-3">
@@ -332,6 +340,9 @@ function CostosPage() {
           </div>
         </CardContent>
       </Card>
+
+      <LaborSection />
+
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
@@ -481,6 +492,37 @@ function CostosPage() {
                   onChange={(e) => setEditing({ ...editing, notes: e.target.value })}
                 />
               </div>
+              <div className="space-y-2">
+                <Label>Cantidad teórica prevista</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={editing.theoreticalQuantity ?? 0}
+                  onChange={(e) =>
+                    setEditing({ ...editing, theoreticalQuantity: Number(e.target.value) })
+                  }
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Merma o desperdicio</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={editing.wasteQuantity ?? 0}
+                  onChange={(e) =>
+                    setEditing({ ...editing, wasteQuantity: Number(e.target.value) })
+                  }
+                />
+                <p className="text-xs text-muted-foreground">
+                  Cantidad real consumida imputada al costo: {editing.quantity} {editing.unit}
+                  {(editing.theoreticalQuantity ?? 0) > 0 &&
+                    ` · teórica ${editing.theoreticalQuantity} · merma ${
+                      editing.wasteQuantity ?? 0
+                    }`}
+                </p>
+              </div>
               <div className="space-y-2 sm:col-span-2">
                 <Label>Foto o comprobante</Label>
                 <Input
@@ -518,5 +560,276 @@ function CostosPage() {
         </DialogContent>
       </Dialog>
     </AppShell>
+  );
+}
+
+const emptyLabor = (projectId: string): LaborEntry => ({
+  id: uid("l"),
+  projectId,
+  person: "",
+  role: "Trabajo artístico",
+  stage: "D. Mano de obra",
+  date: todayISO(),
+  quantity: 1,
+  unit: "Jornada",
+  rate: 0,
+  amount: 0,
+  notes: "",
+});
+
+function LaborSection() {
+  const { laborEntries, projects, saveLaborEntry, deleteLaborEntry } = useStore();
+  const [editing, setEditing] = useState<LaborEntry | null>(null);
+  const [errors, setErrors] = useState<Partial<Record<"person" | "rate", string>>>({});
+
+  const projectName = (id: string) => projects.find((p) => p.id === id)?.name ?? "Sin obra";
+  const total = laborEntries.reduce((s, l) => s + l.amount, 0);
+  const editingTotal = editing ? editing.quantity * editing.rate : 0;
+
+  const submit = () => {
+    if (!editing) return;
+    const next: Partial<Record<"person" | "rate", string>> = {};
+    if (!editing.person.trim()) next.person = "Indique la persona.";
+    if (editing.rate <= 0) next.rate = "La tarifa debe ser mayor a cero.";
+    setErrors(next);
+    if (Object.keys(next).length) {
+      toast.error("Revise los campos marcados");
+      return;
+    }
+    saveLaborEntry(editing);
+    toast.success("Mano de obra registrada", {
+      description: `${editing.person} · ${currency(editingTotal)}`,
+    });
+    setEditing(null);
+  };
+
+  return (
+    <Card className="mt-8 overflow-hidden">
+      <CardHeader className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+        <CardTitle className="font-display text-lg">
+          Mano de obra · total {currency(total)}
+        </CardTitle>
+        <Button
+          size="sm"
+          onClick={() => {
+            setErrors({});
+            setEditing(emptyLabor(projects[0]?.id ?? ""));
+          }}
+        >
+          <Plus className="size-4" /> <span className="hidden sm:inline">Registrar mano de obra</span>
+        </Button>
+      </CardHeader>
+      <CardContent className="px-0">
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Fecha</TableHead>
+                <TableHead>Persona</TableHead>
+                <TableHead>Función</TableHead>
+                <TableHead>Obra</TableHead>
+                <TableHead>Etapa</TableHead>
+                <TableHead className="text-right">Cantidad</TableHead>
+                <TableHead>Unidad</TableHead>
+                <TableHead className="text-right">Tarifa</TableHead>
+                <TableHead className="text-right">Total</TableHead>
+                <TableHead />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {laborEntries.map((l) => (
+                <TableRow key={l.id}>
+                  <TableCell className="whitespace-nowrap">{longDate(l.date)}</TableCell>
+                  <TableCell className="max-w-44 truncate">{l.person}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline" className="text-xs">
+                      {l.role}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="max-w-44 truncate text-muted-foreground">
+                    {projectName(l.projectId)}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-xs">{l.stage}</TableCell>
+                  <TableCell className="text-right">{l.quantity}</TableCell>
+                  <TableCell className="text-muted-foreground">{l.unit}</TableCell>
+                  <TableCell className="text-right whitespace-nowrap">{currency(l.rate)}</TableCell>
+                  <TableCell className="text-right whitespace-nowrap text-destructive">
+                    {currency(l.amount)}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label="Editar mano de obra"
+                      onClick={() => {
+                        setErrors({});
+                        setEditing(l);
+                      }}
+                    >
+                      <Pencil className="size-4" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label="Eliminar mano de obra"
+                      className="text-destructive hover:text-destructive"
+                      onClick={() => {
+                        deleteLaborEntry(l.id);
+                        toast.success("Registro eliminado");
+                      }}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      </CardContent>
+
+      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
+        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="font-display text-2xl">Mano de obra</DialogTitle>
+            <DialogDescription>
+              Permite valorar el tiempo del taller, incluido el trabajo artístico de Fabricio.
+            </DialogDescription>
+          </DialogHeader>
+          {editing && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label>Persona</Label>
+                <Input
+                  value={editing.person}
+                  placeholder="Fabricio Valverde"
+                  onChange={(e) => setEditing({ ...editing, person: e.target.value })}
+                  aria-invalid={!!errors.person}
+                />
+                {errors.person && <p className="text-xs text-destructive">{errors.person}</p>}
+              </div>
+              <div className="space-y-2">
+                <Label>Función</Label>
+                <Select
+                  value={editing.role}
+                  onValueChange={(v) => setEditing({ ...editing, role: v as LaborRole })}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {LABOR_ROLES.map((r) => (
+                      <SelectItem key={r} value={r}>
+                        {r}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Proyecto</Label>
+                <Select
+                  value={editing.projectId}
+                  onValueChange={(v) => setEditing({ ...editing, projectId: v })}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Seleccione la obra" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {projects.map((p) => (
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Etapa</Label>
+                <Select
+                  value={editing.stage}
+                  onValueChange={(v) => setEditing({ ...editing, stage: v as ProductionStage })}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PRODUCTION_STAGES.map((s) => (
+                      <SelectItem key={s} value={s}>
+                        {s}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Fecha</Label>
+                <Input
+                  type="date"
+                  value={editing.date}
+                  onChange={(e) => setEditing({ ...editing, date: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Horas o jornadas</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  step="0.5"
+                  value={editing.quantity}
+                  onChange={(e) => setEditing({ ...editing, quantity: Number(e.target.value) })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Unidad</Label>
+                <Select
+                  value={editing.unit}
+                  onValueChange={(v) =>
+                    setEditing({ ...editing, unit: v as LaborEntry["unit"] })
+                  }
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Hora">Hora</SelectItem>
+                    <SelectItem value="Jornada">Jornada</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Tarifa (USD)</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={editing.rate}
+                  onChange={(e) => setEditing({ ...editing, rate: Number(e.target.value) })}
+                  aria-invalid={!!errors.rate}
+                />
+                {errors.rate && <p className="text-xs text-destructive">{errors.rate}</p>}
+              </div>
+              <div className="space-y-2 sm:col-span-2">
+                <Label>Observaciones</Label>
+                <Textarea
+                  rows={2}
+                  value={editing.notes}
+                  onChange={(e) => setEditing({ ...editing, notes: e.target.value })}
+                />
+              </div>
+              <p className="text-sm text-muted-foreground sm:col-span-2">
+                Total calculado: <span className="text-gold">{currency(editingTotal)}</span>
+              </p>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setEditing(null)}>
+              Cancelar
+            </Button>
+            <Button onClick={submit}>Guardar registro</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </Card>
   );
 }

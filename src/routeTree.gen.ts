@@ -13,9 +13,13 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ClientesRouteImport } from './routes/clientes'
 import { Route as CotizadorRouteImport } from './routes/cotizador'
 import { Route as GastosRouteImport } from './routes/gastos'
+import { Route as InventarioRouteImport } from './routes/inventario'
+import { Route as ModelosRouteImport } from './routes/modelos'
 import { Route as MoldesRouteImport } from './routes/moldes'
 import { Route as ProyectosRouteImport } from './routes/proyectos'
+import { Route as RentabilidadRouteImport } from './routes/rentabilidad'
 import { Route as ValverdeIaRouteImport } from './routes/valverde-ia'
+import { Route as VendedoresRouteImport } from './routes/vendedores'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -37,6 +41,16 @@ const GastosRoute = GastosRouteImport.update({
   path: '/gastos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InventarioRoute = InventarioRouteImport.update({
+  id: '/inventario',
+  path: '/inventario',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ModelosRoute = ModelosRouteImport.update({
+  id: '/modelos',
+  path: '/modelos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MoldesRoute = MoldesRouteImport.update({
   id: '/moldes',
   path: '/moldes',
@@ -47,9 +61,19 @@ const ProyectosRoute = ProyectosRouteImport.update({
   path: '/proyectos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RentabilidadRoute = RentabilidadRouteImport.update({
+  id: '/rentabilidad',
+  path: '/rentabilidad',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ValverdeIaRoute = ValverdeIaRouteImport.update({
   id: '/valverde-ia',
   path: '/valverde-ia',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VendedoresRoute = VendedoresRouteImport.update({
+  id: '/vendedores',
+  path: '/vendedores',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -58,18 +82,26 @@ export interface FileRoutesByFullPath {
   '/clientes': typeof ClientesRoute
   '/cotizador': typeof CotizadorRoute
   '/gastos': typeof GastosRoute
+  '/inventario': typeof InventarioRoute
+  '/modelos': typeof ModelosRoute
   '/moldes': typeof MoldesRoute
   '/proyectos': typeof ProyectosRoute
+  '/rentabilidad': typeof RentabilidadRoute
   '/valverde-ia': typeof ValverdeIaRoute
+  '/vendedores': typeof VendedoresRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/clientes': typeof ClientesRoute
   '/cotizador': typeof CotizadorRoute
   '/gastos': typeof GastosRoute
+  '/inventario': typeof InventarioRoute
+  '/modelos': typeof ModelosRoute
   '/moldes': typeof MoldesRoute
   '/proyectos': typeof ProyectosRoute
+  '/rentabilidad': typeof RentabilidadRoute
   '/valverde-ia': typeof ValverdeIaRoute
+  '/vendedores': typeof VendedoresRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -77,9 +109,13 @@ export interface FileRoutesById {
   '/clientes': typeof ClientesRoute
   '/cotizador': typeof CotizadorRoute
   '/gastos': typeof GastosRoute
+  '/inventario': typeof InventarioRoute
+  '/modelos': typeof ModelosRoute
   '/moldes': typeof MoldesRoute
   '/proyectos': typeof ProyectosRoute
+  '/rentabilidad': typeof RentabilidadRoute
   '/valverde-ia': typeof ValverdeIaRoute
+  '/vendedores': typeof VendedoresRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -88,27 +124,39 @@ export interface FileRouteTypes {
     | '/clientes'
     | '/cotizador'
     | '/gastos'
+    | '/inventario'
+    | '/modelos'
     | '/moldes'
     | '/proyectos'
+    | '/rentabilidad'
     | '/valverde-ia'
+    | '/vendedores'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/clientes'
     | '/cotizador'
     | '/gastos'
+    | '/inventario'
+    | '/modelos'
     | '/moldes'
     | '/proyectos'
+    | '/rentabilidad'
     | '/valverde-ia'
+    | '/vendedores'
   id:
     | '__root__'
     | '/'
     | '/clientes'
     | '/cotizador'
     | '/gastos'
+    | '/inventario'
+    | '/modelos'
     | '/moldes'
     | '/proyectos'
+    | '/rentabilidad'
     | '/valverde-ia'
+    | '/vendedores'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -116,9 +164,13 @@ export interface RootRouteChildren {
   ClientesRoute: typeof ClientesRoute
   CotizadorRoute: typeof CotizadorRoute
   GastosRoute: typeof GastosRoute
+  InventarioRoute: typeof InventarioRoute
+  ModelosRoute: typeof ModelosRoute
   MoldesRoute: typeof MoldesRoute
   ProyectosRoute: typeof ProyectosRoute
+  RentabilidadRoute: typeof RentabilidadRoute
   ValverdeIaRoute: typeof ValverdeIaRoute
+  VendedoresRoute: typeof VendedoresRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -151,6 +203,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GastosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/inventario': {
+      id: '/inventario'
+      path: '/inventario'
+      fullPath: '/inventario'
+      preLoaderRoute: typeof InventarioRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/modelos': {
+      id: '/modelos'
+      path: '/modelos'
+      fullPath: '/modelos'
+      preLoaderRoute: typeof ModelosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/moldes': {
       id: '/moldes'
       path: '/moldes'
@@ -165,11 +231,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProyectosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/rentabilidad': {
+      id: '/rentabilidad'
+      path: '/rentabilidad'
+      fullPath: '/rentabilidad'
+      preLoaderRoute: typeof RentabilidadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/valverde-ia': {
       id: '/valverde-ia'
       path: '/valverde-ia'
       fullPath: '/valverde-ia'
       preLoaderRoute: typeof ValverdeIaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vendedores': {
+      id: '/vendedores'
+      path: '/vendedores'
+      fullPath: '/vendedores'
+      preLoaderRoute: typeof VendedoresRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -180,9 +260,13 @@ const rootRouteChildren: RootRouteChildren = {
   ClientesRoute: ClientesRoute,
   CotizadorRoute: CotizadorRoute,
   GastosRoute: GastosRoute,
+  InventarioRoute: InventarioRoute,
+  ModelosRoute: ModelosRoute,
   MoldesRoute: MoldesRoute,
   ProyectosRoute: ProyectosRoute,
+  RentabilidadRoute: RentabilidadRoute,
   ValverdeIaRoute: ValverdeIaRoute,
+  VendedoresRoute: VendedoresRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

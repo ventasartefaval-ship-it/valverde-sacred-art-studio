@@ -8,20 +8,45 @@ import {
   type ReactNode,
 } from "react";
 
+import {
+  commissionGenerated,
+  commissionPaid,
+  commissionStatus,
+  rateOf,
+  sellerReport,
+} from "./commissions";
 import { mockClients, mockExpenses, mockMolds, mockProjects, mockQuotes, mockTechSheets } from "./mock-data";
+import {
+  CLIENT_SELLERS,
+  QUOTE_SELLERS,
+  mockArtModels,
+  mockCommissionPayments,
+  mockInventory,
+  mockLaborEntries,
+  mockMovements,
+  mockSellers,
+  withProjectExtras,
+} from "./mock-extra";
 import { quoteMath } from "./quote";
 import {
   STATUS_PROGRESS,
+  type ArtModel,
   type Client,
+  type CommissionPayment,
   type Expense,
+  type InventoryItem,
+  type InventoryMovement,
+  type LaborEntry,
   type Mold,
   type Payment,
   type Project,
+  type ProjectFile,
   type Quote,
+  type Seller,
   type TechSheet,
 } from "./types";
 
-const STORAGE_KEY = "valverde-sacrum-data-v2";
+const STORAGE_KEY = "valverde-sacrum-data-v3";
 const AUTH_KEY = "valverde-sacrum-auth-v1";
 
 interface Data {
@@ -31,6 +56,12 @@ interface Data {
   quotes: Quote[];
   molds: Mold[];
   techSheets: TechSheet[];
+  sellers: Seller[];
+  commissionPayments: CommissionPayment[];
+  laborEntries: LaborEntry[];
+  inventory: InventoryItem[];
+  movements: InventoryMovement[];
+  artModels: ArtModel[];
 }
 
 interface StoreValue extends Data {
@@ -45,6 +76,8 @@ interface StoreValue extends Data {
   deleteProject: (id: string) => void;
   addPayment: (projectId: string, payment: Payment) => void;
   deletePayment: (projectId: string, paymentId: string) => void;
+  addProjectFile: (projectId: string, file: ProjectFile) => void;
+  deleteProjectFile: (projectId: string, fileId: string) => void;
   saveExpense: (expense: Expense) => void;
   deleteExpense: (id: string) => void;
   saveQuote: (quote: Quote) => void;
@@ -52,16 +85,41 @@ interface StoreValue extends Data {
   convertQuoteToProject: (quoteId: string) => Project | null;
   saveMold: (mold: Mold) => void;
   deleteMold: (id: string) => void;
+  saveSeller: (seller: Seller) => void;
+  deleteSeller: (id: string) => void;
+  addCommissionPayment: (payment: CommissionPayment) => void;
+  deleteCommissionPayment: (id: string) => void;
+  saveLaborEntry: (entry: LaborEntry) => void;
+  deleteLaborEntry: (id: string) => void;
+  saveInventoryItem: (item: InventoryItem) => void;
+  deleteInventoryItem: (id: string) => void;
+  addMovement: (movement: InventoryMovement) => void;
+  deleteMovement: (id: string) => void;
   reset: () => void;
 }
 
 const initial: Data = {
-  clients: mockClients,
-  projects: mockProjects,
+  clients: mockClients.map((c) => {
+    const sellerId = CLIENT_SELLERS[c.id];
+    return sellerId ? { ...c, sellerId } : c;
+  }),
+  projects: withProjectExtras(mockProjects),
   expenses: mockExpenses,
-  quotes: mockQuotes,
+  quotes: mockQuotes.map((q) => {
+    const sellerId = QUOTE_SELLERS[q.id];
+    const seller = mockSellers.find((s) => s.id === sellerId);
+    return sellerId && seller
+      ? { ...q, sellerId, commissionPercent: seller.commissionRate }
+      : q;
+  }),
   molds: mockMolds,
   techSheets: mockTechSheets,
+  sellers: mockSellers,
+  commissionPayments: mockCommissionPayments,
+  laborEntries: mockLaborEntries,
+  inventory: mockInventory,
+  movements: mockMovements,
+  artModels: mockArtModels,
 };
 
 const StoreContext = createContext<StoreValue | null>(null);
@@ -149,6 +207,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ...data,
           projects: data.projects.filter((p) => p.id !== id),
           expenses: data.expenses.filter((e) => e.projectId !== id),
+          laborEntries: data.laborEntries.filter((l) => l.projectId !== id),
+          commissionPayments: data.commissionPayments.filter((x) => x.projectId !== id),
         }),
       addPayment: (projectId, payment) =>
         persist({
@@ -171,6 +231,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               : p,
           ),
         }),
+      addProjectFile: (projectId, file) =>
+        persist({
+          ...data,
+          projects: data.projects.map((p) =>
+            p.id === projectId ? { ...p, files: [file, ...(p.files ?? [])] } : p,
+          ),
+        }),
+      deleteProjectFile: (projectId, fileId) =>
+        persist({
+          ...data,
+          projects: data.projects.map((p) =>
+            p.id === projectId
+              ? { ...p, files: (p.files ?? []).filter((f) => f.id !== fileId) }
+              : p,
+          ),
+        }),
       saveExpense: (expense) =>
         persist({
           ...data,
@@ -190,6 +266,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const today = new Date().toISOString().slice(0, 10);
         const due = new Date();
         due.setDate(due.getDate() + 60);
+        const dueISO = due.toISOString().slice(0, 10);
         const project: Project = {
           id: uid("p"),
           clientId: quote.clientId,
@@ -200,11 +277,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           advance: 0,
           payments: [],
           startDate: today,
-          dueDate: due.toISOString().slice(0, 10),
+          dueDate: dueISO,
+          promisedDate: dueISO,
+          phase: "Pendiente",
+          files: [],
+          estimatedCost: Math.round(math.totalCost),
+          sellerId: quote.sellerId ?? "",
+          commissionRate: math.commissionPercent,
           status: "Presupuesto",
           notes: `${quote.description}\n\nOrigen: cotización ${quote.code} · costo real ${Math.round(
             math.realCost,
-          )} · anticipo sugerido ${Math.round(math.advance)}.`,
+          )} · comisión comercial ${Math.round(math.commissionCost)} · anticipo sugerido ${Math.round(
+            math.advance,
+          )}.`,
         };
         persist({
           ...data,
@@ -215,6 +300,54 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       saveMold: (mold) => persist({ ...data, molds: upsert(data.molds, mold) }),
       deleteMold: (id) => persist({ ...data, molds: data.molds.filter((m) => m.id !== id) }),
+      saveSeller: (seller) => persist({ ...data, sellers: upsert(data.sellers, seller) }),
+      deleteSeller: (id) => persist({ ...data, sellers: data.sellers.filter((s) => s.id !== id) }),
+      addCommissionPayment: (payment) =>
+        persist({ ...data, commissionPayments: [payment, ...data.commissionPayments] }),
+      deleteCommissionPayment: (id) =>
+        persist({
+          ...data,
+          commissionPayments: data.commissionPayments.filter((x) => x.id !== id),
+        }),
+      saveLaborEntry: (entry) =>
+        persist({
+          ...data,
+          laborEntries: upsert(data.laborEntries, {
+            ...entry,
+            amount: Number((entry.quantity * entry.rate).toFixed(2)),
+          }),
+        }),
+      deleteLaborEntry: (id) =>
+        persist({ ...data, laborEntries: data.laborEntries.filter((l) => l.id !== id) }),
+      saveInventoryItem: (item) => persist({ ...data, inventory: upsert(data.inventory, item) }),
+      deleteInventoryItem: (id) =>
+        persist({
+          ...data,
+          inventory: data.inventory.filter((i) => i.id !== id),
+          movements: data.movements.filter((m) => m.itemId !== id),
+        }),
+      addMovement: (movement) =>
+        persist({
+          ...data,
+          movements: [movement, ...data.movements],
+          inventory: data.inventory.map((i) =>
+            i.id === movement.itemId
+              ? {
+                  ...i,
+                  purchasedQty:
+                    movement.type === "Entrada"
+                      ? i.purchasedQty + movement.quantity
+                      : i.purchasedQty,
+                  availableQty:
+                    movement.type === "Entrada"
+                      ? i.availableQty + movement.quantity
+                      : Math.max(i.availableQty - movement.quantity, 0),
+                }
+              : i,
+          ),
+        }),
+      deleteMovement: (id) =>
+        persist({ ...data, movements: data.movements.filter((m) => m.id !== id) }),
       reset: () => persist(initial),
     };
   }, [data, authed, hydrated, persist]);
@@ -247,6 +380,10 @@ export function projectExpenses(expenses: Expense[], projectId: string) {
   return expenses.filter((e) => e.projectId === projectId).reduce((s, e) => s + e.amount, 0);
 }
 
+export function projectLabor(entries: LaborEntry[], projectId: string) {
+  return entries.filter((l) => l.projectId === projectId).reduce((s, l) => s + l.amount, 0);
+}
+
 export function moldCostPerCopy(m: Mold) {
   return m.estimatedCopies > 0 ? m.cost / m.estimatedCopies : 0;
 }
@@ -265,8 +402,76 @@ export function projectRealCost(expenses: Expense[], molds: Mold[], p: Project) 
   return direct + (mold ? moldCostPerCopy(mold) : 0);
 }
 
+export function lowStockItems(inventory: InventoryItem[]) {
+  return inventory.filter((i) => i.availableQty <= i.minStock);
+}
+
+export interface ProjectFinance {
+  project: Project;
+  materials: number;
+  labor: number;
+  moldShare: number;
+  indirect: number;
+  commission: number;
+  totalCost: number;
+  estimatedCost: number;
+  variance: number;
+  variancePercent: number;
+  grossProfit: number;
+  netProfit: number;
+  netMargin: number;
+}
+
+/** Rentabilidad real de una obra, separando costos de producción y costo comercial. */
+export function projectFinance(
+  p: Project,
+  expenses: Expense[],
+  molds: Mold[],
+  laborEntries: LaborEntry[],
+  sellers: Seller[],
+): ProjectFinance {
+  const materials = projectExpenses(expenses, p.id);
+  const labor = projectLabor(laborEntries, p.id);
+  const mold = p.moldId ? molds.find((m) => m.id === p.moldId) : undefined;
+  const moldShare = mold ? moldCostPerCopy(mold) : 0;
+  const indirect = (materials + labor) * 0.12;
+  const commission = commissionGenerated(p, sellers);
+  const production = materials + labor + moldShare + indirect;
+  const totalCost = production + commission;
+  const estimatedCost = p.estimatedCost ?? 0;
+  const variance = totalCost - estimatedCost;
+  const grossProfit = p.price - production;
+  const netProfit = p.price - totalCost;
+
+  return {
+    project: p,
+    materials,
+    labor,
+    moldShare,
+    indirect,
+    commission,
+    totalCost,
+    estimatedCost,
+    variance,
+    variancePercent: estimatedCost > 0 ? (variance / estimatedCost) * 100 : 0,
+    grossProfit,
+    netProfit,
+    netMargin: p.price > 0 ? (netProfit / p.price) * 100 : 0,
+  };
+}
+
 export function useMetrics() {
-  const { clients, projects, expenses, quotes, molds } = useStore();
+  const {
+    clients,
+    projects,
+    expenses,
+    quotes,
+    molds,
+    sellers,
+    commissionPayments,
+    laborEntries,
+    inventory,
+  } = useStore();
   const today = new Date().toISOString().slice(0, 10);
   const month = today.slice(0, 7);
   const in30 = new Date();
@@ -291,13 +496,36 @@ export function useMetrics() {
   const expensesMonth = expenses
     .filter((e) => e.date.slice(0, 7) === month)
     .reduce((s, e) => s + e.amount, 0);
+  const laborMonth = laborEntries
+    .filter((l) => l.date.slice(0, 7) === month)
+    .reduce((s, l) => s + l.amount, 0);
   const totalExpenses = expenses.reduce((s, e) => s + e.amount, 0);
+  const totalLabor = laborEntries.reduce((s, l) => s + l.amount, 0);
   const totalCollected = projects.reduce((s, p) => s + projectCollected(p), 0);
 
   const pendingQuotes = quotes.filter((q) => q.status === "Borrador" || q.status === "Enviada");
   const upcomingDeliveries = activeProjects
-    .filter((p) => p.dueDate <= horizon)
+    .filter((p) => p.dueDate <= horizon && p.dueDate >= today)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const overdueDeliveries = activeProjects
+    .filter((p) => p.dueDate < today)
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+
+  const commissionGeneratedTotal = projects.reduce(
+    (s, p) => s + commissionGenerated(p, sellers),
+    0,
+  );
+  const commissionPaidTotal = commissionPayments.reduce((s, x) => s + x.amount, 0);
+  const commissionPendingTotal = Math.max(commissionGeneratedTotal - commissionPaidTotal, 0);
+  const commissionMonth = commissionPayments
+    .filter((x) => x.date.slice(0, 7) === month)
+    .reduce((s, x) => s + x.amount, 0);
+
+  const lowStock = lowStockItems(inventory);
+
+  const finance = projects
+    .map((p) => projectFinance(p, expenses, molds, laborEntries, sellers))
+    .sort((a, b) => b.netProfit - a.netProfit);
 
   const profitability = projects
     .map((p) => {
@@ -319,12 +547,26 @@ export function useMetrics() {
     overdueFollowUps,
     incomeMonth: Math.round(incomeMonth),
     expensesMonth,
-    netProfit: Math.round(incomeMonth) - expensesMonth,
+    laborMonth,
+    costsMonth: expensesMonth + laborMonth,
+    netProfit: Math.round(incomeMonth) - expensesMonth - laborMonth - commissionMonth,
     totalCollected,
     totalExpenses,
+    totalLabor,
     activeProjectList: activeProjects,
     pendingQuotes,
     upcomingDeliveries,
+    overdueDeliveries,
+    commissionGeneratedTotal,
+    commissionPaidTotal,
+    commissionPendingTotal,
+    commissionMonth,
+    lowStock,
+    finance,
     profitability,
   };
 }
+
+/* ---------- commission helpers re-exported for the UI ---------- */
+
+export { commissionGenerated, commissionPaid, commissionStatus, rateOf, sellerReport };

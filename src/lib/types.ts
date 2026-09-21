@@ -32,6 +32,9 @@ export type ProductionStage =
   | "B. Copia / Fundición"
   | "C. Acabado"
   | "D. Mano de obra"
+  | "E. Transporte"
+  | "F. Otros"
+  /** Etapa histórica anterior, conservada para registros ya guardados. */
   | "E. Otros";
 
 export type Unit =
@@ -77,6 +80,7 @@ export interface Client {
   nextFollowUp: string;
   notes: string;
   history: ContactLogEntry[];
+  sellerId?: string;
 }
 
 export interface Payment {
@@ -101,6 +105,16 @@ export interface Project {
   status: ProjectStatus;
   notes: string;
   moldId?: string;
+  sellerId?: string;
+  /** Porcentaje de comisión pactado para esta obra. */
+  commissionRate?: number;
+  /** Costo estimado en la cotización de origen. */
+  estimatedCost?: number;
+  /** Fecha prometida al cliente. */
+  promisedDate?: string;
+  /** Etapa del calendario de producción. */
+  phase?: ProjectPhase;
+  files?: ProjectFile[];
 }
 
 export interface Expense {
@@ -117,6 +131,10 @@ export interface Expense {
   supplier: string;
   notes: string;
   receipt?: string;
+  /** Cantidad teórica prevista para la obra. */
+  theoreticalQuantity?: number;
+  /** Merma o desperdicio registrado. */
+  wasteQuantity?: number;
 }
 
 export interface Quote {
@@ -137,6 +155,10 @@ export interface Quote {
   advancePercent: number;
   status: QuoteStatus;
   projectId?: string;
+  /** Vendedor asignado a la cotización. */
+  sellerId?: string;
+  /** Comisión comercial considerada dentro del precio recomendado. */
+  commissionPercent?: number;
 }
 
 export interface Mold {
@@ -213,7 +235,8 @@ export const PRODUCTION_STAGES: ProductionStage[] = [
   "B. Copia / Fundición",
   "C. Acabado",
   "D. Mano de obra",
-  "E. Otros",
+  "E. Transporte",
+  "F. Otros",
 ];
 
 export const UNITS: Unit[] = [
@@ -320,3 +343,144 @@ export const STATUS_PROGRESS: Record<ProjectStatus, number> = {
   "Listo para entrega": 90,
   Entregado: 100,
 };
+
+/* ---------- Vendedores y comisiones ---------- */
+
+export interface Seller {
+  id: string;
+  name: string;
+  role: string;
+  /** Porcentaje de comisión por defecto sobre el dinero cobrado. */
+  commissionRate: number;
+  phone: string;
+  notes: string;
+}
+
+export type CommissionStatus = "Pendiente" | "Parcialmente pagada" | "Pagada";
+
+export interface CommissionPayment {
+  id: string;
+  sellerId: string;
+  projectId: string;
+  date: string;
+  amount: number;
+  method: PaymentMethod;
+  note: string;
+}
+
+/* ---------- Mano de obra ---------- */
+
+export type LaborRole =
+  | "Trabajo artístico"
+  | "Modelado"
+  | "Fundición"
+  | "Acabado"
+  | "Ayudantes"
+  | "Instalación"
+  | "Otros";
+
+export const LABOR_ROLES: LaborRole[] = [
+  "Trabajo artístico",
+  "Modelado",
+  "Fundición",
+  "Acabado",
+  "Ayudantes",
+  "Instalación",
+  "Otros",
+];
+
+export interface LaborEntry {
+  id: string;
+  projectId: string;
+  person: string;
+  role: LaborRole;
+  stage: ProductionStage;
+  date: string;
+  /** Horas o jornadas trabajadas. */
+  quantity: number;
+  unit: "Hora" | "Jornada";
+  rate: number;
+  amount: number;
+  notes: string;
+}
+
+/* ---------- Inventario de materiales ---------- */
+
+export interface InventoryItem {
+  id: string;
+  material: string;
+  unit: Unit;
+  purchasedQty: number;
+  availableQty: number;
+  unitCost: number;
+  supplier: string;
+  date: string;
+  minStock: number;
+}
+
+export type MovementType = "Entrada" | "Salida";
+
+export interface InventoryMovement {
+  id: string;
+  itemId: string;
+  date: string;
+  type: MovementType;
+  quantity: number;
+  /** Proyecto al que se imputa el consumo ("" en compras). */
+  projectId: string;
+  note: string;
+}
+
+/* ---------- Archivos y calendario de proyectos ---------- */
+
+export type FileKind = "Foto" | "Boceto" | "Contrato" | "Factura" | "Avance" | "Foto final";
+
+export const FILE_KINDS: FileKind[] = [
+  "Foto",
+  "Boceto",
+  "Contrato",
+  "Factura",
+  "Avance",
+  "Foto final",
+];
+
+export interface ProjectFile {
+  id: string;
+  name: string;
+  kind: FileKind;
+  date: string;
+}
+
+export type ProjectPhase =
+  | "Pendiente"
+  | "Diseño"
+  | "Producción"
+  | "Acabado"
+  | "Listo para entregar"
+  | "Entregado";
+
+export const PROJECT_PHASES: ProjectPhase[] = [
+  "Pendiente",
+  "Diseño",
+  "Producción",
+  "Acabado",
+  "Listo para entregar",
+  "Entregado",
+];
+
+/* ---------- Catálogo de modelos / obras ---------- */
+
+export interface ArtModel {
+  id: string;
+  name: string;
+  size: string;
+  image: string;
+  moldIds: string[];
+  copiesMade: number;
+  items: TechSheetItem[];
+  avgWorkDays: number;
+  averageCost: number;
+  salePrices: number[];
+  /** Días calendario promedio de producción. */
+  productionDays: number;
+}
