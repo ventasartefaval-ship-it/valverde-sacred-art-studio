@@ -506,6 +506,124 @@ function ProyectosPage() {
                 </div>
               </div>
 
+              <div>
+                <p className="font-display text-lg">Calendario de producción</p>
+                <div className="gold-rule mt-2 mb-4" />
+                <dl className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Etapa actual</dt>
+                    <dd>{detail.phase ?? "Pendiente"}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Fecha prometida</dt>
+                    <dd>{longDate(detail.promisedDate ?? detail.dueDate)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Vendedor</dt>
+                    <dd>{sellerName(detail.sellerId)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Comisión generada / pagada</dt>
+                    <dd>
+                      {currency(commissionGenerated(detail, sellers))} ·{" "}
+                      {currency(commissionPaid(detail.id, commissionPayments))}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Costo estimado</dt>
+                    <dd>{currency(detail.estimatedCost ?? 0)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Alerta de entrega</dt>
+                    <dd>
+                      {detail.status === "Entregado" ? (
+                        "Obra entregada"
+                      ) : detail.dueDate < todayISO() ? (
+                        <span className="text-destructive">Entrega vencida</span>
+                      ) : (
+                        <span className="text-gold">Entrega próxima</span>
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+
+              <div>
+                <p className="font-display text-lg">Archivos y documentos</p>
+                <div className="gold-rule mt-2 mb-4" />
+                {(detail.files ?? []).length === 0 && (
+                  <p className="text-sm text-muted-foreground">
+                    Aún no hay archivos adjuntos a esta obra.
+                  </p>
+                )}
+                <ul className="space-y-2">
+                  {(detail.files ?? []).map((f) => (
+                    <li
+                      key={f.id}
+                      className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 border-b border-border pb-2 last:border-0"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm">{f.name}</p>
+                        <p className="text-xs text-muted-foreground">{longDate(f.date)}</p>
+                      </div>
+                      <Badge variant="outline" className="shrink-0 text-xs">
+                        {f.kind}
+                      </Badge>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label="Eliminar archivo"
+                        className="text-destructive hover:text-destructive"
+                        onClick={() => {
+                          deleteProjectFile(detail.id, f.id);
+                          toast.success("Archivo eliminado");
+                        }}
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label>Tipo de archivo</Label>
+                    <Select value={fileKind} onValueChange={(v) => setFileKind(v as FileKind)}>
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {FILE_KINDS.map((k) => (
+                          <SelectItem key={k} value={k}>
+                            {k}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Adjuntar (demostración)</Label>
+                    <Input
+                      type="file"
+                      accept="image/*,application/pdf"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        addProjectFile(detail.id, {
+                          id: uid("f"),
+                          name: file.name,
+                          kind: fileKind,
+                          date: todayISO(),
+                        });
+                        toast.success("Archivo adjuntado (demostración)", {
+                          description: file.name,
+                        });
+                        e.target.value = "";
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+
               {detail.notes && (
                 <p className="text-sm whitespace-pre-line text-muted-foreground italic">
                   {detail.notes}
