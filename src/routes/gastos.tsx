@@ -481,6 +481,37 @@ function CostosPage() {
                   onChange={(e) => setEditing({ ...editing, notes: e.target.value })}
                 />
               </div>
+              <div className="space-y-2">
+                <Label>Cantidad teórica prevista</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={editing.theoreticalQuantity ?? 0}
+                  onChange={(e) =>
+                    setEditing({ ...editing, theoreticalQuantity: Number(e.target.value) })
+                  }
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Merma o desperdicio</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={editing.wasteQuantity ?? 0}
+                  onChange={(e) =>
+                    setEditing({ ...editing, wasteQuantity: Number(e.target.value) })
+                  }
+                />
+                <p className="text-xs text-muted-foreground">
+                  Cantidad real consumida imputada al costo: {editing.quantity} {editing.unit}
+                  {(editing.theoreticalQuantity ?? 0) > 0 &&
+                    ` · teórica ${editing.theoreticalQuantity} · merma ${
+                      editing.wasteQuantity ?? 0
+                    }`}
+                </p>
+              </div>
               <div className="space-y-2 sm:col-span-2">
                 <Label>Foto o comprobante</Label>
                 <Input
