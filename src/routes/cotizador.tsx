@@ -73,6 +73,8 @@ const emptyQuote = (clientId: string, count: number): Quote => ({
   manualPrice: null,
   advancePercent: 50,
   status: "Borrador",
+  sellerId: "",
+  commissionPercent: 0,
 });
 
 function statusTone(status: QuoteStatus) {
@@ -115,7 +117,8 @@ function Figure({
 }
 
 function CotizadorPage() {
-  const { quotes, clients, molds, saveQuote, deleteQuote, convertQuoteToProject } = useStore();
+  const { quotes, clients, molds, sellers, saveQuote, deleteQuote, convertQuoteToProject } =
+    useStore();
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("todas");
@@ -128,6 +131,11 @@ function CotizadorPage() {
   const clientLabel = (id: string) => {
     const c = clients.find((x) => x.id === id);
     return c ? `${c.name} — ${c.organization}` : "Sin cliente";
+  };
+
+  const sellerLabel = (id?: string) => {
+    const s = sellers.find((x) => x.id === id);
+    return s ? `${s.name} · ${s.commissionRate}%` : "Venta directa";
   };
 
   const filtered = useMemo(() => {
