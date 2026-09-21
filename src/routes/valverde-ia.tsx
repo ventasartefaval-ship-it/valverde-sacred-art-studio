@@ -22,7 +22,9 @@ import {
   moldRemainingCopies,
   projectBalance,
   projectExpenses,
+  projectFinance,
   projectPaidPercent,
+  sellerReport,
   useStore,
 } from "@/lib/store";
 
