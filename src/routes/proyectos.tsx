@@ -62,7 +62,7 @@ const emptyProject = (clientId: string): Project => ({
   id: uid("p"),
   clientId,
   name: "",
-  image: OBRA_IMAGES[0],
+  image: OBRA_IMAGES[0] ?? "",
   price: 0,
   advance: 0,
   startDate: todayISO(),
@@ -83,7 +83,7 @@ function ProyectosPage() {
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("todos");
   const [editing, setEditing] = useState<Project | null>(null);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<Partial<Record<"name" | "clientId" | "price" | "advance" | "dueDate", string>>>({});
   const [detail, setDetail] = useState<Project | null>(null);
 
   const clientName = (id: string) => clients.find((c) => c.id === id)?.organization ?? "Sin cliente";
@@ -101,7 +101,7 @@ function ProyectosPage() {
 
   const submit = () => {
     if (!editing) return;
-    const next: Record<string, string> = {};
+    const next: Partial<Record<"name" | "clientId" | "price" | "advance" | "dueDate", string>> = {};
     if (!editing.name.trim()) next.name = "Indique el nombre de la obra.";
     if (!editing.clientId) next.clientId = "Seleccione el cliente vinculado.";
     if (editing.price <= 0) next.price = "El precio acordado debe ser mayor a cero.";

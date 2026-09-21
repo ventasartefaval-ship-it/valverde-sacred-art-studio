@@ -71,7 +71,7 @@ function GastosPage() {
   const [projectFilter, setProjectFilter] = useState("todos");
   const [categoryFilter, setCategoryFilter] = useState("todas");
   const [editing, setEditing] = useState<Expense | null>(null);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<Partial<Record<"concept" | "projectId" | "amount", string>>>({});
 
   const projectName = (id: string) => projects.find((p) => p.id === id)?.name ?? "Sin obra";
 
@@ -94,7 +94,7 @@ function GastosPage() {
 
   const submit = () => {
     if (!editing) return;
-    const next: Record<string, string> = {};
+    const next: Partial<Record<"concept" | "projectId" | "amount", string>> = {};
     if (!editing.concept.trim()) next.concept = "Indique el concepto del gasto.";
     if (!editing.projectId) next.projectId = "Seleccione el proyecto.";
     if (editing.amount <= 0) next.amount = "El valor debe ser mayor a cero.";

@@ -82,7 +82,7 @@ function ClientesPage() {
   const [stageFilter, setStageFilter] = useState<string>("todos");
   const [typeFilter, setTypeFilter] = useState<string>("todos");
   const [editing, setEditing] = useState<Client | null>(null);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<Partial<Record<"name" | "organization" | "whatsapp", string>>>({});
   const [historyOf, setHistoryOf] = useState<Client | null>(null);
   const [logNote, setLogNote] = useState("");
   const [logChannel, setLogChannel] = useState<Client["history"][number]["channel"]>("WhatsApp");
@@ -101,7 +101,7 @@ function ClientesPage() {
 
   const submit = () => {
     if (!editing) return;
-    const next: Record<string, string> = {};
+    const next: Partial<Record<"name" | "organization" | "whatsapp", string>> = {};
     if (!editing.name.trim()) next.name = "El nombre es obligatorio.";
     if (!editing.organization.trim()) next.organization = "Indique la parroquia o empresa.";
     if (!/^[0-9]{8,15}$/.test(editing.whatsapp.replace(/\D/g, "")))
