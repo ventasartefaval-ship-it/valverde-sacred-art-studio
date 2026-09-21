@@ -268,6 +268,13 @@ function CotizadorPage() {
                   <Figure label="Ganancia" value={currency(m.profit)} />
                   <Figure label="Markup" value={percent(m.markup)} />
                   <Figure label="Margen" value={percent(m.margin)} />
+                  <Figure
+                    label="Comisión"
+                    value={currency(m.commissionCost)}
+                    tone="muted"
+                    hint={sellerLabel(q.sellerId)}
+                  />
+
                 </div>
 
                 <p className="text-xs text-muted-foreground">
@@ -388,6 +395,53 @@ function CotizadorPage() {
                     </SelectContent>
                   </Select>
                 </div>
+                <div className="space-y-2">
+                  <Label>Vendedor asignado</Label>
+                  <Select
+                    value={editing.sellerId || "ninguno"}
+                    onValueChange={(v) => {
+                      if (v === "ninguno") {
+                        setEditing({ ...editing, sellerId: "", commissionPercent: 0 });
+                        return;
+                      }
+                      const seller = sellers.find((s) => s.id === v);
+                      setEditing({
+                        ...editing,
+                        sellerId: v,
+                        commissionPercent: seller?.commissionRate ?? 0,
+                      });
+                    }}
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ninguno">Sin vendedor (venta directa)</SelectItem>
+                      {sellers.map((s) => (
+                        <SelectItem key={s.id} value={s.id}>
+                          {s.name} — {s.commissionRate}%
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Comisión comercial (%)</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={60}
+                    step="0.5"
+                    value={editing.commissionPercent ?? 0}
+                    onChange={(e) =>
+                      setEditing({ ...editing, commissionPercent: Number(e.target.value) })
+                    }
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Se considera antes de recomendar el precio para proteger el margen del taller.
+                  </p>
+                </div>
+
                 <div className="space-y-2 sm:col-span-2">
                   <Label>Descripción</Label>
                   <Textarea
@@ -557,6 +611,14 @@ function CotizadorPage() {
                     tone="muted"
                   />
                   <Figure label="Costo real total" value={currency(math.realCost)} />
+                  <Figure
+                    label="Comisión comercial"
+                    value={currency(math.commissionCost)}
+                    tone="muted"
+                    hint={`${math.commissionPercent}% sobre la venta`}
+                  />
+                  <Figure label="Costo total estimado" value={currency(math.totalCost)} />
+
                   <Figure label="Precio mínimo" value={currency(math.minPrice)} tone="muted" />
                   <Figure
                     label="Precio recomendado"
