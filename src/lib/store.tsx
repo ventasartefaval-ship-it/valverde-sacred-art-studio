@@ -715,6 +715,8 @@ export function useMetrics() {
     commissionPayments,
     laborEntries,
     inventory,
+    purchases,
+    productionSteps,
   } = useStore();
   const today = new Date().toISOString().slice(0, 10);
   const month = today.slice(0, 7);
@@ -767,6 +769,22 @@ export function useMetrics() {
 
   const lowStock = lowStockItems(inventory);
 
+  const payable = accountsPayable(purchases);
+  const overduePayableList = overduePayables(purchases, today);
+  const purchasesPaidMonth = purchases
+    .filter((c) => c.date.slice(0, 7) === month)
+    .reduce((s, c) => s + c.paid, 0);
+  const monthStart = `${month}-01`;
+  const monthCash = cashFlow(
+    { from: monthStart, to: today },
+    projects,
+    purchases,
+    commissionPayments,
+    sellers,
+  );
+  const stepsInProgress = productionSteps.filter((s) => s.status === "En proceso");
+  const stoppedSteps = productionSteps.filter((s) => s.status === "Detenida");
+
   const finance = projects
     .map((p) => projectFinance(p, expenses, molds, laborEntries, sellers))
     .sort((a, b) => b.netProfit - a.netProfit);
@@ -806,6 +824,12 @@ export function useMetrics() {
     commissionPendingTotal,
     commissionMonth,
     lowStock,
+    payable,
+    overduePayableList,
+    purchasesPaidMonth,
+    monthCash,
+    stepsInProgress,
+    stoppedSteps,
     finance,
     profitability,
   };
