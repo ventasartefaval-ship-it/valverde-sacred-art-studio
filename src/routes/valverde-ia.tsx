@@ -70,7 +70,18 @@ const CHIPS = [
 ];
 
 function ValverdeIA() {
-  const { clients, projects, expenses, molds, techSheets, quotes } = useStore();
+  const {
+    clients,
+    projects,
+    expenses,
+    molds,
+    techSheets,
+    quotes,
+    sellers,
+    laborEntries,
+    commissionPayments,
+    inventory,
+  } = useStore();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [status, setStatus] = useState<"ready" | "submitted">("ready");
