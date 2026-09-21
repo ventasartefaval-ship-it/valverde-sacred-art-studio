@@ -18,13 +18,18 @@ import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Button } from "@/components/ui/button";
 import { currency, longDate } from "@/lib/format";
 import {
+  accountsPayable,
+  cashFlow,
   moldCostPerCopy,
   moldRemainingCopies,
+  overduePayables,
   projectBalance,
   projectExpenses,
   projectFinance,
   projectPaidPercent,
+  projectSteps,
   sellerReport,
+  stepsProgress,
   useStore,
 } from "@/lib/store";
 
@@ -84,6 +89,9 @@ function ValverdeIA() {
     laborEntries,
     commissionPayments,
     inventory,
+    purchases,
+    suppliers,
+    productionSteps,
   } = useStore();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -106,6 +114,78 @@ function ValverdeIA() {
 
       const realCost = (p: (typeof projects)[number]) =>
         projectFinance(p, expenses, molds, laborEntries, sellers).totalCost;
+
+      if (q.includes("proveedor") || q.includes("cuentas por pagar") || q.includes("debo a")) {
+        const payable = accountsPayable(purchases);
+        const overdue = overduePayables(purchases, today);
+        const bySupplier = suppliers
+          .map((s) => ({
+            supplier: s,
+            balance: accountsPayable(purchases.filter((c) => c.supplierId === s.id)),
+          }))
+          .filter((x) => x.balance > 0)
+          .sort((a, b) => b.balance - a.balance);
+        return [
+          `Debe **${currency(payable)}** a proveedores, repartidos así:`,
+          "",
+          ...bySupplier.map(
+            (x) => `- ${x.supplier.company || x.supplier.name}: ${currency(x.balance)}`,
+          ),
+          "",
+          overdue.length
+            ? `Hay **${overdue.length} compras vencidas**: ${overdue
+                .map((c) => `${c.code} (${c.concept}, vencía ${longDate(c.dueDate)})`)
+                .join(" · ")}.`
+            : "Ninguna compra está vencida.",
+        ].join("\n");
+      }
+
+      if (q.includes("flujo de caja") || q.includes("caja")) {
+        const flow = cashFlow(
+          { from: `${month}-01`, to: today },
+          projects,
+          purchases,
+          commissionPayments,
+          sellers,
+        );
+        return [
+          `**Flujo de caja del mes** (${longDate(flow.from)} — ${longDate(flow.to)}):`,
+          "",
+          `- Dinero efectivamente cobrado: ${currency(flow.collected)}`,
+          `- Dinero efectivamente pagado: ${currency(flow.paidOut)} (compras ${currency(
+            flow.paidPurchases,
+          )} · comisiones ${currency(flow.paidCommissions)})`,
+          `- Flujo del período: **${currency(flow.net)}**`,
+          "",
+          `Por cobrar ${currency(flow.receivable)} · por pagar ${currency(
+            flow.payable,
+          )} · comisiones pendientes ${currency(flow.pendingCommissions)}.`,
+          "",
+          "Recuerde que el flujo de caja no es la utilidad: solo mide el dinero que entró y salió.",
+        ].join("\n");
+      }
+
+      if (q.includes("etapa") || q.includes("avance de producción") || q.includes("orden de trabajo")) {
+        const active = projects.filter((p) => p.status !== "Entregado");
+        const lines = active.map((p) => {
+          const steps = projectSteps(productionSteps, p.id);
+          const current = steps.find((s) => s.status === "En proceso") ?? steps.find((s) => s.status === "Pendiente");
+          const progress = stepsProgress(productionSteps, p.id);
+          return `- ${p.code ?? p.id} · ${p.name}: ${
+            progress === null ? "sin etapas registradas" : `${progress}% de avance`
+          }${current ? ` · etapa actual «${current.name}» (${current.responsible || "sin responsable"})` : ""}`;
+        });
+        const stopped = productionSteps.filter((s) => s.status === "Detenida");
+        return [
+          "**Avance de las órdenes de trabajo**:",
+          "",
+          ...lines,
+          "",
+          stopped.length
+            ? `Atención: ${stopped.length} etapas están detenidas.`
+            : "Ninguna etapa está detenida.",
+        ].join("\n");
+      }
 
       if (q.includes("comisi")) {
         const reports = sellers.map((s) => sellerReport(s, projects, commissionPayments, sellers));
