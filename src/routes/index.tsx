@@ -3,9 +3,11 @@ import {
   ArrowUpRight,
   CalendarClock,
   CircleDollarSign,
+  FileText,
   Hammer,
   MessageCircle,
   Receipt,
+  Truck,
   TrendingDown,
   TrendingUp,
   Wallet,
@@ -16,8 +18,16 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { currency, longDate } from "@/lib/format";
-import { projectBalance, projectExpenses, projectProgress, useMetrics, useStore } from "@/lib/store";
+import { currency, longDate, todayISO } from "@/lib/format";
+import { percent, quoteMath } from "@/lib/quote";
+import {
+  projectBalance,
+  projectExpenses,
+  projectPaidPercent,
+  projectProgress,
+  useMetrics,
+  useStore,
+} from "@/lib/store";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -26,12 +36,12 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Panel del taller Valverde Sacrum: ventas pendientes, dinero por cobrar, proyectos activos y resumen financiero.",
+          "Panel del taller Valverde Sacrum: seguimientos del día, dinero por cobrar, cotizaciones pendientes, entregas próximas y rentabilidad.",
       },
       { property: "og:title", content: "Inicio · Valverde Sacrum Manager" },
       {
         property: "og:description",
-        content: "Métricas del taller de arte sacro: cobros, obras en curso y finanzas del mes.",
+        content: "Métricas del taller de arte sacro: cobros, obras en curso, cotizaciones y finanzas.",
       },
     ],
   }),
@@ -74,11 +84,12 @@ function Metric({
 }
 
 function Dashboard() {
-  const { clients, projects, expenses } = useStore();
+  const { clients, expenses, quotes } = useStore();
   const m = useMetrics();
+  const today = todayISO();
 
-  const upcoming = [...m.followUpsToday];
   const recentExpenses = [...expenses].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+  const topProfit = m.profitability.filter((x) => x.project.price > 0).slice(0, 4);
 
   return (
     <AppShell
@@ -94,10 +105,15 @@ function Dashboard() {
     >
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Metric
-          label="Ventas pendientes"
-          value={String(m.pendingSales)}
-          icon={Receipt}
-          hint="Obras con saldo o en presupuesto"
+          label="Seguimientos para hoy"
+          value={String(m.followUpsToday.length)}
+          icon={CalendarClock}
+          tone={m.overdueFollowUps > 0 ? "danger" : "default"}
+          hint={
+            m.overdueFollowUps > 0
+              ? `${m.overdueFollowUps} con fecha vencida`
+              : "Clientes por contactar"
+          }
         />
         <Metric
           label="Dinero por cobrar"
@@ -107,22 +123,11 @@ function Dashboard() {
           hint="Saldos pendientes de todas las obras"
         />
         <Metric
-          label="Proyectos activos"
-          value={String(m.activeProjects)}
-          icon={Hammer}
-          hint="En proceso o listos para entrega"
-        />
-        <Metric
-          label="Seguimientos de hoy"
-          value={String(m.followUpsToday.length)}
-          icon={CalendarClock}
-          hint="Clientes por contactar"
-        />
-        <Metric
           label="Ingresos del mes"
           value={currency(m.incomeMonth)}
           icon={TrendingUp}
           tone="gold"
+          hint="Pagos recibidos este mes"
         />
         <Metric
           label="Gastos del mes"
@@ -131,37 +136,61 @@ function Dashboard() {
           tone="danger"
         />
         <Metric
-          label="Ganancia neta"
+          label="Ganancia estimada del mes"
           value={currency(m.netProfit)}
           icon={CircleDollarSign}
           hint="Ingresos menos gastos del mes"
         />
         <Metric
-          label="Total cobrado"
-          value={currency(m.totalCollected)}
-          icon={Wallet}
-          hint="Anticipos y pagos recibidos"
+          label="Proyectos activos"
+          value={String(m.activeProjects)}
+          icon={Hammer}
+          hint="En proceso o listos para entrega"
+        />
+        <Metric
+          label="Cotizaciones pendientes"
+          value={String(m.pendingQuotes.length)}
+          icon={FileText}
+          hint={`Valor ${currency(
+            m.pendingQuotes.reduce((s, q) => s + quoteMath(q).finalPrice, 0),
+          )}`}
+        />
+        <Metric
+          label="Ventas pendientes"
+          value={String(m.pendingSales)}
+          icon={Receipt}
+          hint="Obras con saldo o en presupuesto"
         />
       </div>
 
       <div className="mt-8 grid gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-1">
           <CardHeader>
-            <CardTitle className="font-display text-lg">Seguimientos de hoy</CardTitle>
+            <CardTitle className="font-display text-lg">Seguimientos para hoy</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            {upcoming.length === 0 && (
+            {m.followUpsToday.length === 0 && (
               <p className="text-sm text-muted-foreground">
-                No hay seguimientos programados para hoy.
+                No hay seguimientos pendientes para hoy.
               </p>
             )}
-            {upcoming.map((c) => (
+            {m.followUpsToday.map((c) => (
               <div key={c.id} className="border-b border-border pb-4 last:border-0 last:pb-0">
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{c.name}</p>
                     <p className="truncate text-xs text-muted-foreground">{c.organization}</p>
                     <p className="mt-1 truncate text-xs text-gold">{c.interest}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {c.stage} ·{" "}
+                      {c.nextFollowUp < today ? (
+                        <span className="text-destructive">
+                          vencido desde {longDate(c.nextFollowUp)}
+                        </span>
+                      ) : (
+                        "programado para hoy"
+                      )}
+                    </p>
                   </div>
                   <Button asChild size="icon" variant="outline" className="shrink-0">
                     <a
@@ -206,6 +235,7 @@ function Dashboard() {
                   <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                     <span>Precio {currency(p.price)}</span>
                     <span>Saldo {currency(projectBalance(p))}</span>
+                    <span>Pagado {projectPaidPercent(p)}%</span>
                     <span>Gastos {currency(projectExpenses(expenses, p.id))}</span>
                   </div>
                 </div>
@@ -218,33 +248,111 @@ function Dashboard() {
         </Card>
       </div>
 
+      <div className="mt-6 grid gap-6 xl:grid-cols-3">
+        <Card>
+          <CardHeader>
+            <CardTitle className="font-display text-lg">Próximas entregas</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {m.upcomingDeliveries.length === 0 && (
+              <p className="text-sm text-muted-foreground">Sin entregas en los próximos 30 días.</p>
+            )}
+            {m.upcomingDeliveries.map((p) => (
+              <div
+                key={p.id}
+                className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-border pb-3 last:border-0 last:pb-0"
+              >
+                <Truck className="size-4 shrink-0 text-gold" />
+                <div className="min-w-0">
+                  <p className="truncate text-sm">{p.name}</p>
+                  <p className="truncate text-xs text-muted-foreground">{p.status}</p>
+                </div>
+                <p className="shrink-0 text-xs text-muted-foreground">{longDate(p.dueDate)}</p>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="font-display text-lg">Cotizaciones pendientes</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {m.pendingQuotes.length === 0 && (
+              <p className="text-sm text-muted-foreground">No hay cotizaciones en proceso.</p>
+            )}
+            {m.pendingQuotes.map((q) => {
+              const math = quoteMath(q);
+              return (
+                <div
+                  key={q.id}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border pb-3 last:border-0 last:pb-0"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm">{q.workName}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {q.code} · {q.status} · markup {percent(math.markup)}
+                    </p>
+                  </div>
+                  <p className="shrink-0 text-sm text-gold">{currency(math.finalPrice)}</p>
+                </div>
+              );
+            })}
+            <Button asChild variant="ghost" size="sm" className="w-full">
+              <Link to="/cotizador">Abrir el cotizador</Link>
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="font-display text-lg">Rentabilidad por obra</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {topProfit.map((x) => (
+              <div key={x.project.id} className="border-b border-border pb-3 last:border-0 last:pb-0">
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+                  <p className="truncate text-sm">{x.project.name}</p>
+                  <p className="shrink-0 text-sm text-gold">{currency(x.profit)}</p>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Costo real {currency(x.cost)} · margen {percent(x.margin)}
+                </p>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      </div>
+
       <Card className="mt-6">
         <CardHeader>
           <CardTitle className="font-display text-lg">Movimientos recientes</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          {recentExpenses.map((e) => {
-            const project = projects.find((p) => p.id === e.projectId);
-            return (
-              <div
-                key={e.id}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border pb-3 last:border-0 last:pb-0"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm">{e.concept}</p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {longDate(e.date)} · {e.category} · {project?.name ?? "Sin obra"}
-                  </p>
-                </div>
-                <p className="shrink-0 text-sm text-destructive">-{currency(e.amount)}</p>
+          {recentExpenses.map((e) => (
+            <div
+              key={e.id}
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border pb-3 last:border-0 last:pb-0"
+            >
+              <div className="min-w-0">
+                <p className="truncate text-sm">{e.concept}</p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {longDate(e.date)} · {e.stage} · {e.category} · {e.quantity} {e.unit}
+                </p>
               </div>
-            );
-          })}
+              <p className="shrink-0 text-sm text-destructive">-{currency(e.amount)}</p>
+            </div>
+          ))}
           <Button asChild variant="ghost" size="sm" className="w-full">
-            <Link to="/gastos">Ver todos los gastos</Link>
+            <Link to="/gastos">Ver costos y gastos</Link>
           </Button>
         </CardContent>
       </Card>
+
+      <p className="mt-6 text-xs text-muted-foreground">
+        {quotes.length} cotizaciones registradas · gasto total del taller{" "}
+        {currency(m.totalExpenses)} · total cobrado {currency(m.totalCollected)}
+      </p>
     </AppShell>
   );
 }
