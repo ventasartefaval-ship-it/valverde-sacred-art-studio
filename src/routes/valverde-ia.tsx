@@ -67,6 +67,9 @@ const CHIPS = [
   "¿Qué clientes debo contactar hoy?",
   "¿Cuánto dinero tengo pendiente por cobrar?",
   "¿Cómo va el inventario y qué materiales están en stock bajo?",
+  "¿Cuánto debo a proveedores y qué compras están vencidas?",
+  "¿Cómo está el flujo de caja de este mes?",
+  "¿En qué etapa de producción va cada obra?",
 ];
 
 function ValverdeIA() {
