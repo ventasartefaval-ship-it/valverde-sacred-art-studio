@@ -93,7 +93,9 @@ function ClientesPage() {
     return clients.filter((c) => {
       const matchQ =
         !q ||
-        [c.name, c.organization, c.city, c.interest].some((v) => v.toLowerCase().includes(q));
+        [c.name, c.organization, c.city, c.interest, c.code ?? ""].some((v) =>
+          v.toLowerCase().includes(q),
+        );
       const matchStage = stageFilter === "todos" || c.stage === stageFilter;
       const matchType = typeFilter === "todos" || c.type === typeFilter;
       return matchQ && matchStage && matchType;
@@ -157,7 +159,7 @@ function ClientesPage() {
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar por nombre, parroquia o ciudad"
+            placeholder="Buscar por código, nombre, parroquia o ciudad"
             className="pl-9"
           />
         </div>
