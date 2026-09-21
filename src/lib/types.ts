@@ -81,6 +81,8 @@ export interface Client {
   notes: string;
   history: ContactLogEntry[];
   sellerId?: string;
+  /** Código automático de trazabilidad, p. ej. CLI-0001. */
+  code?: string;
 }
 
 export interface Payment {
@@ -89,6 +91,8 @@ export interface Payment {
   amount: number;
   method: PaymentMethod;
   note: string;
+  /** Código automático, p. ej. PAG-2026-0001. */
+  code?: string;
 }
 
 export interface Project {
@@ -115,6 +119,12 @@ export interface Project {
   /** Etapa del calendario de producción. */
   phase?: ProjectPhase;
   files?: ProjectFile[];
+  /** Código automático, p. ej. PRO-2026-0001. */
+  code?: string;
+  /** Cotización de origen, para conservar la trazabilidad. */
+  quoteId?: string;
+  /** Acta de entrega y garantía (solo cuando la obra fue entregada). */
+  delivery?: DeliveryRecord;
 }
 
 export interface Expense {
