@@ -17,7 +17,15 @@ import {
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Button } from "@/components/ui/button";
 import { currency, longDate } from "@/lib/format";
-import { projectBalance, projectExpenses, useStore } from "@/lib/store";
+import {
+  moldCostPerCopy,
+  moldRemainingCopies,
+  projectBalance,
+  projectExpenses,
+  projectPaidPercent,
+  useStore,
+} from "@/lib/store";
+
 import emblema from "@/assets/valverde-ia-emblema.png";
 
 export const Route = createFileRoute("/valverde-ia")({
