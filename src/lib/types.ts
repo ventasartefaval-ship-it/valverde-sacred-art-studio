@@ -343,3 +343,144 @@ export const STATUS_PROGRESS: Record<ProjectStatus, number> = {
   "Listo para entrega": 90,
   Entregado: 100,
 };
+
+/* ---------- Vendedores y comisiones ---------- */
+
+export interface Seller {
+  id: string;
+  name: string;
+  role: string;
+  /** Porcentaje de comisión por defecto sobre el dinero cobrado. */
+  commissionRate: number;
+  phone: string;
+  notes: string;
+}
+
+export type CommissionStatus = "Pendiente" | "Parcialmente pagada" | "Pagada";
+
+export interface CommissionPayment {
+  id: string;
+  sellerId: string;
+  projectId: string;
+  date: string;
+  amount: number;
+  method: PaymentMethod;
+  note: string;
+}
+
+/* ---------- Mano de obra ---------- */
+
+export type LaborRole =
+  | "Trabajo artístico"
+  | "Modelado"
+  | "Fundición"
+  | "Acabado"
+  | "Ayudantes"
+  | "Instalación"
+  | "Otros";
+
+export const LABOR_ROLES: LaborRole[] = [
+  "Trabajo artístico",
+  "Modelado",
+  "Fundición",
+  "Acabado",
+  "Ayudantes",
+  "Instalación",
+  "Otros",
+];
+
+export interface LaborEntry {
+  id: string;
+  projectId: string;
+  person: string;
+  role: LaborRole;
+  stage: ProductionStage;
+  date: string;
+  /** Horas o jornadas trabajadas. */
+  quantity: number;
+  unit: "Hora" | "Jornada";
+  rate: number;
+  amount: number;
+  notes: string;
+}
+
+/* ---------- Inventario de materiales ---------- */
+
+export interface InventoryItem {
+  id: string;
+  material: string;
+  unit: Unit;
+  purchasedQty: number;
+  availableQty: number;
+  unitCost: number;
+  supplier: string;
+  date: string;
+  minStock: number;
+}
+
+export type MovementType = "Entrada" | "Salida";
+
+export interface InventoryMovement {
+  id: string;
+  itemId: string;
+  date: string;
+  type: MovementType;
+  quantity: number;
+  /** Proyecto al que se imputa el consumo ("" en compras). */
+  projectId: string;
+  note: string;
+}
+
+/* ---------- Archivos y calendario de proyectos ---------- */
+
+export type FileKind = "Foto" | "Boceto" | "Contrato" | "Factura" | "Avance" | "Foto final";
+
+export const FILE_KINDS: FileKind[] = [
+  "Foto",
+  "Boceto",
+  "Contrato",
+  "Factura",
+  "Avance",
+  "Foto final",
+];
+
+export interface ProjectFile {
+  id: string;
+  name: string;
+  kind: FileKind;
+  date: string;
+}
+
+export type ProjectPhase =
+  | "Pendiente"
+  | "Diseño"
+  | "Producción"
+  | "Acabado"
+  | "Listo para entregar"
+  | "Entregado";
+
+export const PROJECT_PHASES: ProjectPhase[] = [
+  "Pendiente",
+  "Diseño",
+  "Producción",
+  "Acabado",
+  "Listo para entregar",
+  "Entregado",
+];
+
+/* ---------- Catálogo de modelos / obras ---------- */
+
+export interface ArtModel {
+  id: string;
+  name: string;
+  size: string;
+  image: string;
+  moldIds: string[];
+  copiesMade: number;
+  items: TechSheetItem[];
+  avgWorkDays: number;
+  averageCost: number;
+  salePrices: number[];
+  /** Días calendario promedio de producción. */
+  productionDays: number;
+}
