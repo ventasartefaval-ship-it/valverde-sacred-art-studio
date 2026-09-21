@@ -32,6 +32,9 @@ export type ProductionStage =
   | "B. Copia / Fundición"
   | "C. Acabado"
   | "D. Mano de obra"
+  | "E. Transporte"
+  | "F. Otros"
+  /** Etapa histórica anterior, conservada para registros ya guardados. */
   | "E. Otros";
 
 export type Unit =
@@ -213,7 +216,8 @@ export const PRODUCTION_STAGES: ProductionStage[] = [
   "B. Copia / Fundición",
   "C. Acabado",
   "D. Mano de obra",
-  "E. Otros",
+  "E. Transporte",
+  "F. Otros",
 ];
 
 export const UNITS: Unit[] = [
