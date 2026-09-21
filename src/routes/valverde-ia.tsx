@@ -433,6 +433,9 @@ function ValverdeIA() {
       laborEntries,
       commissionPayments,
       inventory,
+      purchases,
+      suppliers,
+      productionSteps,
     ],
   );
 
