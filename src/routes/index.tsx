@@ -1,9 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
+  AlertTriangle,
   ArrowUpRight,
   CalendarClock,
+  CalendarX,
   CircleDollarSign,
   FileText,
+  HandCoins,
   Hammer,
   MessageCircle,
   Receipt,
@@ -130,16 +133,17 @@ function Dashboard() {
           hint="Pagos recibidos este mes"
         />
         <Metric
-          label="Gastos del mes"
-          value={currency(m.expensesMonth)}
+          label="Costos del mes"
+          value={currency(m.costsMonth)}
           icon={TrendingDown}
           tone="danger"
+          hint={`Materiales ${currency(m.expensesMonth)} · mano de obra ${currency(m.laborMonth)}`}
         />
         <Metric
-          label="Ganancia estimada del mes"
+          label="Utilidad estimada del mes"
           value={currency(m.netProfit)}
           icon={CircleDollarSign}
-          hint="Ingresos menos gastos del mes"
+          hint="Cobros menos costos y comisiones del mes"
         />
         <Metric
           label="Proyectos activos"
