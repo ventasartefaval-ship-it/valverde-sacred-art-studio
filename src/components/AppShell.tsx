@@ -1,5 +1,16 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { LayoutDashboard, Users, Hammer, Receipt, Sparkle, LogOut, Menu } from "lucide-react";
+import {
+  LayoutDashboard,
+  Users,
+  Hammer,
+  Receipt,
+  Sparkle,
+  Calculator,
+  Boxes,
+  LogOut,
+  Menu,
+  MoreHorizontal,
+} from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { LoginScreen } from "@/components/LoginScreen";
@@ -11,9 +22,18 @@ import { useStore } from "@/lib/store";
 const NAV = [
   { to: "/", label: "Inicio", icon: LayoutDashboard },
   { to: "/clientes", label: "Clientes", icon: Users },
+  { to: "/cotizador", label: "Cotizador", icon: Calculator },
   { to: "/proyectos", label: "Proyectos", icon: Hammer },
-  { to: "/gastos", label: "Gastos", icon: Receipt },
+  { to: "/gastos", label: "Costos y Gastos", icon: Receipt },
+  { to: "/moldes", label: "Moldes y Fichas", icon: Boxes },
   { to: "/valverde-ia", label: "Valverde IA", icon: Sparkle },
+] as const;
+
+const BOTTOM_NAV = [
+  { to: "/", label: "Inicio", icon: LayoutDashboard },
+  { to: "/clientes", label: "Clientes", icon: Users },
+  { to: "/cotizador", label: "Cotizador", icon: Calculator },
+  { to: "/proyectos", label: "Proyectos", icon: Hammer },
 ] as const;
 
 function Brand({ compact = false }: { compact?: boolean }) {
@@ -73,6 +93,8 @@ export function AppShell({
 
   if (!authed) return <LoginScreen />;
 
+  const moreActive = !BOTTOM_NAV.some((n) => n.to === pathname);
+
   return (
     <div className="min-h-screen bg-background">
       <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r border-border bg-sidebar px-5 py-7 lg:flex">
@@ -97,7 +119,7 @@ export function AppShell({
                     <Menu className="size-5" />
                   </Button>
                 </SheetTrigger>
-                <SheetContent side="left" className="w-72 bg-sidebar px-5 py-7">
+                <SheetContent side="left" className="w-72 overflow-y-auto bg-sidebar px-5 py-7">
                   <SheetTitle className="sr-only">Navegación</SheetTitle>
                   <Brand />
                   <div className="gold-rule mt-5 mb-6" />
@@ -130,7 +152,7 @@ export function AppShell({
 
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 backdrop-blur lg:hidden">
         <div className="grid grid-cols-5">
-          {NAV.map(({ to, label, icon: Icon }) => {
+          {BOTTOM_NAV.map(({ to, label, icon: Icon }) => {
             const active = pathname === to;
             return (
               <Link
@@ -146,6 +168,17 @@ export function AppShell({
               </Link>
             );
           })}
+          <button
+            type="button"
+            onClick={() => setOpenMenu(true)}
+            className={cn(
+              "flex flex-col items-center gap-1 py-2.5 text-[0.65rem]",
+              moreActive ? "text-foreground" : "text-muted-foreground",
+            )}
+          >
+            <MoreHorizontal className={cn("size-5", moreActive && "text-gold")} />
+            <span className="truncate px-1">Más</span>
+          </button>
         </div>
       </nav>
     </div>
