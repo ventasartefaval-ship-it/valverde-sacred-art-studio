@@ -151,7 +151,10 @@ function ProyectosPage() {
     const q = query.trim().toLowerCase();
     return projects.filter((p) => {
       const matchQ =
-        !q || p.name.toLowerCase().includes(q) || clientName(p.clientId).toLowerCase().includes(q);
+        !q ||
+        p.name.toLowerCase().includes(q) ||
+        (p.code ?? "").toLowerCase().includes(q) ||
+        clientName(p.clientId).toLowerCase().includes(q);
       const matchStatus = statusFilter === "todos" || p.status === statusFilter;
       return matchQ && matchStatus;
     });
@@ -233,7 +236,7 @@ function ProyectosPage() {
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar obra o cliente"
+            placeholder="Buscar por código, obra o cliente"
             className="pl-9"
           />
         </div>

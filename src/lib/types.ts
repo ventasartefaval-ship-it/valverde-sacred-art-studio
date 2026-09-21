@@ -81,6 +81,8 @@ export interface Client {
   notes: string;
   history: ContactLogEntry[];
   sellerId?: string;
+  /** Código automático de trazabilidad, p. ej. CLI-0001. */
+  code?: string;
 }
 
 export interface Payment {
@@ -89,6 +91,8 @@ export interface Payment {
   amount: number;
   method: PaymentMethod;
   note: string;
+  /** Código automático, p. ej. PAG-2026-0001. */
+  code?: string;
 }
 
 export interface Project {
@@ -115,6 +119,12 @@ export interface Project {
   /** Etapa del calendario de producción. */
   phase?: ProjectPhase;
   files?: ProjectFile[];
+  /** Código automático, p. ej. PRO-2026-0001. */
+  code?: string;
+  /** Cotización de origen, para conservar la trazabilidad. */
+  quoteId?: string;
+  /** Acta de entrega y garantía (solo cuando la obra fue entregada). */
+  delivery?: DeliveryRecord;
 }
 
 export interface Expense {
@@ -483,4 +493,147 @@ export interface ArtModel {
   salePrices: number[];
   /** Días calendario promedio de producción. */
   productionDays: number;
+}
+
+/* ---------- 24. Órdenes de trabajo y etapas de producción ---------- */
+
+export type StageStatus = "Pendiente" | "En proceso" | "Terminada" | "Detenida";
+
+export const STAGE_STATUSES: StageStatus[] = [
+  "Pendiente",
+  "En proceso",
+  "Terminada",
+  "Detenida",
+];
+
+export interface ProductionStep {
+  id: string;
+  projectId: string;
+  order: number;
+  name: string;
+  responsible: string;
+  plannedDate: string;
+  doneDate: string;
+  status: StageStatus;
+  notes: string;
+}
+
+/** Etapas sugeridas según el tipo de obra; se pueden personalizar por proyecto. */
+export const STAGE_TEMPLATES: Record<WorkType, string[]> = {
+  Escultura: [
+    "Diseño / modelado",
+    "Fabricación de molde",
+    "Fundición",
+    "Desmolde",
+    "Lijado / preparación",
+    "Pintura",
+    "Acabado",
+    "Embalaje",
+    "Entrega",
+  ],
+  "Óleo sobre lienzo o tabla": [
+    "Boceto y aprobación",
+    "Preparación de soporte",
+    "Imprimación",
+    "Pintura",
+    "Velados y detalles",
+    "Barnizado",
+    "Enmarcado",
+    "Embalaje",
+    "Entrega",
+  ],
+  Mural: [
+    "Diseño y aprobación",
+    "Preparación de superficie",
+    "Cuadriculado / trazo",
+    "Fondos",
+    "Figuras y detalles",
+    "Protección final",
+    "Limpieza de obra",
+    "Entrega",
+  ],
+  Restauración: [
+    "Diagnóstico",
+    "Limpieza",
+    "Consolidación",
+    "Reintegración de faltantes",
+    "Reintegración cromática",
+    "Protección final",
+    "Informe técnico",
+    "Entrega",
+  ],
+  Otro: [
+    "Diseño",
+    "Producción",
+    "Acabado",
+    "Control de calidad",
+    "Embalaje",
+    "Entrega",
+  ],
+};
+
+/* ---------- 25. Proveedores y cuentas por pagar ---------- */
+
+export interface Supplier {
+  id: string;
+  code: string;
+  name: string;
+  company: string;
+  phone: string;
+  supplies: string;
+  notes: string;
+}
+
+export type PurchaseStatus = "Pendiente" | "Pago parcial" | "Pagado";
+
+export const PURCHASE_STATUSES: PurchaseStatus[] = ["Pendiente", "Pago parcial", "Pagado"];
+
+export interface Purchase {
+  id: string;
+  code: string;
+  supplierId: string;
+  projectId: string;
+  date: string;
+  concept: string;
+  total: number;
+  paid: number;
+  dueDate: string;
+  notes: string;
+}
+
+/* ---------- 27. Entrega, garantía y certificados ---------- */
+
+export type DeliveryMethod =
+  | "Entrega en taller"
+  | "Transporte propio"
+  | "Transportista externo"
+  | "Courier"
+  | "Instalación en sitio";
+
+export const DELIVERY_METHODS: DeliveryMethod[] = [
+  "Entrega en taller",
+  "Transporte propio",
+  "Transportista externo",
+  "Courier",
+  "Instalación en sitio",
+];
+
+export interface DeliveryRecord {
+  date: string;
+  receivedBy: string;
+  location: string;
+  method: DeliveryMethod;
+  carrier: string;
+  /** Nombres de fotografías del acta de entrega (demostración). */
+  photos: string[];
+  notes: string;
+  hasWarranty: boolean;
+  /** Duración de la garantía en meses. */
+  warrantyMonths: number;
+  /** Documentos preparados para emitirse más adelante. */
+  documents: {
+    originality: boolean;
+    warranty: boolean;
+    deliveryNote: boolean;
+  };
 }

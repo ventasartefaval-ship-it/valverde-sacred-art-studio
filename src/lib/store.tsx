@@ -15,6 +15,14 @@ import {
   rateOf,
   sellerReport,
 } from "./commissions";
+import {
+  nextClientCode,
+  nextPaymentCode,
+  nextProjectCode,
+  nextPurchaseCode,
+  nextQuoteCode,
+  nextSupplierCode,
+} from "./codes";
 import { mockClients, mockExpenses, mockMolds, mockProjects, mockQuotes, mockTechSheets } from "./mock-data";
 import {
   CLIENT_SELLERS,
@@ -27,26 +35,39 @@ import {
   mockSellers,
   withProjectExtras,
 } from "./mock-extra";
+import {
+  buildSteps,
+  mockProductionSteps,
+  mockPurchases,
+  mockSuppliers,
+  withProjectOps,
+} from "./mock-ops";
 import { quoteMath } from "./quote";
 import {
   STATUS_PROGRESS,
   type ArtModel,
   type Client,
   type CommissionPayment,
+  type DeliveryRecord,
   type Expense,
   type InventoryItem,
   type InventoryMovement,
   type LaborEntry,
   type Mold,
   type Payment,
+  type ProductionStep,
   type Project,
   type ProjectFile,
+  type Purchase,
+  type PurchaseStatus,
   type Quote,
   type Seller,
+  type Supplier,
   type TechSheet,
+  type WorkType,
 } from "./types";
 
-const STORAGE_KEY = "valverde-sacrum-data-v3";
+const STORAGE_KEY = "valverde-sacrum-data-v4";
 const AUTH_KEY = "valverde-sacrum-auth-v1";
 
 interface Data {
@@ -62,6 +83,9 @@ interface Data {
   inventory: InventoryItem[];
   movements: InventoryMovement[];
   artModels: ArtModel[];
+  productionSteps: ProductionStep[];
+  suppliers: Supplier[];
+  purchases: Purchase[];
 }
 
 interface StoreValue extends Data {
@@ -95,15 +119,24 @@ interface StoreValue extends Data {
   deleteInventoryItem: (id: string) => void;
   addMovement: (movement: InventoryMovement) => void;
   deleteMovement: (id: string) => void;
+  saveProductionStep: (step: ProductionStep) => void;
+  deleteProductionStep: (id: string) => void;
+  seedProductionSteps: (projectId: string, workType: WorkType, startDate?: string) => void;
+  saveSupplier: (supplier: Supplier) => void;
+  deleteSupplier: (id: string) => void;
+  savePurchase: (purchase: Purchase) => void;
+  deletePurchase: (id: string) => void;
+  setProjectDelivery: (projectId: string, delivery: DeliveryRecord) => void;
   reset: () => void;
 }
 
 const initial: Data = {
-  clients: mockClients.map((c) => {
+  clients: mockClients.map((c, index) => {
     const sellerId = CLIENT_SELLERS[c.id];
-    return sellerId ? { ...c, sellerId } : c;
+    const code = `CLI-${String(index + 1).padStart(4, "0")}`;
+    return sellerId ? { ...c, sellerId, code } : { ...c, code };
   }),
-  projects: withProjectExtras(mockProjects),
+  projects: withProjectOps(withProjectExtras(mockProjects)),
   expenses: mockExpenses,
   quotes: mockQuotes.map((q) => {
     const sellerId = QUOTE_SELLERS[q.id];
@@ -120,6 +153,9 @@ const initial: Data = {
   inventory: mockInventory,
   movements: mockMovements,
   artModels: mockArtModels,
+  productionSteps: mockProductionSteps,
+  suppliers: mockSuppliers,
+  purchases: mockPurchases,
 };
 
 const StoreContext = createContext<StoreValue | null>(null);
@@ -185,7 +221,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           /* ignore */
         }
       },
-      saveClient: (client) => persist({ ...data, clients: upsert(data.clients, client) }),
+      saveClient: (client) =>
+        persist({
+          ...data,
+          clients: upsert(data.clients, {
+            ...client,
+            code: client.code || nextClientCode(data.clients),
+          }),
+        }),
       deleteClient: (id) =>
         persist({
           ...data,
@@ -201,7 +244,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ),
         }),
       saveProject: (project) =>
-        persist({ ...data, projects: upsert(data.projects, syncAdvance(project)) }),
+        persist({
+          ...data,
+          projects: upsert(data.projects, {
+            ...syncAdvance(project),
+            code: project.code || nextProjectCode(data.projects),
+          }),
+        }),
       deleteProject: (id) =>
         persist({
           ...data,
@@ -209,6 +258,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           expenses: data.expenses.filter((e) => e.projectId !== id),
           laborEntries: data.laborEntries.filter((l) => l.projectId !== id),
           commissionPayments: data.commissionPayments.filter((x) => x.projectId !== id),
+          productionSteps: data.productionSteps.filter((s) => s.projectId !== id),
         }),
       addPayment: (projectId, payment) =>
         persist({
@@ -217,7 +267,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             p.id === projectId
               ? syncAdvance({
                   ...p,
-                  payments: [...p.payments, payment].sort((a, b) => a.date.localeCompare(b.date)),
+                  payments: [
+                    ...p.payments,
+                    { ...payment, code: payment.code || nextPaymentCode(data.projects) },
+                  ].sort((a, b) => a.date.localeCompare(b.date)),
                 })
               : p,
           ),
@@ -257,7 +310,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }),
       deleteExpense: (id) =>
         persist({ ...data, expenses: data.expenses.filter((e) => e.id !== id) }),
-      saveQuote: (quote) => persist({ ...data, quotes: upsert(data.quotes, quote) }),
+      saveQuote: (quote) =>
+        persist({
+          ...data,
+          quotes: upsert(data.quotes, {
+            ...quote,
+            code: quote.code || nextQuoteCode(data.quotes),
+          }),
+        }),
       deleteQuote: (id) => persist({ ...data, quotes: data.quotes.filter((q) => q.id !== id) }),
       convertQuoteToProject: (quoteId) => {
         const quote = data.quotes.find((q) => q.id === quoteId);
@@ -269,6 +329,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const dueISO = due.toISOString().slice(0, 10);
         const project: Project = {
           id: uid("p"),
+          code: nextProjectCode(data.projects),
+          quoteId: quote.id,
           clientId: quote.clientId,
           name: quote.workName,
           image: data.projects[0]?.image ?? "",
@@ -294,6 +356,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         persist({
           ...data,
           projects: [project, ...data.projects],
+          productionSteps: [
+            ...buildSteps(project.id, project.workType, { startDate: today }),
+            ...data.productionSteps,
+          ],
           quotes: data.quotes.map((q) => (q.id === quoteId ? { ...q, projectId: project.id } : q)),
         });
         return project;
@@ -348,6 +414,50 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }),
       deleteMovement: (id) =>
         persist({ ...data, movements: data.movements.filter((m) => m.id !== id) }),
+      saveProductionStep: (step) =>
+        persist({ ...data, productionSteps: upsert(data.productionSteps, step) }),
+      deleteProductionStep: (id) =>
+        persist({ ...data, productionSteps: data.productionSteps.filter((s) => s.id !== id) }),
+      seedProductionSteps: (projectId, workType, startDate) =>
+        persist({
+          ...data,
+          productionSteps: [
+            ...buildSteps(projectId, workType, { startDate }).map((s) => ({
+              ...s,
+              id: uid("step"),
+            })),
+            ...data.productionSteps.filter((s) => s.projectId !== projectId),
+          ],
+        }),
+      saveSupplier: (supplier) =>
+        persist({
+          ...data,
+          suppliers: upsert(data.suppliers, {
+            ...supplier,
+            code: supplier.code || nextSupplierCode(data.suppliers.map((s) => s.code)),
+          }),
+        }),
+      deleteSupplier: (id) =>
+        persist({
+          ...data,
+          suppliers: data.suppliers.filter((s) => s.id !== id),
+          purchases: data.purchases.filter((c) => c.supplierId !== id),
+        }),
+      savePurchase: (purchase) =>
+        persist({
+          ...data,
+          purchases: upsert(data.purchases, {
+            ...purchase,
+            code: purchase.code || nextPurchaseCode(data.purchases),
+          }),
+        }),
+      deletePurchase: (id) =>
+        persist({ ...data, purchases: data.purchases.filter((c) => c.id !== id) }),
+      setProjectDelivery: (projectId, delivery) =>
+        persist({
+          ...data,
+          projects: data.projects.map((p) => (p.id === projectId ? { ...p, delivery } : p)),
+        }),
       reset: () => persist(initial),
     };
   }, [data, authed, hydrated, persist]);
@@ -404,6 +514,140 @@ export function projectRealCost(expenses: Expense[], molds: Mold[], p: Project) 
 
 export function lowStockItems(inventory: InventoryItem[]) {
   return inventory.filter((i) => i.availableQty <= i.minStock);
+}
+
+/* ---------- etapas de producción ---------- */
+
+export function projectSteps(steps: ProductionStep[], projectId: string) {
+  return steps
+    .filter((s) => s.projectId === projectId)
+    .sort((a, b) => a.order - b.order);
+}
+
+/** Avance por etapas: terminadas = 100%, en proceso = 50%. */
+export function stepsProgress(steps: ProductionStep[], projectId: string) {
+  const list = projectSteps(steps, projectId);
+  if (!list.length) return null;
+  const score = list.reduce(
+    (s, x) => s + (x.status === "Terminada" ? 1 : x.status === "En proceso" ? 0.5 : 0),
+    0,
+  );
+  return Math.round((score / list.length) * 100);
+}
+
+/* ---------- compras y cuentas por pagar ---------- */
+
+export function purchaseBalance(c: Purchase) {
+  return Math.max(c.total - c.paid, 0);
+}
+
+export function purchaseStatus(c: Purchase): PurchaseStatus {
+  if (c.paid <= 0) return "Pendiente";
+  if (c.paid >= c.total) return "Pagado";
+  return "Pago parcial";
+}
+
+export function accountsPayable(purchases: Purchase[]) {
+  return purchases.reduce((s, c) => s + purchaseBalance(c), 0);
+}
+
+export function overduePayables(purchases: Purchase[], today = new Date().toISOString().slice(0, 10)) {
+  return purchases.filter((c) => purchaseBalance(c) > 0 && c.dueDate && c.dueDate < today);
+}
+
+/* ---------- flujo de caja (distinto de la utilidad) ---------- */
+
+export interface CashFlowRange {
+  from: string;
+  to: string;
+}
+
+export interface CashFlowResult extends CashFlowRange {
+  collected: number;
+  paidPurchases: number;
+  paidCommissions: number;
+  paidOut: number;
+  net: number;
+  receivable: number;
+  payable: number;
+  pendingCommissions: number;
+  entries: {
+    date: string;
+    concept: string;
+    kind: "Ingreso" | "Egreso";
+    amount: number;
+    code?: string | undefined;
+  }[];
+}
+
+const inRange = (date: string, r: CashFlowRange) => !!date && date >= r.from && date <= r.to;
+
+export function cashFlow(
+  range: CashFlowRange,
+  projects: Project[],
+  purchases: Purchase[],
+  commissionPayments: CommissionPayment[],
+  sellers: Seller[],
+): CashFlowResult {
+  const entries: CashFlowResult["entries"] = [];
+
+  let collected = 0;
+  projects.forEach((p) => {
+    (p.payments ?? []).forEach((pay) => {
+      if (!inRange(pay.date, range)) return;
+      collected += pay.amount;
+      entries.push({
+        date: pay.date,
+        concept: `Cobro · ${p.name}`,
+        kind: "Ingreso",
+        amount: pay.amount,
+        code: pay.code,
+      });
+    });
+  });
+
+  let paidPurchases = 0;
+  purchases.forEach((c) => {
+    if (!inRange(c.date, range) || c.paid <= 0) return;
+    paidPurchases += c.paid;
+    entries.push({
+      date: c.date,
+      concept: `Compra · ${c.concept}`,
+      kind: "Egreso",
+      amount: c.paid,
+      code: c.code,
+    });
+  });
+
+  let paidCommissions = 0;
+  commissionPayments.forEach((x) => {
+    if (!inRange(x.date, range)) return;
+    paidCommissions += x.amount;
+    const seller = sellers.find((s) => s.id === x.sellerId);
+    entries.push({
+      date: x.date,
+      concept: `Comisión · ${seller?.name ?? "vendedor"}`,
+      kind: "Egreso",
+      amount: x.amount,
+    });
+  });
+
+  const generated = projects.reduce((s, p) => s + commissionGenerated(p, sellers), 0);
+  const paidAll = commissionPayments.reduce((s, x) => s + x.amount, 0);
+  const paidOut = paidPurchases + paidCommissions;
+
+  return {
+    ...range,
+    collected,
+    paidPurchases,
+    paidCommissions,
+    paidOut,
+    net: collected - paidOut,
+    receivable: projects.reduce((s, p) => s + projectBalance(p), 0),
+    payable: accountsPayable(purchases),
+    pendingCommissions: Math.max(generated - paidAll, 0),
+    entries: entries.sort((a, b) => b.date.localeCompare(a.date)),
+  };
 }
 
 export interface ProjectFinance {
@@ -471,6 +715,8 @@ export function useMetrics() {
     commissionPayments,
     laborEntries,
     inventory,
+    purchases,
+    productionSteps,
   } = useStore();
   const today = new Date().toISOString().slice(0, 10);
   const month = today.slice(0, 7);
@@ -523,6 +769,22 @@ export function useMetrics() {
 
   const lowStock = lowStockItems(inventory);
 
+  const payable = accountsPayable(purchases);
+  const overduePayableList = overduePayables(purchases, today);
+  const purchasesPaidMonth = purchases
+    .filter((c) => c.date.slice(0, 7) === month)
+    .reduce((s, c) => s + c.paid, 0);
+  const monthStart = `${month}-01`;
+  const monthCash = cashFlow(
+    { from: monthStart, to: today },
+    projects,
+    purchases,
+    commissionPayments,
+    sellers,
+  );
+  const stepsInProgress = productionSteps.filter((s) => s.status === "En proceso");
+  const stoppedSteps = productionSteps.filter((s) => s.status === "Detenida");
+
   const finance = projects
     .map((p) => projectFinance(p, expenses, molds, laborEntries, sellers))
     .sort((a, b) => b.netProfit - a.netProfit);
@@ -562,6 +824,12 @@ export function useMetrics() {
     commissionPendingTotal,
     commissionMonth,
     lowStock,
+    payable,
+    overduePayableList,
+    purchasesPaidMonth,
+    monthCash,
+    stepsInProgress,
+    stoppedSteps,
     finance,
     profitability,
   };

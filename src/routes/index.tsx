@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowUpRight,
   CalendarClock,
+  ClipboardList,
   CalendarX,
   CircleDollarSign,
   FileText,
@@ -198,6 +199,34 @@ function Dashboard() {
             m.lowStock.length > 0
               ? m.lowStock.map((i) => i.material).slice(0, 2).join(" · ")
               : "Inventario con existencias suficientes"
+          }
+        />
+        <Metric
+          label="Cuentas por pagar"
+          value={currency(m.payable)}
+          icon={Truck}
+          tone={m.payable > 0 ? "danger" : "default"}
+          hint={
+            m.overduePayableList.length > 0
+              ? `${m.overduePayableList.length} compras vencidas`
+              : "Saldos con proveedores"
+          }
+        />
+        <Metric
+          label="Flujo de caja del mes"
+          value={currency(m.monthCash.net)}
+          icon={Wallet}
+          hint={`Cobrado ${currency(m.monthCash.collected)} · pagado ${currency(m.monthCash.paidOut)}`}
+        />
+        <Metric
+          label="Etapas en proceso"
+          value={String(m.stepsInProgress.length)}
+          icon={ClipboardList}
+          tone={m.stoppedSteps.length > 0 ? "danger" : "default"}
+          hint={
+            m.stoppedSteps.length > 0
+              ? `${m.stoppedSteps.length} etapas detenidas`
+              : "Órdenes de trabajo avanzando"
           }
         />
       </div>
