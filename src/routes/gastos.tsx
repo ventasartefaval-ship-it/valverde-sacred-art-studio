@@ -83,7 +83,7 @@ const emptyExpense = (projectId: string): Expense => ({
 });
 
 function CostosPage() {
-  const { expenses, projects, molds, saveExpense, deleteExpense } = useStore();
+  const { expenses, projects, molds, laborEntries, saveExpense, deleteExpense } = useStore();
   const [query, setQuery] = useState("");
   const [projectFilter, setProjectFilter] = useState("todos");
   const [stageFilter, setStageFilter] = useState("todas");
