@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ClientesRouteImport } from './routes/clientes'
 import { Route as CotizadorRouteImport } from './routes/cotizador'
+import { Route as FlujoCajaRouteImport } from './routes/flujo-caja'
 import { Route as GastosRouteImport } from './routes/gastos'
 import { Route as InventarioRouteImport } from './routes/inventario'
 import { Route as ModelosRouteImport } from './routes/modelos'
@@ -36,6 +37,11 @@ const ClientesRoute = ClientesRouteImport.update({
 const CotizadorRoute = CotizadorRouteImport.update({
   id: '/cotizador',
   path: '/cotizador',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FlujoCajaRoute = FlujoCajaRouteImport.update({
+  id: '/flujo-caja',
+  path: '/flujo-caja',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GastosRoute = GastosRouteImport.update({
@@ -93,6 +99,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/clientes': typeof ClientesRoute
   '/cotizador': typeof CotizadorRoute
+  '/flujo-caja': typeof FlujoCajaRoute
   '/gastos': typeof GastosRoute
   '/inventario': typeof InventarioRoute
   '/modelos': typeof ModelosRoute
@@ -108,6 +115,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/clientes': typeof ClientesRoute
   '/cotizador': typeof CotizadorRoute
+  '/flujo-caja': typeof FlujoCajaRoute
   '/gastos': typeof GastosRoute
   '/inventario': typeof InventarioRoute
   '/modelos': typeof ModelosRoute
@@ -124,6 +132,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/clientes': typeof ClientesRoute
   '/cotizador': typeof CotizadorRoute
+  '/flujo-caja': typeof FlujoCajaRoute
   '/gastos': typeof GastosRoute
   '/inventario': typeof InventarioRoute
   '/modelos': typeof ModelosRoute
@@ -141,6 +150,7 @@ export interface FileRouteTypes {
     | '/'
     | '/clientes'
     | '/cotizador'
+    | '/flujo-caja'
     | '/gastos'
     | '/inventario'
     | '/modelos'
@@ -156,6 +166,7 @@ export interface FileRouteTypes {
     | '/'
     | '/clientes'
     | '/cotizador'
+    | '/flujo-caja'
     | '/gastos'
     | '/inventario'
     | '/modelos'
@@ -171,6 +182,7 @@ export interface FileRouteTypes {
     | '/'
     | '/clientes'
     | '/cotizador'
+    | '/flujo-caja'
     | '/gastos'
     | '/inventario'
     | '/modelos'
@@ -187,6 +199,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ClientesRoute: typeof ClientesRoute
   CotizadorRoute: typeof CotizadorRoute
+  FlujoCajaRoute: typeof FlujoCajaRoute
   GastosRoute: typeof GastosRoute
   InventarioRoute: typeof InventarioRoute
   ModelosRoute: typeof ModelosRoute
@@ -220,6 +233,13 @@ declare module '@tanstack/react-router' {
       path: '/cotizador'
       fullPath: '/cotizador'
       preLoaderRoute: typeof CotizadorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/flujo-caja': {
+      id: '/flujo-caja'
+      path: '/flujo-caja'
+      fullPath: '/flujo-caja'
+      preLoaderRoute: typeof FlujoCajaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/gastos': {
@@ -299,6 +319,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ClientesRoute: ClientesRoute,
   CotizadorRoute: CotizadorRoute,
+  FlujoCajaRoute: FlujoCajaRoute,
   GastosRoute: GastosRoute,
   InventarioRoute: InventarioRoute,
   ModelosRoute: ModelosRoute,
