@@ -80,6 +80,7 @@ export interface Client {
   nextFollowUp: string;
   notes: string;
   history: ContactLogEntry[];
+  sellerId?: string;
 }
 
 export interface Payment {
@@ -104,6 +105,16 @@ export interface Project {
   status: ProjectStatus;
   notes: string;
   moldId?: string;
+  sellerId?: string;
+  /** Porcentaje de comisión pactado para esta obra. */
+  commissionRate?: number;
+  /** Costo estimado en la cotización de origen. */
+  estimatedCost?: number;
+  /** Fecha prometida al cliente. */
+  promisedDate?: string;
+  /** Etapa del calendario de producción. */
+  phase?: ProjectPhase;
+  files?: ProjectFile[];
 }
 
 export interface Expense {
@@ -120,6 +131,10 @@ export interface Expense {
   supplier: string;
   notes: string;
   receipt?: string;
+  /** Cantidad teórica prevista para la obra. */
+  theoreticalQuantity?: number;
+  /** Merma o desperdicio registrado. */
+  wasteQuantity?: number;
 }
 
 export interface Quote {
@@ -140,6 +155,10 @@ export interface Quote {
   advancePercent: number;
   status: QuoteStatus;
   projectId?: string;
+  /** Vendedor asignado a la cotización. */
+  sellerId?: string;
+  /** Comisión comercial considerada dentro del precio recomendado. */
+  commissionPercent?: number;
 }
 
 export interface Mold {
