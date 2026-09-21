@@ -672,6 +672,89 @@ function ProyectosPage() {
                 />
                 {errors.dueDate && <p className="text-xs text-destructive">{errors.dueDate}</p>}
               </div>
+              <div className="space-y-2">
+                <Label>Fecha prometida al cliente</Label>
+                <Input
+                  type="date"
+                  value={editing.promisedDate ?? editing.dueDate}
+                  onChange={(e) => setEditing({ ...editing, promisedDate: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Etapa del calendario de producción</Label>
+                <Select
+                  value={editing.phase ?? "Pendiente"}
+                  onValueChange={(v) => setEditing({ ...editing, phase: v as ProjectPhase })}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PROJECT_PHASES.map((f) => (
+                      <SelectItem key={f} value={f}>
+                        {f}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Vendedor asignado</Label>
+                <Select
+                  value={editing.sellerId || "ninguno"}
+                  onValueChange={(v) => {
+                    if (v === "ninguno") {
+                      setEditing({ ...editing, sellerId: "", commissionRate: 0 });
+                      return;
+                    }
+                    const seller = sellers.find((s) => s.id === v);
+                    setEditing({
+                      ...editing,
+                      sellerId: v,
+                      commissionRate: seller?.commissionRate ?? 0,
+                    });
+                  }}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ninguno">Sin vendedor (venta directa)</SelectItem>
+                    {sellers.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.name} — {s.commissionRate}%
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Comisión pactada (%)</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  max={60}
+                  step="0.5"
+                  value={editing.commissionRate ?? 0}
+                  onChange={(e) =>
+                    setEditing({ ...editing, commissionRate: Number(e.target.value) })
+                  }
+                />
+                <p className="text-xs text-muted-foreground">
+                  Se genera solo sobre el dinero cobrado.
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label>Costo estimado en la cotización (USD)</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  value={editing.estimatedCost ?? 0}
+                  onChange={(e) =>
+                    setEditing({ ...editing, estimatedCost: Number(e.target.value) })
+                  }
+                />
+              </div>
               <div className="space-y-2 sm:col-span-2">
                 <Label>Fotografía referencial</Label>
                 <div className="flex flex-wrap gap-3">
