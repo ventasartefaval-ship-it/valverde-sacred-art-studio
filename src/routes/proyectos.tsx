@@ -37,21 +37,28 @@ import { Textarea } from "@/components/ui/textarea";
 import { currency, longDate, todayISO } from "@/lib/format";
 import { OBRA_IMAGES } from "@/lib/mock-data";
 import {
+  commissionGenerated,
+  commissionPaid,
   moldCostPerCopy,
   projectBalance,
   projectCollected,
   projectExpenses,
+  projectLabor,
   projectPaidPercent,
   projectProgress,
   uid,
   useStore,
 } from "@/lib/store";
 import {
+  FILE_KINDS,
   PAYMENT_METHODS,
+  PROJECT_PHASES,
   PROJECT_STATUSES,
   WORK_TYPES,
+  type FileKind,
   type PaymentMethod,
   type Project,
+  type ProjectPhase,
   type ProjectStatus,
   type WorkType,
 } from "@/lib/types";
