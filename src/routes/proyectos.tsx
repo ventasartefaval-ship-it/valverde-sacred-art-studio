@@ -95,6 +95,12 @@ const emptyProject = (clientId: string): Project => ({
   dueDate: todayISO(),
   status: "Presupuesto",
   notes: "",
+  sellerId: "",
+  commissionRate: 0,
+  estimatedCost: 0,
+  promisedDate: todayISO(),
+  phase: "Pendiente",
+  files: [],
 });
 
 function statusTone(status: ProjectStatus) {
@@ -109,10 +115,15 @@ function ProyectosPage() {
     clients,
     expenses,
     molds,
+    sellers,
+    laborEntries,
+    commissionPayments,
     saveProject,
     deleteProject,
     addPayment,
     deletePayment,
+    addProjectFile,
+    deleteProjectFile,
   } = useStore();
   const [view, setView] = useState<"cards" | "table">("cards");
   const [query, setQuery] = useState("");
@@ -122,6 +133,7 @@ function ProyectosPage() {
     Partial<Record<"name" | "clientId" | "price" | "advance" | "dueDate", string>>
   >({});
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [fileKind, setFileKind] = useState<FileKind>("Avance");
   const [newPayment, setNewPayment] = useState({
     date: todayISO(),
     amount: 0,
@@ -132,6 +144,8 @@ function ProyectosPage() {
   const detail = detailId ? (projects.find((p) => p.id === detailId) ?? null) : null;
 
   const clientName = (id: string) => clients.find((c) => c.id === id)?.organization ?? "Sin cliente";
+
+  const sellerName = (id?: string) => sellers.find((s) => s.id === id)?.name ?? "Venta directa";
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
