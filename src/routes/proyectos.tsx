@@ -191,7 +191,12 @@ function ProyectosPage() {
 
   const realCost = (p: Project) => {
     const mold = p.moldId ? molds.find((m) => m.id === p.moldId) : undefined;
-    return projectExpenses(expenses, p.id) + (mold ? moldCostPerCopy(mold) : 0);
+    return (
+      projectExpenses(expenses, p.id) +
+      projectLabor(laborEntries, p.id) +
+      commissionGenerated(p, sellers) +
+      (mold ? moldCostPerCopy(mold) : 0)
+    );
   };
 
   return (
