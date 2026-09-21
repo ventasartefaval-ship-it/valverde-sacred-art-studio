@@ -516,6 +516,140 @@ export function lowStockItems(inventory: InventoryItem[]) {
   return inventory.filter((i) => i.availableQty <= i.minStock);
 }
 
+/* ---------- etapas de producción ---------- */
+
+export function projectSteps(steps: ProductionStep[], projectId: string) {
+  return steps
+    .filter((s) => s.projectId === projectId)
+    .sort((a, b) => a.order - b.order);
+}
+
+/** Avance por etapas: terminadas = 100%, en proceso = 50%. */
+export function stepsProgress(steps: ProductionStep[], projectId: string) {
+  const list = projectSteps(steps, projectId);
+  if (!list.length) return null;
+  const score = list.reduce(
+    (s, x) => s + (x.status === "Terminada" ? 1 : x.status === "En proceso" ? 0.5 : 0),
+    0,
+  );
+  return Math.round((score / list.length) * 100);
+}
+
+/* ---------- compras y cuentas por pagar ---------- */
+
+export function purchaseBalance(c: Purchase) {
+  return Math.max(c.total - c.paid, 0);
+}
+
+export function purchaseStatus(c: Purchase): PurchaseStatus {
+  if (c.paid <= 0) return "Pendiente";
+  if (c.paid >= c.total) return "Pagado";
+  return "Pago parcial";
+}
+
+export function accountsPayable(purchases: Purchase[]) {
+  return purchases.reduce((s, c) => s + purchaseBalance(c), 0);
+}
+
+export function overduePayables(purchases: Purchase[], today = new Date().toISOString().slice(0, 10)) {
+  return purchases.filter((c) => purchaseBalance(c) > 0 && c.dueDate && c.dueDate < today);
+}
+
+/* ---------- flujo de caja (distinto de la utilidad) ---------- */
+
+export interface CashFlowRange {
+  from: string;
+  to: string;
+}
+
+export interface CashFlowResult extends CashFlowRange {
+  collected: number;
+  paidPurchases: number;
+  paidCommissions: number;
+  paidOut: number;
+  net: number;
+  receivable: number;
+  payable: number;
+  pendingCommissions: number;
+  entries: {
+    date: string;
+    concept: string;
+    kind: "Ingreso" | "Egreso";
+    amount: number;
+    code?: string;
+  }[];
+}
+
+const inRange = (date: string, r: CashFlowRange) => !!date && date >= r.from && date <= r.to;
+
+export function cashFlow(
+  range: CashFlowRange,
+  projects: Project[],
+  purchases: Purchase[],
+  commissionPayments: CommissionPayment[],
+  sellers: Seller[],
+): CashFlowResult {
+  const entries: CashFlowResult["entries"] = [];
+
+  let collected = 0;
+  projects.forEach((p) => {
+    (p.payments ?? []).forEach((pay) => {
+      if (!inRange(pay.date, range)) return;
+      collected += pay.amount;
+      entries.push({
+        date: pay.date,
+        concept: `Cobro · ${p.name}`,
+        kind: "Ingreso",
+        amount: pay.amount,
+        code: pay.code,
+      });
+    });
+  });
+
+  let paidPurchases = 0;
+  purchases.forEach((c) => {
+    if (!inRange(c.date, range) || c.paid <= 0) return;
+    paidPurchases += c.paid;
+    entries.push({
+      date: c.date,
+      concept: `Compra · ${c.concept}`,
+      kind: "Egreso",
+      amount: c.paid,
+      code: c.code,
+    });
+  });
+
+  let paidCommissions = 0;
+  commissionPayments.forEach((x) => {
+    if (!inRange(x.date, range)) return;
+    paidCommissions += x.amount;
+    const seller = sellers.find((s) => s.id === x.sellerId);
+    entries.push({
+      date: x.date,
+      concept: `Comisión · ${seller?.name ?? "vendedor"}`,
+      kind: "Egreso",
+      amount: x.amount,
+    });
+  });
+
+  const generated = projects.reduce((s, p) => s + commissionGenerated(p, sellers), 0);
+  const paidAll = commissionPayments.reduce((s, x) => s + x.amount, 0);
+  const paidOut = paidPurchases + paidCommissions;
+
+  return {
+    ...range,
+    collected,
+    paidPurchases,
+    paidCommissions,
+    paidOut,
+    net: collected - paidOut,
+    receivable: projects.reduce((s, p) => s + projectBalance(p), 0),
+    payable: accountsPayable(purchases),
+    pendingCommissions: Math.max(generated - paidAll, 0),
+    entries: entries.sort((a, b) => b.date.localeCompare(a.date)),
+  };
+}
+
 export interface ProjectFinance {
   project: Project;
   materials: number;
