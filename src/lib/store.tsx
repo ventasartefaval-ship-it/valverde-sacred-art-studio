@@ -15,6 +15,14 @@ import {
   rateOf,
   sellerReport,
 } from "./commissions";
+import {
+  nextClientCode,
+  nextPaymentCode,
+  nextProjectCode,
+  nextPurchaseCode,
+  nextQuoteCode,
+  nextSupplierCode,
+} from "./codes";
 import { mockClients, mockExpenses, mockMolds, mockProjects, mockQuotes, mockTechSheets } from "./mock-data";
 import {
   CLIENT_SELLERS,
@@ -27,26 +35,39 @@ import {
   mockSellers,
   withProjectExtras,
 } from "./mock-extra";
+import {
+  buildSteps,
+  mockProductionSteps,
+  mockPurchases,
+  mockSuppliers,
+  withProjectOps,
+} from "./mock-ops";
 import { quoteMath } from "./quote";
 import {
   STATUS_PROGRESS,
   type ArtModel,
   type Client,
   type CommissionPayment,
+  type DeliveryRecord,
   type Expense,
   type InventoryItem,
   type InventoryMovement,
   type LaborEntry,
   type Mold,
   type Payment,
+  type ProductionStep,
   type Project,
   type ProjectFile,
+  type Purchase,
+  type PurchaseStatus,
   type Quote,
   type Seller,
+  type Supplier,
   type TechSheet,
+  type WorkType,
 } from "./types";
 
-const STORAGE_KEY = "valverde-sacrum-data-v3";
+const STORAGE_KEY = "valverde-sacrum-data-v4";
 const AUTH_KEY = "valverde-sacrum-auth-v1";
 
 interface Data {
@@ -62,6 +83,9 @@ interface Data {
   inventory: InventoryItem[];
   movements: InventoryMovement[];
   artModels: ArtModel[];
+  productionSteps: ProductionStep[];
+  suppliers: Supplier[];
+  purchases: Purchase[];
 }
 
 interface StoreValue extends Data {
