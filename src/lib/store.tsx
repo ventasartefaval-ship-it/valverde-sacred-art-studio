@@ -221,7 +221,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           /* ignore */
         }
       },
-      saveClient: (client) => persist({ ...data, clients: upsert(data.clients, client) }),
+      saveClient: (client) =>
+        persist({
+          ...data,
+          clients: upsert(data.clients, {
+            ...client,
+            code: client.code || nextClientCode(data.clients),
+          }),
+        }),
       deleteClient: (id) =>
         persist({
           ...data,
@@ -237,7 +244,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ),
         }),
       saveProject: (project) =>
-        persist({ ...data, projects: upsert(data.projects, syncAdvance(project)) }),
+        persist({
+          ...data,
+          projects: upsert(data.projects, {
+            ...syncAdvance(project),
+            code: project.code || nextProjectCode(data.projects),
+          }),
+        }),
       deleteProject: (id) =>
         persist({
           ...data,
@@ -245,6 +258,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           expenses: data.expenses.filter((e) => e.projectId !== id),
           laborEntries: data.laborEntries.filter((l) => l.projectId !== id),
           commissionPayments: data.commissionPayments.filter((x) => x.projectId !== id),
+          productionSteps: data.productionSteps.filter((s) => s.projectId !== id),
         }),
       addPayment: (projectId, payment) =>
         persist({
@@ -253,7 +267,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             p.id === projectId
               ? syncAdvance({
                   ...p,
-                  payments: [...p.payments, payment].sort((a, b) => a.date.localeCompare(b.date)),
+                  payments: [
+                    ...p.payments,
+                    { ...payment, code: payment.code || nextPaymentCode(data.projects) },
+                  ].sort((a, b) => a.date.localeCompare(b.date)),
                 })
               : p,
           ),
@@ -293,7 +310,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }),
       deleteExpense: (id) =>
         persist({ ...data, expenses: data.expenses.filter((e) => e.id !== id) }),
-      saveQuote: (quote) => persist({ ...data, quotes: upsert(data.quotes, quote) }),
+      saveQuote: (quote) =>
+        persist({
+          ...data,
+          quotes: upsert(data.quotes, {
+            ...quote,
+            code: quote.code || nextQuoteCode(data.quotes),
+          }),
+        }),
       deleteQuote: (id) => persist({ ...data, quotes: data.quotes.filter((q) => q.id !== id) }),
       convertQuoteToProject: (quoteId) => {
         const quote = data.quotes.find((q) => q.id === quoteId);
@@ -305,6 +329,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const dueISO = due.toISOString().slice(0, 10);
         const project: Project = {
           id: uid("p"),
+          code: nextProjectCode(data.projects),
+          quoteId: quote.id,
           clientId: quote.clientId,
           name: quote.workName,
           image: data.projects[0]?.image ?? "",
@@ -330,6 +356,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         persist({
           ...data,
           projects: [project, ...data.projects],
+          productionSteps: [
+            ...buildSteps(project.id, project.workType, { startDate: today }),
+            ...data.productionSteps,
+          ],
           quotes: data.quotes.map((q) => (q.id === quoteId ? { ...q, projectId: project.id } : q)),
         });
         return project;
@@ -384,6 +414,50 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }),
       deleteMovement: (id) =>
         persist({ ...data, movements: data.movements.filter((m) => m.id !== id) }),
+      saveProductionStep: (step) =>
+        persist({ ...data, productionSteps: upsert(data.productionSteps, step) }),
+      deleteProductionStep: (id) =>
+        persist({ ...data, productionSteps: data.productionSteps.filter((s) => s.id !== id) }),
+      seedProductionSteps: (projectId, workType, startDate) =>
+        persist({
+          ...data,
+          productionSteps: [
+            ...buildSteps(projectId, workType, { startDate }).map((s) => ({
+              ...s,
+              id: uid("step"),
+            })),
+            ...data.productionSteps.filter((s) => s.projectId !== projectId),
+          ],
+        }),
+      saveSupplier: (supplier) =>
+        persist({
+          ...data,
+          suppliers: upsert(data.suppliers, {
+            ...supplier,
+            code: supplier.code || nextSupplierCode(data.suppliers.map((s) => s.code)),
+          }),
+        }),
+      deleteSupplier: (id) =>
+        persist({
+          ...data,
+          suppliers: data.suppliers.filter((s) => s.id !== id),
+          purchases: data.purchases.filter((c) => c.supplierId !== id),
+        }),
+      savePurchase: (purchase) =>
+        persist({
+          ...data,
+          purchases: upsert(data.purchases, {
+            ...purchase,
+            code: purchase.code || nextPurchaseCode(data.purchases),
+          }),
+        }),
+      deletePurchase: (id) =>
+        persist({ ...data, purchases: data.purchases.filter((c) => c.id !== id) }),
+      setProjectDelivery: (projectId, delivery) =>
+        persist({
+          ...data,
+          projects: data.projects.map((p) => (p.id === projectId ? { ...p, delivery } : p)),
+        }),
       reset: () => persist(initial),
     };
   }, [data, authed, hydrated, persist]);
