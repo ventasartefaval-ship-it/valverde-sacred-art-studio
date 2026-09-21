@@ -339,7 +339,18 @@ function ValverdeIA() {
         "Pregúnteme por costos de producción, consumo de materiales, rentabilidad, moldes, cobros o seguimientos del día.",
       ].join("\n");
     },
-    [clients, projects, expenses, molds, techSheets, quotes],
+    [
+      clients,
+      projects,
+      expenses,
+      molds,
+      techSheets,
+      quotes,
+      sellers,
+      laborEntries,
+      commissionPayments,
+      inventory,
+    ],
   );
 
 
