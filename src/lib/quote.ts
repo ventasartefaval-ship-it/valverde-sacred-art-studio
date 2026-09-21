@@ -12,6 +12,9 @@ export interface QuoteMath {
   directCost: number;
   indirectCost: number;
   realCost: number;
+  commissionPercent: number;
+  commissionCost: number;
+  totalCost: number;
   minPrice: number;
   recommendedPrice: number;
   finalPrice: number;
@@ -28,11 +31,20 @@ export function quoteMath(q: Quote): QuoteMath {
     (q.materialsCost || 0) + (q.laborCost || 0) + (q.moldCost || 0) + (q.otherCost || 0);
   const indirectCost = directCost * ((q.indirectPercent || 0) / 100);
   const realCost = directCost + indirectCost;
-  const minPrice = realCost * MIN_MULTIPLIER;
-  const recommendedPrice = realCost * (q.multiplier || VALVERDE_MULTIPLIER);
+
+  const commissionPercent = Math.min(Math.max(q.commissionPercent ?? 0, 0), 60);
+  const c = commissionPercent / 100;
+  /** La comisión se incorpora antes de recomendar el precio para proteger el margen del taller. */
+  const grossUp = 1 / (1 - c);
+
+  const minPrice = realCost * MIN_MULTIPLIER * grossUp;
+  const recommendedPrice = realCost * (q.multiplier || VALVERDE_MULTIPLIER) * grossUp;
   const finalPrice = q.manualPrice && q.manualPrice > 0 ? q.manualPrice : recommendedPrice;
-  const profit = finalPrice - realCost;
-  const markup = realCost > 0 ? (profit / realCost) * 100 : 0;
+
+  const commissionCost = finalPrice * c;
+  const totalCost = realCost + commissionCost;
+  const profit = finalPrice - totalCost;
+  const markup = totalCost > 0 ? (profit / totalCost) * 100 : 0;
   const margin = finalPrice > 0 ? (profit / finalPrice) * 100 : 0;
   const advance = finalPrice * ((q.advancePercent || 0) / 100);
 
@@ -40,6 +52,9 @@ export function quoteMath(q: Quote): QuoteMath {
     directCost,
     indirectCost,
     realCost,
+    commissionPercent,
+    commissionCost,
+    totalCost,
     minPrice,
     recommendedPrice,
     finalPrice,
