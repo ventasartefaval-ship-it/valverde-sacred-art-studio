@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Plus, Search, Trash2, Pencil } from "lucide-react";
+import { Paperclip, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -32,48 +32,66 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
 import { currency, longDate, todayISO } from "@/lib/format";
-import { projectExpenses, uid, useStore } from "@/lib/store";
-import { EXPENSE_CATEGORIES, type Expense, type ExpenseCategory } from "@/lib/types";
+import { moldCostPerCopy, projectExpenses, uid, useStore } from "@/lib/store";
+import {
+  ALL_CATEGORIES,
+  PRODUCTION_STAGES,
+  UNITS,
+  categoriesFor,
+  type Expense,
+  type ProductionStage,
+  type Unit,
+} from "@/lib/types";
 
 export const Route = createFileRoute("/gastos")({
   head: () => ({
     meta: [
-      { title: "Gastos · Valverde Sacrum Manager" },
+      { title: "Costos y Gastos · Valverde Sacrum Manager" },
       {
         name: "description",
         content:
-          "Gastos por obra del taller: materiales, resina y fibra, pintura, lienzo, marcos, moldes, mano de obra y transporte.",
+          "Costos y gastos por obra con etapas de producción, materiales granulares, cantidades, unidades de medida y costo total automático.",
       },
-      { property: "og:title", content: "Gastos · Valverde Sacrum Manager" },
+      { property: "og:title", content: "Costos y Gastos · Valverde Sacrum Manager" },
       {
         property: "og:description",
-        content: "Control de gastos y ganancia real por cada obra sacra del taller.",
+        content: "Etapas de escultura, materiales, proveedores y ganancia real por obra.",
       },
     ],
   }),
-  component: GastosPage,
+  component: CostosPage,
 });
 
 const emptyExpense = (projectId: string): Expense => ({
   id: uid("e"),
   projectId,
   date: todayISO(),
-  concept: "",
+  stage: "E. Otros",
   category: "Materiales",
-  supplier: "",
+  concept: "",
+  quantity: 1,
+  unit: "Unidad",
+  unitCost: 0,
   amount: 0,
+  supplier: "",
+  notes: "",
 });
 
-function GastosPage() {
-  const { expenses, projects, saveExpense, deleteExpense } = useStore();
+function CostosPage() {
+  const { expenses, projects, molds, saveExpense, deleteExpense } = useStore();
   const [query, setQuery] = useState("");
   const [projectFilter, setProjectFilter] = useState("todos");
+  const [stageFilter, setStageFilter] = useState("todas");
   const [categoryFilter, setCategoryFilter] = useState("todas");
   const [editing, setEditing] = useState<Expense | null>(null);
-  const [errors, setErrors] = useState<Partial<Record<"concept" | "projectId" | "amount", string>>>({});
+  const [errors, setErrors] = useState<
+    Partial<Record<"concept" | "projectId" | "quantity" | "unitCost", string>>
+  >({});
 
-  const projectName = (id: string) => projects.find((p) => p.id === id)?.name ?? "Sin obra";
+  const project = (id: string) => projects.find((p) => p.id === id);
+  const projectName = (id: string) => project(id)?.name ?? "Sin obra";
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -81,36 +99,47 @@ function GastosPage() {
       .filter((e) => {
         const matchQ =
           !q ||
-          [e.concept, e.supplier, projectName(e.projectId)].some((v) => v.toLowerCase().includes(q));
+          [e.concept, e.supplier, e.category, projectName(e.projectId)].some((v) =>
+            (v ?? "").toLowerCase().includes(q),
+          );
         const matchP = projectFilter === "todos" || e.projectId === projectFilter;
+        const matchS = stageFilter === "todas" || e.stage === stageFilter;
         const matchC = categoryFilter === "todas" || e.category === categoryFilter;
-        return matchQ && matchP && matchC;
+        return matchQ && matchP && matchS && matchC;
       })
       .sort((a, b) => b.date.localeCompare(a.date));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [expenses, projects, query, projectFilter, categoryFilter]);
+  }, [expenses, projects, query, projectFilter, stageFilter, categoryFilter]);
 
   const total = filtered.reduce((s, e) => s + e.amount, 0);
+  const editingProject = editing ? project(editing.projectId) : undefined;
+  const editingCategories = editingProject
+    ? categoriesFor(editingProject.workType)
+    : ALL_CATEGORIES;
+  const editingTotal = editing ? editing.quantity * editing.unitCost : 0;
 
   const submit = () => {
     if (!editing) return;
-    const next: Partial<Record<"concept" | "projectId" | "amount", string>> = {};
-    if (!editing.concept.trim()) next.concept = "Indique el concepto del gasto.";
+    const next: Partial<Record<"concept" | "projectId" | "quantity" | "unitCost", string>> = {};
+    if (!editing.concept.trim()) next.concept = "Indique el material o concepto.";
     if (!editing.projectId) next.projectId = "Seleccione el proyecto.";
-    if (editing.amount <= 0) next.amount = "El valor debe ser mayor a cero.";
+    if (editing.quantity <= 0) next.quantity = "La cantidad debe ser mayor a cero.";
+    if (editing.unitCost <= 0) next.unitCost = "El costo unitario debe ser mayor a cero.";
     setErrors(next);
     if (Object.keys(next).length) {
       toast.error("Revise los campos marcados");
       return;
     }
     saveExpense(editing);
-    toast.success("Gasto registrado", { description: editing.concept });
+    toast.success("Costo registrado", {
+      description: `${editing.concept} · ${currency(editingTotal)}`,
+    });
     setEditing(null);
   };
 
   return (
     <AppShell
-      title="Gastos"
+      title="Costos y Gastos"
       subtitle={`${filtered.length} registros · total ${currency(total)}`}
       actions={
         <Button
@@ -120,22 +149,22 @@ function GastosPage() {
             setEditing(emptyExpense(projects[0]?.id ?? ""));
           }}
         >
-          <Plus className="size-4" /> <span className="hidden sm:inline">Nuevo gasto</span>
+          <Plus className="size-4" /> <span className="hidden sm:inline">Nuevo costo</span>
         </Button>
       }
     >
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto_auto]">
-        <div className="relative">
+      <div className="grid gap-3 lg:grid-cols-4">
+        <div className="relative lg:col-span-1">
           <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar concepto, proveedor u obra"
+            placeholder="Buscar material, proveedor u obra"
             className="pl-9"
           />
         </div>
         <Select value={projectFilter} onValueChange={setProjectFilter}>
-          <SelectTrigger className="w-full lg:w-64">
+          <SelectTrigger className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -147,13 +176,26 @@ function GastosPage() {
             ))}
           </SelectContent>
         </Select>
+        <Select value={stageFilter} onValueChange={setStageFilter}>
+          <SelectTrigger className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="todas">Todas las etapas</SelectItem>
+            {PRODUCTION_STAGES.map((s) => (
+              <SelectItem key={s} value={s}>
+                {s}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-          <SelectTrigger className="w-full lg:w-52">
+          <SelectTrigger className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="todas">Todas las categorías</SelectItem>
-            {EXPENSE_CATEGORIES.map((c) => (
+            {ALL_CATEGORIES.map((c) => (
               <SelectItem key={c} value={c}>
                 {c}
               </SelectItem>
@@ -165,10 +207,14 @@ function GastosPage() {
       <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {projects.map((p) => {
           const spent = projectExpenses(expenses, p.id);
+          const mold = p.moldId ? molds.find((m) => m.id === p.moldId) : undefined;
+          const moldShare = mold ? moldCostPerCopy(mold) : 0;
+          const realCost = spent + moldShare;
           return (
             <Card key={p.id} className="gap-0 py-5">
               <CardContent className="px-5">
                 <p className="truncate text-sm font-medium">{p.name}</p>
+                <p className="truncate text-xs text-muted-foreground">{p.workType}</p>
                 <div className="gold-rule my-3" />
                 <dl className="space-y-1.5 text-xs">
                   <div className="flex justify-between gap-3">
@@ -179,9 +225,19 @@ function GastosPage() {
                     <dt className="text-muted-foreground">Total de gastos</dt>
                     <dd className="text-destructive">{currency(spent)}</dd>
                   </div>
+                  {mold && (
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-muted-foreground">Molde amortizado</dt>
+                      <dd className="text-destructive">{currency(moldShare)}</dd>
+                    </div>
+                  )}
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted-foreground">Costo real</dt>
+                    <dd>{currency(realCost)}</dd>
+                  </div>
                   <div className="flex justify-between gap-3">
                     <dt className="text-muted-foreground">Ganancia real</dt>
-                    <dd className="text-gold">{currency(p.price - spent)}</dd>
+                    <dd className="text-gold">{currency(p.price - realCost)}</dd>
                   </div>
                 </dl>
               </CardContent>
@@ -192,7 +248,7 @@ function GastosPage() {
 
       <Card className="mt-8 overflow-hidden">
         <CardHeader>
-          <CardTitle className="font-display text-lg">Registro de gastos</CardTitle>
+          <CardTitle className="font-display text-lg">Registro de costos y gastos</CardTitle>
         </CardHeader>
         <CardContent className="px-0">
           <div className="overflow-x-auto">
@@ -200,11 +256,15 @@ function GastosPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Fecha</TableHead>
-                  <TableHead>Concepto</TableHead>
-                  <TableHead>Categoría</TableHead>
-                  <TableHead>Proveedor</TableHead>
                   <TableHead>Obra</TableHead>
-                  <TableHead className="text-right">Valor</TableHead>
+                  <TableHead>Etapa</TableHead>
+                  <TableHead>Categoría</TableHead>
+                  <TableHead>Material o concepto</TableHead>
+                  <TableHead className="text-right">Cant.</TableHead>
+                  <TableHead>Unidad</TableHead>
+                  <TableHead className="text-right">Costo unit.</TableHead>
+                  <TableHead className="text-right">Total</TableHead>
+                  <TableHead>Proveedor</TableHead>
                   <TableHead />
                 </TableRow>
               </TableHeader>
@@ -212,26 +272,39 @@ function GastosPage() {
                 {filtered.map((e) => (
                   <TableRow key={e.id}>
                     <TableCell className="whitespace-nowrap">{longDate(e.date)}</TableCell>
-                    <TableCell className="max-w-56 truncate">{e.concept}</TableCell>
+                    <TableCell className="max-w-44 truncate text-muted-foreground">
+                      {projectName(e.projectId)}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-xs">{e.stage}</TableCell>
                     <TableCell>
                       <Badge variant="outline" className="text-xs">
                         {e.category}
                       </Badge>
                     </TableCell>
-                    <TableCell className="max-w-40 truncate text-muted-foreground">
-                      {e.supplier}
+                    <TableCell className="max-w-56 truncate">
+                      {e.concept}
+                      {e.receipt && (
+                        <Paperclip className="ml-1 inline size-3 text-muted-foreground" />
+                      )}
                     </TableCell>
-                    <TableCell className="max-w-48 truncate text-muted-foreground">
-                      {projectName(e.projectId)}
+                    <TableCell className="text-right">{e.quantity}</TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground">
+                      {e.unit}
+                    </TableCell>
+                    <TableCell className="text-right whitespace-nowrap">
+                      {currency(e.unitCost)}
                     </TableCell>
                     <TableCell className="text-right whitespace-nowrap text-destructive">
                       {currency(e.amount)}
+                    </TableCell>
+                    <TableCell className="max-w-40 truncate text-muted-foreground">
+                      {e.supplier}
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
                       <Button
                         size="icon"
                         variant="ghost"
-                        aria-label="Editar gasto"
+                        aria-label="Editar costo"
                         onClick={() => {
                           setErrors({});
                           setEditing(e);
@@ -242,11 +315,11 @@ function GastosPage() {
                       <Button
                         size="icon"
                         variant="ghost"
-                        aria-label="Eliminar gasto"
+                        aria-label="Eliminar costo"
                         className="text-destructive hover:text-destructive"
                         onClick={() => {
                           deleteExpense(e.id);
-                          toast.success("Gasto eliminado");
+                          toast.success("Costo eliminado");
                         }}
                       >
                         <Trash2 className="size-4" />
@@ -261,17 +334,21 @@ function GastosPage() {
       </Card>
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="font-display text-2xl">
-              {editing && expenses.some((e) => e.id === editing.id) ? "Editar gasto" : "Nuevo gasto"}
+              {editing && expenses.some((e) => e.id === editing.id)
+                ? "Editar costo"
+                : "Nuevo costo"}
             </DialogTitle>
-            <DialogDescription>Gasto asociado a una obra del taller.</DialogDescription>
+            <DialogDescription>
+              El costo total se calcula como cantidad × costo unitario.
+            </DialogDescription>
           </DialogHeader>
 
           {editing && (
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2 sm:col-span-2">
+              <div className="space-y-2">
                 <Label>Proyecto</Label>
                 <Select
                   value={editing.projectId}
@@ -299,16 +376,37 @@ function GastosPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label>Categoría</Label>
+                <Label>Etapa de producción</Label>
                 <Select
-                  value={editing.category}
-                  onValueChange={(v) => setEditing({ ...editing, category: v as ExpenseCategory })}
+                  value={editing.stage}
+                  onValueChange={(v) => setEditing({ ...editing, stage: v as ProductionStage })}
                 >
                   <SelectTrigger className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {EXPENSE_CATEGORIES.map((c) => (
+                    {PRODUCTION_STAGES.map((s) => (
+                      <SelectItem key={s} value={s}>
+                        {s}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Categoría {editingProject ? `(${editingProject.workType})` : ""}</Label>
+                <Select
+                  value={editing.category}
+                  onValueChange={(v) => setEditing({ ...editing, category: v })}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(editingCategories.includes(editing.category)
+                      ? editingCategories
+                      : [editing.category, ...editingCategories]
+                    ).map((c) => (
                       <SelectItem key={c} value={c}>
                         {c}
                       </SelectItem>
@@ -317,13 +415,56 @@ function GastosPage() {
                 </Select>
               </div>
               <div className="space-y-2 sm:col-span-2">
-                <Label>Concepto</Label>
+                <Label>Material o concepto</Label>
                 <Input
                   value={editing.concept}
+                  placeholder="Resina poliéster cristal"
                   onChange={(e) => setEditing({ ...editing, concept: e.target.value })}
                   aria-invalid={!!errors.concept}
                 />
                 {errors.concept && <p className="text-xs text-destructive">{errors.concept}</p>}
+              </div>
+              <div className="space-y-2">
+                <Label>Cantidad</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={editing.quantity}
+                  onChange={(e) => setEditing({ ...editing, quantity: Number(e.target.value) })}
+                  aria-invalid={!!errors.quantity}
+                />
+                {errors.quantity && <p className="text-xs text-destructive">{errors.quantity}</p>}
+              </div>
+              <div className="space-y-2">
+                <Label>Unidad de medida</Label>
+                <Select
+                  value={editing.unit}
+                  onValueChange={(v) => setEditing({ ...editing, unit: v as Unit })}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {UNITS.map((u) => (
+                      <SelectItem key={u} value={u}>
+                        {u}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Costo unitario (USD)</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={editing.unitCost}
+                  onChange={(e) => setEditing({ ...editing, unitCost: Number(e.target.value) })}
+                  aria-invalid={!!errors.unitCost}
+                />
+                {errors.unitCost && <p className="text-xs text-destructive">{errors.unitCost}</p>}
               </div>
               <div className="space-y-2">
                 <Label>Proveedor</Label>
@@ -332,17 +473,39 @@ function GastosPage() {
                   onChange={(e) => setEditing({ ...editing, supplier: e.target.value })}
                 />
               </div>
-              <div className="space-y-2">
-                <Label>Valor (USD)</Label>
-                <Input
-                  type="number"
-                  min={0}
-                  value={editing.amount}
-                  onChange={(e) => setEditing({ ...editing, amount: Number(e.target.value) })}
-                  aria-invalid={!!errors.amount}
+              <div className="space-y-2 sm:col-span-2">
+                <Label>Observaciones</Label>
+                <Textarea
+                  rows={2}
+                  value={editing.notes}
+                  onChange={(e) => setEditing({ ...editing, notes: e.target.value })}
                 />
-                {errors.amount && <p className="text-xs text-destructive">{errors.amount}</p>}
               </div>
+              <div className="space-y-2 sm:col-span-2">
+                <Label>Foto o comprobante</Label>
+                <Input
+                  type="file"
+                  accept="image/*,application/pdf"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      setEditing({ ...editing, receipt: file.name });
+                      toast.success("Comprobante adjuntado (demostración)", {
+                        description: file.name,
+                      });
+                    }
+                  }}
+                />
+                {editing.receipt && (
+                  <p className="text-xs text-muted-foreground">
+                    <Paperclip className="mr-1 inline size-3" />
+                    {editing.receipt}
+                  </p>
+                )}
+              </div>
+              <p className="text-sm text-muted-foreground sm:col-span-2">
+                Costo total calculado: <span className="text-gold">{currency(editingTotal)}</span>
+              </p>
             </div>
           )}
 
@@ -350,7 +513,7 @@ function GastosPage() {
             <Button variant="ghost" onClick={() => setEditing(null)}>
               Cancelar
             </Button>
-            <Button onClick={submit}>Guardar gasto</Button>
+            <Button onClick={submit}>Guardar costo</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

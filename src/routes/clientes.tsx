@@ -63,7 +63,7 @@ const emptyClient = (): Client => ({
   city: "",
   type: "Parroquia",
   interest: "",
-  stage: "Primer contacto",
+  stage: "Nuevo contacto",
   lastContact: todayISO(),
   nextFollowUp: todayISO(),
   notes: "",
@@ -71,8 +71,9 @@ const emptyClient = (): Client => ({
 });
 
 function stageTone(stage: DealStage) {
-  if (stage === "Cerrado ganado") return "border-gold text-gold";
-  if (stage === "Cerrado perdido") return "border-destructive/50 text-destructive";
+  if (stage === "Confirmado" || stage === "En producción") return "border-gold text-gold";
+  if (stage === "No interesado") return "border-destructive/50 text-destructive";
+  if (stage === "Entregado") return "border-border text-foreground";
   return "border-border text-muted-foreground";
 }
 

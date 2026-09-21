@@ -11,7 +11,9 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ClientesRouteImport } from './routes/clientes'
+import { Route as CotizadorRouteImport } from './routes/cotizador'
 import { Route as GastosRouteImport } from './routes/gastos'
+import { Route as MoldesRouteImport } from './routes/moldes'
 import { Route as ProyectosRouteImport } from './routes/proyectos'
 import { Route as ValverdeIaRouteImport } from './routes/valverde-ia'
 
@@ -25,9 +27,19 @@ const ClientesRoute = ClientesRouteImport.update({
   path: '/clientes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CotizadorRoute = CotizadorRouteImport.update({
+  id: '/cotizador',
+  path: '/cotizador',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const GastosRoute = GastosRouteImport.update({
   id: '/gastos',
   path: '/gastos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MoldesRoute = MoldesRouteImport.update({
+  id: '/moldes',
+  path: '/moldes',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProyectosRoute = ProyectosRouteImport.update({
@@ -44,14 +56,18 @@ const ValverdeIaRoute = ValverdeIaRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/clientes': typeof ClientesRoute
+  '/cotizador': typeof CotizadorRoute
   '/gastos': typeof GastosRoute
+  '/moldes': typeof MoldesRoute
   '/proyectos': typeof ProyectosRoute
   '/valverde-ia': typeof ValverdeIaRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/clientes': typeof ClientesRoute
+  '/cotizador': typeof CotizadorRoute
   '/gastos': typeof GastosRoute
+  '/moldes': typeof MoldesRoute
   '/proyectos': typeof ProyectosRoute
   '/valverde-ia': typeof ValverdeIaRoute
 }
@@ -59,22 +75,48 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/clientes': typeof ClientesRoute
+  '/cotizador': typeof CotizadorRoute
   '/gastos': typeof GastosRoute
+  '/moldes': typeof MoldesRoute
   '/proyectos': typeof ProyectosRoute
   '/valverde-ia': typeof ValverdeIaRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/clientes' | '/gastos' | '/proyectos' | '/valverde-ia'
+  fullPaths:
+    | '/'
+    | '/clientes'
+    | '/cotizador'
+    | '/gastos'
+    | '/moldes'
+    | '/proyectos'
+    | '/valverde-ia'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/clientes' | '/gastos' | '/proyectos' | '/valverde-ia'
-  id: '__root__' | '/' | '/clientes' | '/gastos' | '/proyectos' | '/valverde-ia'
+  to:
+    | '/'
+    | '/clientes'
+    | '/cotizador'
+    | '/gastos'
+    | '/moldes'
+    | '/proyectos'
+    | '/valverde-ia'
+  id:
+    | '__root__'
+    | '/'
+    | '/clientes'
+    | '/cotizador'
+    | '/gastos'
+    | '/moldes'
+    | '/proyectos'
+    | '/valverde-ia'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ClientesRoute: typeof ClientesRoute
+  CotizadorRoute: typeof CotizadorRoute
   GastosRoute: typeof GastosRoute
+  MoldesRoute: typeof MoldesRoute
   ProyectosRoute: typeof ProyectosRoute
   ValverdeIaRoute: typeof ValverdeIaRoute
 }
@@ -95,11 +137,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClientesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/cotizador': {
+      id: '/cotizador'
+      path: '/cotizador'
+      fullPath: '/cotizador'
+      preLoaderRoute: typeof CotizadorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/gastos': {
       id: '/gastos'
       path: '/gastos'
       fullPath: '/gastos'
       preLoaderRoute: typeof GastosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/moldes': {
+      id: '/moldes'
+      path: '/moldes'
+      fullPath: '/moldes'
+      preLoaderRoute: typeof MoldesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/proyectos': {
@@ -122,7 +178,9 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ClientesRoute: ClientesRoute,
+  CotizadorRoute: CotizadorRoute,
   GastosRoute: GastosRoute,
+  MoldesRoute: MoldesRoute,
   ProyectosRoute: ProyectosRoute,
   ValverdeIaRoute: ValverdeIaRoute,
 }

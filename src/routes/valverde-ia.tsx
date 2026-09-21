@@ -17,7 +17,15 @@ import {
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Button } from "@/components/ui/button";
 import { currency, longDate } from "@/lib/format";
-import { projectBalance, projectExpenses, useStore } from "@/lib/store";
+import {
+  moldCostPerCopy,
+  moldRemainingCopies,
+  projectBalance,
+  projectExpenses,
+  projectPaidPercent,
+  useStore,
+} from "@/lib/store";
+
 import emblema from "@/assets/valverde-ia-emblema.png";
 
 export const Route = createFileRoute("/valverde-ia")({
@@ -46,15 +54,17 @@ interface ChatMessage {
 }
 
 const CHIPS = [
-  "¿Cuáles son los cobros pendientes de esta semana?",
-  "¿Qué proyectos tienen fecha de entrega este mes?",
-  "¿Cuánto he gastado en cada obra?",
-  "¿A qué clientes debo dar seguimiento hoy?",
-  "¿Cuál es la ganancia real por proyecto?",
+  "¿Cuánto me cuesta producir una Virgen de 160 cm?",
+  "¿Cuántos galones de resina estoy utilizando en promedio?",
+  "¿Cuál es mi proyecto más rentable?",
+  "¿Qué clientes debo contactar hoy?",
+  "¿Cuánto dinero tengo pendiente por cobrar?",
+  "¿A cuánto debería vender esta escultura para obtener un markup del 200%?",
+  "¿Cuánto me cuesta cada copia utilizando este molde?",
 ];
 
 function ValverdeIA() {
-  const { clients, projects, expenses } = useStore();
+  const { clients, projects, expenses, molds, techSheets, quotes } = useStore();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [status, setStatus] = useState<"ready" | "submitted">("ready");
@@ -74,22 +84,117 @@ function ValverdeIA() {
       const month = new Date().toISOString().slice(0, 7);
       const today = new Date().toISOString().slice(0, 10);
 
-      if (q.includes("cobro") || q.includes("cobrar") || q.includes("saldo")) {
-        const pend = projects.filter((p) => projectBalance(p) > 0);
-        const total = pend.reduce((s, p) => s + projectBalance(p), 0);
+      const realCost = (p: (typeof projects)[number]) => {
+        const mold = p.moldId ? molds.find((m) => m.id === p.moldId) : undefined;
+        return projectExpenses(expenses, p.id) + (mold ? moldCostPerCopy(mold) : 0);
+      };
+
+      if (q.includes("copia") || (q.includes("molde") && !q.includes("cuesta producir"))) {
         return [
-          `Hay **${pend.length} obras con saldo pendiente**, por un total de **${currency(total)}**:`,
+          "Costo amortizado por copia de cada molde del taller:",
           "",
-          ...pend.map((p) => {
-            const c = clients.find((x) => x.id === p.clientId);
-            return `- ${p.name} — ${currency(projectBalance(p))} · ${c?.organization ?? "sin cliente"} (entrega ${longDate(p.dueDate)})`;
-          }),
+          ...molds.map(
+            (m) =>
+              `- ${m.name}: ${currency(m.cost)} ÷ ${m.estimatedCopies} copias = **${currency(
+                moldCostPerCopy(m),
+              )} por copia** · realizadas ${m.copiesMade}, restantes ${moldRemainingCopies(m)}`,
+          ),
           "",
-          "Sugerencia: priorice las obras en estado *Listo para entrega*, donde el cobro del saldo suele coincidir con la entrega.",
+          "Ese valor se suma al costo real de la obra cuando asigna el molde al proyecto, en la sección Moldes o en la ficha del proyecto.",
         ].join("\n");
       }
 
-      if (q.includes("entrega") || q.includes("mes") || q.includes("fecha")) {
+      if (q.includes("markup") || q.includes("margen") || q.includes("debería vender")) {
+        const ref = techSheets[0];
+        const base = ref?.averageCost ?? 900;
+        return [
+          `Con la **Regla Valverde** el precio recomendado es el costo real × 3 (markup 200%, margen 66,7%).`,
+          "",
+          ref
+            ? `Tomando la ficha técnica de *${ref.name} ${ref.size}* con costo real promedio de ${currency(base)}:`
+            : `Tomando un costo real de ${currency(base)}:`,
+          `- Precio mínimo (×1,5): ${currency(base * 1.5)}`,
+          `- Precio recomendado (×3): **${currency(base * 3)}**`,
+          `- Ganancia estimada: ${currency(base * 3 - base)}`,
+          `- Anticipo sugerido (50%): ${currency((base * 3) / 2)}`,
+          "",
+          "En el Cotizador puede cambiar el multiplicador (×2 a ×4 o personalizado) o fijar un precio final manual por valor artístico.",
+        ].join("\n");
+      }
+
+      if (q.includes("resina") || q.includes("galon") || q.includes("galón") || q.includes("promedio de material")) {
+        const lines = techSheets.flatMap((t) =>
+          t.items
+            .filter((i) => i.material.toLowerCase().includes("resina"))
+            .map((i) => `- ${t.name} ${t.size}: ${i.quantity} ${i.unit} por pieza`),
+        );
+        const totalResin = expenses
+          .filter((e) => e.category === "Resina" || e.concept.toLowerCase().includes("resina"))
+          .reduce((s, e) => s + e.quantity, 0);
+        return [
+          "Consumo promedio de resina según las fichas técnicas de producción:",
+          "",
+          ...(lines.length ? lines : ["- Aún no hay fichas con consumo de resina registrado."]),
+          "",
+          `En los registros de costos lleva **${totalResin} unidades de compra de resina** cargadas a las obras en curso.`,
+          "",
+          "Sugerencia: compre por lote cuando tenga dos o más copias programadas del mismo molde.",
+        ].join("\n");
+      }
+
+      if (q.includes("cuesta producir") || q.includes("ficha") || q.includes("virgen")) {
+        const sheet =
+          techSheets.find((t) => q.includes(t.name.toLowerCase())) ?? techSheets[0] ?? null;
+        if (!sheet) return "Aún no hay fichas técnicas de producción registradas.";
+        return [
+          `Ficha técnica de producción — **${sheet.name} ${sheet.size}**:`,
+          "",
+          ...sheet.items.map((i) => `- ${i.material}: ${i.quantity} ${i.unit}`),
+          `- Jornadas de trabajo: ${sheet.workDays}`,
+          `- Acabado: ${sheet.finishing}`,
+          "",
+          `Costo real promedio: **${currency(sheet.averageCost)}** · piezas producidas: ${sheet.producedCount}.`,
+          `Con la Regla Valverde (×3) el precio recomendado sería **${currency(sheet.averageCost * 3)}**.`,
+        ].join("\n");
+      }
+
+      if (q.includes("rentab") || q.includes("ganancia") || q.includes("gast")) {
+        const ranked = [...projects]
+          .map((p) => ({ p, profit: p.price - realCost(p) }))
+          .sort((a, b) => b.profit - a.profit);
+        const top = ranked[0];
+        return [
+          top
+            ? `Su proyecto más rentable es **${top.p.name}**, con una ganancia real estimada de **${currency(top.profit)}**.`
+            : "Aún no hay proyectos registrados.",
+          "",
+          "Ranking de rentabilidad (precio − costo real, incluyendo molde amortizado):",
+          "",
+          ...ranked.map(
+            ({ p, profit }) =>
+              `- ${p.name}: precio ${currency(p.price)} · costo real ${currency(realCost(p))} · ganancia ${currency(profit)}`,
+          ),
+          "",
+          `Gasto total registrado en el taller: **${currency(expenses.reduce((s, e) => s + e.amount, 0))}**.`,
+        ].join("\n");
+      }
+
+      if (q.includes("cobro") || q.includes("cobrar") || q.includes("saldo") || q.includes("pendiente por")) {
+        const pend = projects.filter((p) => projectBalance(p) > 0);
+        const total = pend.reduce((s, p) => s + projectBalance(p), 0);
+        return [
+          `Tiene **${currency(total)} pendientes por cobrar** en ${pend.length} obras:`,
+          "",
+          ...pend.map((p) => {
+            const c = clients.find((x) => x.id === p.clientId);
+            return `- ${p.name} — ${currency(projectBalance(p))} (${projectPaidPercent(p)}% pagado) · ${c?.organization ?? "sin cliente"} · entrega ${longDate(p.dueDate)}`;
+          }),
+          "",
+          "Sugerencia: priorice las obras en estado *Listo para entrega*, donde el saldo se cobra contra entrega.",
+        ].join("\n");
+      }
+
+      if (q.includes("entrega") || q.includes("fecha")) {
         const due = projects.filter((p) => p.dueDate.slice(0, 7) === month);
         if (due.length === 0)
           return "Este mes no hay entregas programadas. La próxima entrega prevista está fuera del mes en curso.";
@@ -100,29 +205,27 @@ function ValverdeIA() {
         ].join("\n");
       }
 
-      if (q.includes("gast") || q.includes("ganancia") || q.includes("rentab")) {
+      if (q.includes("cotiza")) {
+        const pendientes = quotes.filter((x) => x.status === "Borrador" || x.status === "Enviada");
         return [
-          "Resumen de gastos y ganancia real por obra:",
+          `Hay **${pendientes.length} cotizaciones pendientes** de respuesta:`,
           "",
-          ...projects.map((p) => {
-            const spent = projectExpenses(expenses, p.id);
-            return `- ${p.name}: gastos ${currency(spent)} · ganancia real ${currency(p.price - spent)}`;
-          }),
+          ...pendientes.map((x) => `- ${x.code} · ${x.workName} · estado ${x.status}`),
           "",
-          `Gasto total registrado en el taller: **${currency(expenses.reduce((s, e) => s + e.amount, 0))}**.`,
+          "Las cotizaciones aceptadas pueden convertirse en proyecto con un clic desde el Cotizador.",
         ].join("\n");
       }
 
-      if (q.includes("seguimiento") || q.includes("cliente") || q.includes("hoy")) {
-        const list = clients.filter((c) => c.nextFollowUp === today);
+      if (q.includes("seguimiento") || q.includes("contactar") || q.includes("cliente") || q.includes("hoy")) {
+        const list = clients.filter((c) => c.nextFollowUp <= today);
         if (list.length === 0)
-          return "Hoy no tiene seguimientos programados. El próximo contacto sugerido aparece en la ficha de cada cliente.";
+          return "Hoy no tiene seguimientos pendientes. El próximo contacto sugerido aparece en la ficha de cada cliente.";
         return [
-          `Tiene **${list.length} seguimientos para hoy**:`,
+          `Debe contactar a **${list.length} clientes** (seguimiento de hoy o atrasado):`,
           "",
           ...list.map(
             (c) =>
-              `- ${c.name} (${c.organization}, ${c.city}) · interés: ${c.interest} · estado: ${c.stage}`,
+              `- ${c.name} (${c.organization}, ${c.city}) · interés: ${c.interest} · estado: ${c.stage} · programado ${longDate(c.nextFollowUp)}`,
           ),
           "",
           "Puede escribirles directamente desde la sección Clientes con el botón de WhatsApp.",
@@ -136,12 +239,14 @@ function ValverdeIA() {
         `- ${projects.filter((p) => p.status !== "Entregado").length} obras activas`,
         `- ${currency(receivable)} por cobrar`,
         `- ${clients.length} clientes registrados`,
+        `- ${quotes.filter((x) => x.status !== "Aceptada" && x.status !== "Rechazada").length} cotizaciones pendientes`,
         "",
-        "Pregúnteme por cobros pendientes, entregas del mes, gastos por obra o seguimientos del día.",
+        "Pregúnteme por costos de producción, consumo de materiales, rentabilidad, moldes, cobros o seguimientos del día.",
       ].join("\n");
     },
-    [clients, projects, expenses],
+    [clients, projects, expenses, molds, techSheets, quotes],
   );
+
 
   const send = useCallback(
     (text: string) => {
