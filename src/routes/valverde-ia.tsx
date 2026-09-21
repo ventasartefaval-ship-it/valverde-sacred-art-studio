@@ -210,7 +210,7 @@ function ValverdeIA() {
         return [
           `Hay **${pendientes.length} cotizaciones pendientes** de respuesta:`,
           "",
-          ...pendientes.map((x) => `- ${x.code} · ${x.title} · estado ${x.status}`),
+          ...pendientes.map((x) => `- ${x.code} · ${x.workName} · estado ${x.status}`),
           "",
           "Las cotizaciones aceptadas pueden convertirse en proyecto con un clic desde el Cotizador.",
         ].join("\n");
