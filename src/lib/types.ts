@@ -7,11 +7,14 @@ export type ClientType =
   | "Empresa";
 
 export type DealStage =
-  | "Primer contacto"
+  | "Nuevo contacto"
+  | "Interesado"
   | "Cotización enviada"
-  | "En negociación"
-  | "Cerrado ganado"
-  | "Cerrado perdido";
+  | "En seguimiento"
+  | "Confirmado"
+  | "En producción"
+  | "Entregado"
+  | "No interesado";
 
 export type ProjectStatus =
   | "Presupuesto"
@@ -20,16 +23,38 @@ export type ProjectStatus =
   | "Listo para entrega"
   | "Entregado";
 
-export type ExpenseCategory =
-  | "Materiales"
-  | "Resina y fibra"
-  | "Pintura"
-  | "Lienzo"
-  | "Marcos"
-  | "Moldes"
-  | "Mano de obra"
-  | "Transporte"
-  | "Otros";
+export type WorkType = "Escultura" | "Óleo sobre lienzo o tabla" | "Mural" | "Restauración" | "Otro";
+
+export type QuoteStatus = "Borrador" | "Enviada" | "Aceptada" | "Rechazada";
+
+export type ProductionStage =
+  | "A. Molde"
+  | "B. Copia / Fundición"
+  | "C. Acabado"
+  | "D. Mano de obra"
+  | "E. Otros";
+
+export type Unit =
+  | "Unidad"
+  | "Galón"
+  | "Litro"
+  | "Kilogramo"
+  | "Gramo"
+  | "Metro"
+  | "Metro cuadrado"
+  | "Hora"
+  | "Jornada"
+  | "Otro";
+
+export type PaymentMethod =
+  | "Efectivo"
+  | "Transferencia"
+  | "Depósito"
+  | "Cheque"
+  | "Tarjeta"
+  | "Otro";
+
+export type MoldStatus = "Nuevo" | "En uso" | "Desgastado" | "Retirado";
 
 export interface ContactLogEntry {
   id: string;
@@ -54,27 +79,95 @@ export interface Client {
   history: ContactLogEntry[];
 }
 
+export interface Payment {
+  id: string;
+  date: string;
+  amount: number;
+  method: PaymentMethod;
+  note: string;
+}
+
 export interface Project {
   id: string;
   clientId: string;
   name: string;
   image: string;
+  workType: WorkType;
   price: number;
   advance: number;
+  payments: Payment[];
   startDate: string;
   dueDate: string;
   status: ProjectStatus;
   notes: string;
+  moldId?: string;
 }
 
 export interface Expense {
   id: string;
   projectId: string;
   date: string;
+  stage: ProductionStage;
+  category: string;
   concept: string;
-  category: ExpenseCategory;
-  supplier: string;
+  quantity: number;
+  unit: Unit;
+  unitCost: number;
   amount: number;
+  supplier: string;
+  notes: string;
+  receipt?: string;
+}
+
+export interface Quote {
+  id: string;
+  code: string;
+  clientId: string;
+  workName: string;
+  workType: WorkType;
+  description: string;
+  date: string;
+  materialsCost: number;
+  laborCost: number;
+  moldCost: number;
+  otherCost: number;
+  indirectPercent: number;
+  multiplier: number;
+  manualPrice: number | null;
+  advancePercent: number;
+  status: QuoteStatus;
+  projectId?: string;
+}
+
+export interface Mold {
+  id: string;
+  name: string;
+  image: string;
+  sculpture: string;
+  size: string;
+  madeOn: string;
+  cost: number;
+  estimatedCopies: number;
+  copiesMade: number;
+  status: MoldStatus;
+}
+
+export interface TechSheetItem {
+  material: string;
+  quantity: number;
+  unit: Unit;
+}
+
+export interface TechSheet {
+  id: string;
+  name: string;
+  size: string;
+  workType: WorkType;
+  items: TechSheetItem[];
+  workDays: number;
+  finishing: string;
+  averageCost: number;
+  producedCount: number;
 }
 
 export const CLIENT_TYPES: ClientType[] = [
@@ -87,11 +180,14 @@ export const CLIENT_TYPES: ClientType[] = [
 ];
 
 export const DEAL_STAGES: DealStage[] = [
-  "Primer contacto",
+  "Nuevo contacto",
+  "Interesado",
   "Cotización enviada",
-  "En negociación",
-  "Cerrado ganado",
-  "Cerrado perdido",
+  "En seguimiento",
+  "Confirmado",
+  "En producción",
+  "Entregado",
+  "No interesado",
 ];
 
 export const PROJECT_STATUSES: ProjectStatus[] = [
@@ -102,17 +198,120 @@ export const PROJECT_STATUSES: ProjectStatus[] = [
   "Entregado",
 ];
 
-export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
-  "Materiales",
-  "Resina y fibra",
+export const WORK_TYPES: WorkType[] = [
+  "Escultura",
+  "Óleo sobre lienzo o tabla",
+  "Mural",
+  "Restauración",
+  "Otro",
+];
+
+export const QUOTE_STATUSES: QuoteStatus[] = ["Borrador", "Enviada", "Aceptada", "Rechazada"];
+
+export const PRODUCTION_STAGES: ProductionStage[] = [
+  "A. Molde",
+  "B. Copia / Fundición",
+  "C. Acabado",
+  "D. Mano de obra",
+  "E. Otros",
+];
+
+export const UNITS: Unit[] = [
+  "Unidad",
+  "Galón",
+  "Litro",
+  "Kilogramo",
+  "Gramo",
+  "Metro",
+  "Metro cuadrado",
+  "Hora",
+  "Jornada",
+  "Otro",
+];
+
+export const PAYMENT_METHODS: PaymentMethod[] = [
+  "Efectivo",
+  "Transferencia",
+  "Depósito",
+  "Cheque",
+  "Tarjeta",
+  "Otro",
+];
+
+export const MOLD_STATUSES: MoldStatus[] = ["Nuevo", "En uso", "Desgastado", "Retirado"];
+
+export const SCULPTURE_CATEGORIES = [
+  "Resina",
+  "Fibra de vidrio",
+  "Estireno",
+  "Caucho",
+  "Silicona",
+  "Catalizador",
+  "Desmoldante",
+  "Masilla",
   "Pintura",
+  "Pigmentos",
+  "Polvo de mármol",
+  "Material de estructura",
+  "Otros",
+];
+
+export const OIL_CATEGORIES = [
   "Lienzo",
-  "Marcos",
-  "Moldes",
+  "Bastidor",
+  "Imprimación",
+  "Óleos",
+  "Mediums",
+  "Barniz",
+  "Marco",
   "Mano de obra",
+  "Embalaje",
   "Transporte",
   "Otros",
 ];
+
+export const MURAL_CATEGORIES = [
+  "M2",
+  "Pinturas",
+  "Preparación de superficie",
+  "Materiales",
+  "Andamios",
+  "Ayudantes",
+  "Mano de obra",
+  "Transporte",
+  "Hospedaje",
+  "Otros",
+];
+
+export const GENERAL_CATEGORIES = [
+  "Materiales",
+  "Mano de obra",
+  "Moldes",
+  "Pintura",
+  "Embalaje",
+  "Transporte",
+  "Otros",
+];
+
+export function categoriesFor(workType: WorkType): string[] {
+  if (workType === "Escultura") return SCULPTURE_CATEGORIES;
+  if (workType === "Óleo sobre lienzo o tabla") return OIL_CATEGORIES;
+  if (workType === "Mural") return MURAL_CATEGORIES;
+  return GENERAL_CATEGORIES;
+}
+
+export const ALL_CATEGORIES = Array.from(
+  new Set([
+    ...SCULPTURE_CATEGORIES,
+    ...OIL_CATEGORIES,
+    ...MURAL_CATEGORIES,
+    ...GENERAL_CATEGORIES,
+  ]),
+);
+
+/** Kept for backward compatibility with earlier expense records. */
+export const EXPENSE_CATEGORIES = ALL_CATEGORIES;
+export type ExpenseCategory = string;
 
 export const STATUS_PROGRESS: Record<ProjectStatus, number> = {
   Presupuesto: 10,
