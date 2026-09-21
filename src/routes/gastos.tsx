@@ -210,9 +210,10 @@ function CostosPage() {
       <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {projects.map((p) => {
           const spent = projectExpenses(expenses, p.id);
+          const labor = projectLabor(laborEntries, p.id);
           const mold = p.moldId ? molds.find((m) => m.id === p.moldId) : undefined;
           const moldShare = mold ? moldCostPerCopy(mold) : 0;
-          const realCost = spent + moldShare;
+          const realCost = spent + labor + moldShare;
           return (
             <Card key={p.id} className="gap-0 py-5">
               <CardContent className="px-5">
@@ -225,8 +226,12 @@ function CostosPage() {
                     <dd>{currency(p.price)}</dd>
                   </div>
                   <div className="flex justify-between gap-3">
-                    <dt className="text-muted-foreground">Total de gastos</dt>
+                    <dt className="text-muted-foreground">Materiales y gastos</dt>
                     <dd className="text-destructive">{currency(spent)}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted-foreground">Mano de obra</dt>
+                    <dd className="text-destructive">{currency(labor)}</dd>
                   </div>
                   {mold && (
                     <div className="flex justify-between gap-3">
