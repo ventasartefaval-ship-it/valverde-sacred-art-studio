@@ -161,6 +161,41 @@ function Dashboard() {
           icon={Receipt}
           hint="Obras con saldo o en presupuesto"
         />
+        <Metric
+          label="Comisiones pendientes"
+          value={currency(m.commissionPendingTotal)}
+          icon={HandCoins}
+          tone={m.commissionPendingTotal > 0 ? "danger" : "default"}
+          hint="Generadas solo sobre dinero cobrado"
+        />
+        <Metric
+          label="Comisiones pagadas"
+          value={currency(m.commissionPaidTotal)}
+          icon={HandCoins}
+          hint={`De ${currency(m.commissionGeneratedTotal)} generadas`}
+        />
+        <Metric
+          label="Entregas vencidas"
+          value={String(m.overdueDeliveries.length)}
+          icon={CalendarX}
+          tone={m.overdueDeliveries.length > 0 ? "danger" : "default"}
+          hint={
+            m.overdueDeliveries.length > 0
+              ? m.overdueDeliveries.map((p) => p.name).slice(0, 2).join(" · ")
+              : "Todas las obras al día"
+          }
+        />
+        <Metric
+          label="Alerta de stock bajo"
+          value={String(m.lowStock.length)}
+          icon={AlertTriangle}
+          tone={m.lowStock.length > 0 ? "danger" : "default"}
+          hint={
+            m.lowStock.length > 0
+              ? m.lowStock.map((i) => i.material).slice(0, 2).join(" · ")
+              : "Inventario con existencias suficientes"
+          }
+        />
       </div>
 
       <div className="mt-8 grid gap-6 xl:grid-cols-3">
