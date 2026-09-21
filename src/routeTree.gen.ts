@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ClientesRouteImport } from './routes/clientes'
 import { Route as GastosRouteImport } from './routes/gastos'
 import { Route as ProyectosRouteImport } from './routes/proyectos'
+import { Route as ValverdeIaRouteImport } from './routes/valverde-ia'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,18 +35,25 @@ const ProyectosRoute = ProyectosRouteImport.update({
   path: '/proyectos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ValverdeIaRoute = ValverdeIaRouteImport.update({
+  id: '/valverde-ia',
+  path: '/valverde-ia',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/clientes': typeof ClientesRoute
   '/gastos': typeof GastosRoute
   '/proyectos': typeof ProyectosRoute
+  '/valverde-ia': typeof ValverdeIaRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/clientes': typeof ClientesRoute
   '/gastos': typeof GastosRoute
   '/proyectos': typeof ProyectosRoute
+  '/valverde-ia': typeof ValverdeIaRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -53,13 +61,14 @@ export interface FileRoutesById {
   '/clientes': typeof ClientesRoute
   '/gastos': typeof GastosRoute
   '/proyectos': typeof ProyectosRoute
+  '/valverde-ia': typeof ValverdeIaRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/clientes' | '/gastos' | '/proyectos'
+  fullPaths: '/' | '/clientes' | '/gastos' | '/proyectos' | '/valverde-ia'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/clientes' | '/gastos' | '/proyectos'
-  id: '__root__' | '/' | '/clientes' | '/gastos' | '/proyectos'
+  to: '/' | '/clientes' | '/gastos' | '/proyectos' | '/valverde-ia'
+  id: '__root__' | '/' | '/clientes' | '/gastos' | '/proyectos' | '/valverde-ia'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -67,6 +76,7 @@ export interface RootRouteChildren {
   ClientesRoute: typeof ClientesRoute
   GastosRoute: typeof GastosRoute
   ProyectosRoute: typeof ProyectosRoute
+  ValverdeIaRoute: typeof ValverdeIaRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -99,6 +109,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProyectosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/valverde-ia': {
+      id: '/valverde-ia'
+      path: '/valverde-ia'
+      fullPath: '/valverde-ia'
+      preLoaderRoute: typeof ValverdeIaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -107,6 +124,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClientesRoute: ClientesRoute,
   GastosRoute: GastosRoute,
   ProyectosRoute: ProyectosRoute,
+  ValverdeIaRoute: ValverdeIaRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
