@@ -563,4 +563,4 @@ export function useMetrics() {
 
 /* ---------- commission helpers re-exported for the UI ---------- */
 
-export { commissionGenerated, commissionPaid, commissionStatus, rateOf };
+export { commissionGenerated, commissionPaid, commissionStatus, rateOf, sellerReport };
