@@ -56,11 +56,15 @@ interface ChatMessage {
 const CHIPS = [
   "¿Cuánto me cuesta producir una Virgen de 160 cm?",
   "¿Cuántos galones de resina estoy utilizando en promedio?",
+  "¿Cuánto me cuesta cada copia utilizando este molde?",
+  "¿Cuál fue el costo estimado frente al costo real de mis proyectos?",
+  "¿A cuánto debería vender esta escultura para obtener un markup del 200%?",
+  "¿A qué precio debo vender si la venta la hace Chiara o Polanco?",
+  "¿Cuánto tengo en comisiones pendientes por pagar?",
   "¿Cuál es mi proyecto más rentable?",
   "¿Qué clientes debo contactar hoy?",
   "¿Cuánto dinero tengo pendiente por cobrar?",
-  "¿A cuánto debería vender esta escultura para obtener un markup del 200%?",
-  "¿Cuánto me cuesta cada copia utilizando este molde?",
+  "¿Cómo va el inventario y qué materiales están en stock bajo?",
 ];
 
 function ValverdeIA() {
