@@ -140,34 +140,27 @@ function ProduccionPage() {
   };
 
   return (
-    <AppShell>
+    <AppShell
+      title="Órdenes de trabajo"
+      subtitle={`Etapas de producción por obra · avance de ${project.name}: ${progress}%`}
+    >
       <div className="space-y-6">
-        <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div>
-            <p className="text-xs uppercase tracking-[0.3em] text-accent">Órdenes de trabajo</p>
-            <h1 className="mt-2 font-serif text-3xl">Etapas de producción</h1>
-            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-              Cada obra tiene su orden de trabajo con etapas, responsables, fechas y estados. Las
-              etapas se generan según el tipo de obra y se pueden personalizar.
-            </p>
-          </div>
-          <div className="w-full md:w-80">
-            <Label className="text-xs uppercase tracking-widest text-muted-foreground">Obra</Label>
-            <Select value={project.id} onValueChange={setSelectedId}>
-              <SelectTrigger className="mt-2">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {ordered.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.code ? `${p.code} · ` : ""}
-                    {p.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </header>
+        <div className="w-full md:max-w-sm">
+          <Label className="text-xs uppercase tracking-widest text-muted-foreground">Obra</Label>
+          <Select value={project.id} onValueChange={setSelectedId}>
+            <SelectTrigger className="mt-2">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {ordered.map((p) => (
+                <SelectItem key={p.id} value={p.id}>
+                  {p.code ? `${p.code} · ` : ""}
+                  {p.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
 
         <Card>
           <CardHeader className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">

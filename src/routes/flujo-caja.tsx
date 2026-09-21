@@ -77,16 +77,11 @@ function FlujoCajaPage() {
   ];
 
   return (
-    <AppShell>
+    <AppShell
+      title="Flujo de caja"
+      subtitle="Dinero realmente cobrado y pagado. El flujo de caja no es la utilidad."
+    >
       <div className="space-y-6">
-        <header>
-          <p className="text-xs uppercase tracking-[0.3em] text-accent">Caja del taller</p>
-          <h1 className="mt-2 font-serif text-3xl">Flujo de caja</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Dinero que realmente entró y salió del taller. El flujo de caja no es la utilidad: aquí
-            solo se cuenta lo cobrado y lo pagado.
-          </p>
-        </header>
 
         <Card>
           <CardHeader className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">

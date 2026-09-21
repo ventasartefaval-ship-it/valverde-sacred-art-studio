@@ -161,26 +161,19 @@ function ProveedoresPage() {
   };
 
   return (
-    <AppShell>
+    <AppShell
+      title="Proveedores y cuentas por pagar"
+      subtitle={`${suppliers.length} proveedores · saldo por pagar ${currency(payable)} · ${overdue.length} compras vencidas`}
+    >
       <div className="space-y-6">
-        <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div>
-            <p className="text-xs uppercase tracking-[0.3em] text-accent">Compras del taller</p>
-            <h1 className="mt-2 font-serif text-3xl">Proveedores y cuentas por pagar</h1>
-            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-              Registro de proveedores, compras por obra y saldos pendientes con su fecha de
-              vencimiento.
-            </p>
-          </div>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setSupplier(emptySupplier())}>
-              <Plus className="mr-2 h-4 w-4" /> Proveedor
-            </Button>
-            <Button onClick={() => setPurchase(emptyPurchase())}>
-              <Plus className="mr-2 h-4 w-4" /> Compra
-            </Button>
-          </div>
-        </header>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => setSupplier(emptySupplier())}>
+            <Plus className="mr-2 h-4 w-4" /> Proveedor
+          </Button>
+          <Button onClick={() => setPurchase(emptyPurchase())}>
+            <Plus className="mr-2 h-4 w-4" /> Compra
+          </Button>
+        </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Stat label="Cuentas por pagar" value={currency(payable)} hint="Saldo vigente a proveedores" />
