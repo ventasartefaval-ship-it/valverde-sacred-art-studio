@@ -119,15 +119,24 @@ interface StoreValue extends Data {
   deleteInventoryItem: (id: string) => void;
   addMovement: (movement: InventoryMovement) => void;
   deleteMovement: (id: string) => void;
+  saveProductionStep: (step: ProductionStep) => void;
+  deleteProductionStep: (id: string) => void;
+  seedProductionSteps: (projectId: string, workType: WorkType, startDate?: string) => void;
+  saveSupplier: (supplier: Supplier) => void;
+  deleteSupplier: (id: string) => void;
+  savePurchase: (purchase: Purchase) => void;
+  deletePurchase: (id: string) => void;
+  setProjectDelivery: (projectId: string, delivery: DeliveryRecord) => void;
   reset: () => void;
 }
 
 const initial: Data = {
-  clients: mockClients.map((c) => {
+  clients: mockClients.map((c, index) => {
     const sellerId = CLIENT_SELLERS[c.id];
-    return sellerId ? { ...c, sellerId } : c;
+    const code = `CLI-${String(index + 1).padStart(4, "0")}`;
+    return sellerId ? { ...c, sellerId, code } : { ...c, code };
   }),
-  projects: withProjectExtras(mockProjects),
+  projects: withProjectOps(withProjectExtras(mockProjects)),
   expenses: mockExpenses,
   quotes: mockQuotes.map((q) => {
     const sellerId = QUOTE_SELLERS[q.id];
@@ -144,6 +153,9 @@ const initial: Data = {
   inventory: mockInventory,
   movements: mockMovements,
   artModels: mockArtModels,
+  productionSteps: mockProductionSteps,
+  suppliers: mockSuppliers,
+  purchases: mockPurchases,
 };
 
 const StoreContext = createContext<StoreValue | null>(null);
