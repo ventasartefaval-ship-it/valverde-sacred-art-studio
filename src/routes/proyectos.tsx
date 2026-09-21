@@ -36,8 +36,25 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { currency, longDate, todayISO } from "@/lib/format";
 import { OBRA_IMAGES } from "@/lib/mock-data";
-import { projectBalance, projectExpenses, projectProgress, uid, useStore } from "@/lib/store";
-import { PROJECT_STATUSES, type Project, type ProjectStatus } from "@/lib/types";
+import {
+  moldCostPerCopy,
+  projectBalance,
+  projectCollected,
+  projectExpenses,
+  projectPaidPercent,
+  projectProgress,
+  uid,
+  useStore,
+} from "@/lib/store";
+import {
+  PAYMENT_METHODS,
+  PROJECT_STATUSES,
+  WORK_TYPES,
+  type PaymentMethod,
+  type Project,
+  type ProjectStatus,
+  type WorkType,
+} from "@/lib/types";
 
 export const Route = createFileRoute("/proyectos")({
   head: () => ({
@@ -46,12 +63,12 @@ export const Route = createFileRoute("/proyectos")({
       {
         name: "description",
         content:
-          "Obras del taller Valverde Sacrum: tallas, retablos y lienzos con precio acordado, anticipos, saldos y estado de producción.",
+          "Obras del taller Valverde Sacrum con precio acordado, pagos múltiples, saldo pendiente, porcentaje pagado y estado de producción.",
       },
       { property: "og:title", content: "Proyectos · Valverde Sacrum Manager" },
       {
         property: "og:description",
-        content: "Seguimiento de obras sacras: modelado, policromía, entrega y saldos.",
+        content: "Seguimiento de obras sacras: producción, pagos, cobros y ganancia real.",
       },
     ],
   }),
@@ -63,8 +80,10 @@ const emptyProject = (clientId: string): Project => ({
   clientId,
   name: "",
   image: OBRA_IMAGES[0] ?? "",
+  workType: "Escultura",
   price: 0,
   advance: 0,
+  payments: [],
   startDate: todayISO(),
   dueDate: todayISO(),
   status: "Presupuesto",
@@ -78,13 +97,32 @@ function statusTone(status: ProjectStatus) {
 }
 
 function ProyectosPage() {
-  const { projects, clients, expenses, saveProject, deleteProject } = useStore();
+  const {
+    projects,
+    clients,
+    expenses,
+    molds,
+    saveProject,
+    deleteProject,
+    addPayment,
+    deletePayment,
+  } = useStore();
   const [view, setView] = useState<"cards" | "table">("cards");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("todos");
   const [editing, setEditing] = useState<Project | null>(null);
-  const [errors, setErrors] = useState<Partial<Record<"name" | "clientId" | "price" | "advance" | "dueDate", string>>>({});
-  const [detail, setDetail] = useState<Project | null>(null);
+  const [errors, setErrors] = useState<
+    Partial<Record<"name" | "clientId" | "price" | "advance" | "dueDate", string>>
+  >({});
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [newPayment, setNewPayment] = useState({
+    date: todayISO(),
+    amount: 0,
+    method: "Transferencia" as PaymentMethod,
+    note: "",
+  });
+
+  const detail = detailId ? (projects.find((p) => p.id === detailId) ?? null) : null;
 
   const clientName = (id: string) => clients.find((c) => c.id === id)?.organization ?? "Sin cliente";
 
@@ -117,6 +155,22 @@ function ProyectosPage() {
     saveProject(editing);
     toast.success("Proyecto guardado", { description: editing.name });
     setEditing(null);
+  };
+
+  const registerPayment = () => {
+    if (!detail) return;
+    if (newPayment.amount <= 0) {
+      toast.error("El valor del pago debe ser mayor a cero");
+      return;
+    }
+    addPayment(detail.id, { id: uid("pay"), ...newPayment });
+    toast.success("Pago registrado", { description: currency(newPayment.amount) });
+    setNewPayment({ date: todayISO(), amount: 0, method: "Transferencia", note: "" });
+  };
+
+  const realCost = (p: Project) => {
+    const mold = p.moldId ? molds.find((m) => m.id === p.moldId) : undefined;
+    return projectExpenses(expenses, p.id) + (mold ? moldCostPerCopy(mold) : 0);
   };
 
   return (
@@ -189,7 +243,7 @@ function ProyectosPage() {
                   <div className="min-w-0">
                     <p className="font-display truncate text-lg">{p.name}</p>
                     <p className="truncate text-xs text-muted-foreground">
-                      {clientName(p.clientId)}
+                      {clientName(p.clientId)} · {p.workType}
                     </p>
                   </div>
                   <Badge variant="outline" className={`shrink-0 text-xs ${statusTone(p.status)}`}>
@@ -203,8 +257,10 @@ function ProyectosPage() {
                     <dd>{currency(p.price)}</dd>
                   </div>
                   <div>
-                    <dt className="text-muted-foreground">Anticipo</dt>
-                    <dd>{currency(p.advance)}</dd>
+                    <dt className="text-muted-foreground">Total cobrado</dt>
+                    <dd>
+                      {currency(projectCollected(p))} · {projectPaidPercent(p)}%
+                    </dd>
                   </div>
                   <div>
                     <dt className="text-muted-foreground">Saldo pendiente</dt>
@@ -216,8 +272,8 @@ function ProyectosPage() {
                   </div>
                 </dl>
                 <div className="flex flex-wrap gap-2">
-                  <Button size="sm" variant="outline" onClick={() => setDetail(p)}>
-                    Ver detalle
+                  <Button size="sm" variant="outline" onClick={() => setDetailId(p.id)}>
+                    Ver detalle y pagos
                   </Button>
                   <Button
                     size="sm"
@@ -253,19 +309,24 @@ function ProyectosPage() {
                 <TableRow>
                   <TableHead>Obra</TableHead>
                   <TableHead>Cliente</TableHead>
+                  <TableHead>Tipo</TableHead>
                   <TableHead>Estado</TableHead>
                   <TableHead className="text-right">Precio</TableHead>
-                  <TableHead className="text-right">Anticipo</TableHead>
+                  <TableHead className="text-right">Cobrado</TableHead>
                   <TableHead className="text-right">Saldo</TableHead>
+                  <TableHead className="text-right">% pagado</TableHead>
                   <TableHead>Entrega</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filtered.map((p) => (
-                  <TableRow key={p.id} className="cursor-pointer" onClick={() => setDetail(p)}>
+                  <TableRow key={p.id} className="cursor-pointer" onClick={() => setDetailId(p.id)}>
                     <TableCell className="max-w-56 truncate">{p.name}</TableCell>
                     <TableCell className="max-w-48 truncate text-muted-foreground">
                       {clientName(p.clientId)}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
+                      {p.workType}
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline" className={`text-xs ${statusTone(p.status)}`}>
@@ -273,10 +334,11 @@ function ProyectosPage() {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">{currency(p.price)}</TableCell>
-                    <TableCell className="text-right">{currency(p.advance)}</TableCell>
+                    <TableCell className="text-right">{currency(projectCollected(p))}</TableCell>
                     <TableCell className="text-right text-gold">
                       {currency(projectBalance(p))}
                     </TableCell>
+                    <TableCell className="text-right">{projectPaidPercent(p)}%</TableCell>
                     <TableCell>{longDate(p.dueDate)}</TableCell>
                   </TableRow>
                 ))}
@@ -287,13 +349,15 @@ function ProyectosPage() {
       )}
 
       {/* Detail dialog */}
-      <Dialog open={!!detail} onOpenChange={(o) => !o && setDetail(null)}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+      <Dialog open={!!detail} onOpenChange={(o) => !o && setDetailId(null)}>
+        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
           {detail && (
             <>
               <DialogHeader>
                 <DialogTitle className="font-display text-2xl">{detail.name}</DialogTitle>
-                <DialogDescription>{clientName(detail.clientId)}</DialogDescription>
+                <DialogDescription>
+                  {clientName(detail.clientId)} · {detail.workType}
+                </DialogDescription>
               </DialogHeader>
               <img
                 src={detail.image}
@@ -322,8 +386,8 @@ function ProyectosPage() {
                   <dd>{currency(detail.price)}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-muted-foreground">Anticipo recibido</dt>
-                  <dd>{currency(detail.advance)}</dd>
+                  <dt className="text-xs text-muted-foreground">Total cobrado</dt>
+                  <dd>{currency(projectCollected(detail))}</dd>
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">Saldo pendiente</dt>
@@ -336,11 +400,117 @@ function ProyectosPage() {
                   </dd>
                 </div>
                 <div>
+                  <dt className="text-xs text-muted-foreground">Costo real (con molde)</dt>
+                  <dd>{currency(realCost(detail))}</dd>
+                </div>
+                <div>
                   <dt className="text-xs text-muted-foreground">Ganancia real</dt>
-                  <dd>{currency(detail.price - projectExpenses(expenses, detail.id))}</dd>
+                  <dd>{currency(detail.price - realCost(detail))}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Porcentaje pagado</dt>
+                  <dd>{projectPaidPercent(detail)}%</dd>
                 </div>
               </dl>
-              {detail.notes && <p className="text-sm text-muted-foreground italic">{detail.notes}</p>}
+
+              <Progress value={projectPaidPercent(detail)} className="h-1.5" />
+
+              <div>
+                <p className="font-display text-lg">Historial de pagos</p>
+                <div className="gold-rule mt-2 mb-4" />
+                {detail.payments.length === 0 && (
+                  <p className="text-sm text-muted-foreground">Aún no hay pagos registrados.</p>
+                )}
+                <ul className="space-y-3">
+                  {detail.payments.map((pay) => (
+                    <li
+                      key={pay.id}
+                      className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 border-b border-border pb-3 last:border-0"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm">
+                          {longDate(pay.date)} · {pay.method}
+                        </p>
+                        {pay.note && (
+                          <p className="truncate text-xs text-muted-foreground">{pay.note}</p>
+                        )}
+                      </div>
+                      <p className="shrink-0 text-sm text-gold">{currency(pay.amount)}</p>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label="Eliminar pago"
+                        className="text-destructive hover:text-destructive"
+                        onClick={() => {
+                          deletePayment(detail.id, pay.id);
+                          toast.success("Pago eliminado");
+                        }}
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label>Fecha del pago</Label>
+                    <Input
+                      type="date"
+                      value={newPayment.date}
+                      onChange={(e) => setNewPayment({ ...newPayment, date: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Valor (USD)</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={newPayment.amount}
+                      onChange={(e) =>
+                        setNewPayment({ ...newPayment, amount: Number(e.target.value) })
+                      }
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Forma de pago</Label>
+                    <Select
+                      value={newPayment.method}
+                      onValueChange={(v) =>
+                        setNewPayment({ ...newPayment, method: v as PaymentMethod })
+                      }
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {PAYMENT_METHODS.map((mth) => (
+                          <SelectItem key={mth} value={mth}>
+                            {mth}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Observación</Label>
+                    <Input
+                      value={newPayment.note}
+                      placeholder="Segunda cuota"
+                      onChange={(e) => setNewPayment({ ...newPayment, note: e.target.value })}
+                    />
+                  </div>
+                  <Button className="sm:col-span-2" onClick={registerPayment}>
+                    <Plus className="size-4" /> Registrar pago
+                  </Button>
+                </div>
+              </div>
+
+              {detail.notes && (
+                <p className="text-sm whitespace-pre-line text-muted-foreground italic">
+                  {detail.notes}
+                </p>
+              )}
             </>
           )}
         </DialogContent>
@@ -348,7 +518,7 @@ function ProyectosPage() {
 
       {/* Form dialog */}
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="font-display text-2xl">
               {editing && projects.some((p) => p.id === editing.id) ? "Editar obra" : "Nueva obra"}
@@ -388,6 +558,24 @@ function ProyectosPage() {
                 {errors.clientId && <p className="text-xs text-destructive">{errors.clientId}</p>}
               </div>
               <div className="space-y-2">
+                <Label>Tipo de trabajo</Label>
+                <Select
+                  value={editing.workType}
+                  onValueChange={(v) => setEditing({ ...editing, workType: v as WorkType })}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {WORK_TYPES.map((t) => (
+                      <SelectItem key={t} value={t}>
+                        {t}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
                 <Label>Estado</Label>
                 <Select
                   value={editing.status}
@@ -406,6 +594,27 @@ function ProyectosPage() {
                 </Select>
               </div>
               <div className="space-y-2">
+                <Label>Molde utilizado (amortización)</Label>
+                <Select
+                  value={editing.moldId ?? "ninguno"}
+                  onValueChange={(v) =>
+                    setEditing({ ...editing, moldId: v === "ninguno" ? undefined : v })
+                  }
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ninguno">Sin molde</SelectItem>
+                    {molds.map((m) => (
+                      <SelectItem key={m.id} value={m.id}>
+                        {m.name} — {currency(moldCostPerCopy(m))}/copia
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
                 <Label>Precio acordado (USD)</Label>
                 <Input
                   type="number"
@@ -416,17 +625,29 @@ function ProyectosPage() {
                 />
                 {errors.price && <p className="text-xs text-destructive">{errors.price}</p>}
               </div>
-              <div className="space-y-2">
-                <Label>Anticipo recibido (USD)</Label>
-                <Input
-                  type="number"
-                  min={0}
-                  value={editing.advance}
-                  onChange={(e) => setEditing({ ...editing, advance: Number(e.target.value) })}
-                  aria-invalid={!!errors.advance}
-                />
-                {errors.advance && <p className="text-xs text-destructive">{errors.advance}</p>}
-              </div>
+              {editing.payments.length === 0 ? (
+                <div className="space-y-2">
+                  <Label>Anticipo recibido (USD)</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={editing.advance}
+                    onChange={(e) => setEditing({ ...editing, advance: Number(e.target.value) })}
+                    aria-invalid={!!errors.advance}
+                  />
+                  {errors.advance && <p className="text-xs text-destructive">{errors.advance}</p>}
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <Label>Total cobrado</Label>
+                  <p className="text-sm">
+                    {currency(projectCollected(editing))} en {editing.payments.length} pagos
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Los pagos se administran en el detalle de la obra.
+                  </p>
+                </div>
+              )}
               <div className="space-y-2">
                 <Label>Fecha de inicio</Label>
                 <Input
