@@ -160,34 +160,76 @@ const initial: Data = {
 
 const StoreContext = createContext<StoreValue | null>(null);
 
-export function uid(prefix = "id") {
-  return `${prefix}-${Math.random().toString(36).slice(2, 9)}`;
+/** Identificador compatible con las claves UUID de la base de datos. */
+export function uid(_prefix = "id") {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === "x" ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<Data>(initial);
-  const [authed, setAuthed] = useState(false);
+  const dataRef = useRef<Data>(initial);
+  const [userId, setUserId] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const authed = !!userId;
+
+  const commit = useCallback((next: Data) => {
+    dataRef.current = next;
+    setData(next);
+  }, []);
 
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) setData({ ...initial, ...(JSON.parse(raw) as Data) });
-      setAuthed(window.localStorage.getItem(AUTH_KEY) === "1");
-    } catch {
-      /* ignore */
-    }
-    setHydrated(true);
+    supabase.auth.getSession().then(({ data: session }) => {
+      setUserId(session.session?.user?.id ?? null);
+      setHydrated(true);
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUserId(session?.user?.id ?? null);
+      setHydrated(true);
+    });
+    return () => sub.subscription.unsubscribe();
   }, []);
 
-  const persist = useCallback((next: Data) => {
-    setData(next);
+  const refresh = useCallback(async () => {
+    setLoading(true);
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      /* ignore */
+      commit(await loadAll());
+      setLoadError(null);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoading(false);
     }
-  }, []);
+  }, [commit]);
+
+  useEffect(() => {
+    if (!userId) {
+      commit(emptyData);
+      setLoadError(null);
+      return;
+    }
+    void refresh();
+  }, [userId, refresh, commit]);
+
+  const persist = useCallback(
+    (next: Data) => {
+      const prev = dataRef.current;
+      commit(next);
+      syncData(prev, next).catch((err) => {
+        commit(prev);
+        toast.error("No se pudo guardar en la base de datos", {
+          description: err instanceof Error ? err.message : String(err),
+        });
+      });
+    },
+    [commit],
+  );
 
   const value = useMemo<StoreValue>(() => {
     const upsert = <T extends { id: string }>(list: T[], item: T) =>
