@@ -190,22 +190,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       ...data,
       authed,
       hydrated,
-      login: (email: string) => {
-        setAuthed(true);
-        try {
-          window.localStorage.setItem(AUTH_KEY, "1");
-          window.localStorage.setItem("valverde-sacrum-user", email);
-        } catch {
-          /* ignore */
-        }
-      },
-      logout: () => {
-        setAuthed(false);
-        try {
-          window.localStorage.removeItem(AUTH_KEY);
-        } catch {
-          /* ignore */
-        }
+      loading,
+      loadError,
+      userEmail,
+      refresh,
+      logout: async () => {
+        await supabase.auth.signOut();
+        commit(emptyData);
       },
       saveClient: (client) =>
         persist({
