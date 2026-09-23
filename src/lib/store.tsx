@@ -4,10 +4,13 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
+import { toast } from "sonner";
 
+import { supabase } from "@/integrations/supabase/client";
 import {
   commissionGenerated,
   commissionPaid,
@@ -23,26 +26,9 @@ import {
   nextQuoteCode,
   nextSupplierCode,
 } from "./codes";
-import { mockClients, mockExpenses, mockMolds, mockProjects, mockQuotes, mockTechSheets } from "./mock-data";
-import {
-  CLIENT_SELLERS,
-  QUOTE_SELLERS,
-  mockArtModels,
-  mockCommissionPayments,
-  mockInventory,
-  mockLaborEntries,
-  mockMovements,
-  mockSellers,
-  withProjectExtras,
-} from "./mock-extra";
-import {
-  buildSteps,
-  mockProductionSteps,
-  mockPurchases,
-  mockSuppliers,
-  withProjectOps,
-} from "./mock-ops";
+import { buildSteps } from "./mock-ops";
 import { quoteMath } from "./quote";
+import { emptyData, loadAll, syncData, type StoreData } from "./supabase-repo";
 import {
   STATUS_PROGRESS,
   type ArtModel,
@@ -67,32 +53,16 @@ import {
   type WorkType,
 } from "./types";
 
-const STORAGE_KEY = "valverde-sacrum-data-v4";
-const AUTH_KEY = "valverde-sacrum-auth-v1";
-
-interface Data {
-  clients: Client[];
-  projects: Project[];
-  expenses: Expense[];
-  quotes: Quote[];
-  molds: Mold[];
-  techSheets: TechSheet[];
-  sellers: Seller[];
-  commissionPayments: CommissionPayment[];
-  laborEntries: LaborEntry[];
-  inventory: InventoryItem[];
-  movements: InventoryMovement[];
-  artModels: ArtModel[];
-  productionSteps: ProductionStep[];
-  suppliers: Supplier[];
-  purchases: Purchase[];
-}
+type Data = StoreData;
 
 interface StoreValue extends Data {
   authed: boolean;
   hydrated: boolean;
-  login: (email: string) => void;
-  logout: () => void;
+  loading: boolean;
+  loadError: string | null;
+  userEmail: string;
+  refresh: () => Promise<void>;
+  logout: () => Promise<void>;
   saveClient: (client: Client) => void;
   deleteClient: (id: string) => void;
   addContactLog: (clientId: string, entry: Client["history"][number]) => void;
@@ -127,36 +97,7 @@ interface StoreValue extends Data {
   savePurchase: (purchase: Purchase) => void;
   deletePurchase: (id: string) => void;
   setProjectDelivery: (projectId: string, delivery: DeliveryRecord) => void;
-  reset: () => void;
 }
-
-const initial: Data = {
-  clients: mockClients.map((c, index) => {
-    const sellerId = CLIENT_SELLERS[c.id];
-    const code = `CLI-${String(index + 1).padStart(4, "0")}`;
-    return sellerId ? { ...c, sellerId, code } : { ...c, code };
-  }),
-  projects: withProjectOps(withProjectExtras(mockProjects)),
-  expenses: mockExpenses,
-  quotes: mockQuotes.map((q) => {
-    const sellerId = QUOTE_SELLERS[q.id];
-    const seller = mockSellers.find((s) => s.id === sellerId);
-    return sellerId && seller
-      ? { ...q, sellerId, commissionPercent: seller.commissionRate }
-      : q;
-  }),
-  molds: mockMolds,
-  techSheets: mockTechSheets,
-  sellers: mockSellers,
-  commissionPayments: mockCommissionPayments,
-  laborEntries: mockLaborEntries,
-  inventory: mockInventory,
-  movements: mockMovements,
-  artModels: mockArtModels,
-  productionSteps: mockProductionSteps,
-  suppliers: mockSuppliers,
-  purchases: mockPurchases,
-};
 
 const StoreContext = createContext<StoreValue | null>(null);
 
@@ -171,9 +112,10 @@ export function uid(_prefix = "id") {
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<Data>(initial);
-  const dataRef = useRef<Data>(initial);
+  const [data, setData] = useState<Data>(emptyData);
+  const dataRef = useRef<Data>(emptyData);
   const [userId, setUserId] = useState<string | null>(null);
+  const [userEmail, setUserEmail] = useState("");
   const [hydrated, setHydrated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -187,10 +129,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     supabase.auth.getSession().then(({ data: session }) => {
       setUserId(session.session?.user?.id ?? null);
+      setUserEmail(session.session?.user?.email ?? "");
       setHydrated(true);
     });
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
       setUserId(session?.user?.id ?? null);
+      setUserEmail(session?.user?.email ?? "");
       setHydrated(true);
     });
     return () => sub.subscription.unsubscribe();
@@ -246,22 +190,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       ...data,
       authed,
       hydrated,
-      login: (email: string) => {
-        setAuthed(true);
-        try {
-          window.localStorage.setItem(AUTH_KEY, "1");
-          window.localStorage.setItem("valverde-sacrum-user", email);
-        } catch {
-          /* ignore */
-        }
-      },
-      logout: () => {
-        setAuthed(false);
-        try {
-          window.localStorage.removeItem(AUTH_KEY);
-        } catch {
-          /* ignore */
-        }
+      loading,
+      loadError,
+      userEmail,
+      refresh,
+      logout: async () => {
+        await supabase.auth.signOut();
+        commit(emptyData);
       },
       saveClient: (client) =>
         persist({
@@ -500,9 +435,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ...data,
           projects: data.projects.map((p) => (p.id === projectId ? { ...p, delivery } : p)),
         }),
-      reset: () => persist(initial),
     };
-  }, [data, authed, hydrated, persist]);
+  }, [data, authed, hydrated, loading, loadError, userEmail, refresh, commit, persist]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
@@ -561,9 +495,7 @@ export function lowStockItems(inventory: InventoryItem[]) {
 /* ---------- etapas de producción ---------- */
 
 export function projectSteps(steps: ProductionStep[], projectId: string) {
-  return steps
-    .filter((s) => s.projectId === projectId)
-    .sort((a, b) => a.order - b.order);
+  return steps.filter((s) => s.projectId === projectId).sort((a, b) => a.order - b.order);
 }
 
 /** Avance por etapas: terminadas = 100%, en proceso = 50%. */
@@ -593,7 +525,10 @@ export function accountsPayable(purchases: Purchase[]) {
   return purchases.reduce((s, c) => s + purchaseBalance(c), 0);
 }
 
-export function overduePayables(purchases: Purchase[], today = new Date().toISOString().slice(0, 10)) {
+export function overduePayables(
+  purchases: Purchase[],
+  today = new Date().toISOString().slice(0, 10),
+) {
   return purchases.filter((c) => purchaseBalance(c) > 0 && c.dueDate && c.dueDate < today);
 }
 
@@ -778,7 +713,10 @@ export function useMetrics() {
 
   const incomeMonth = projects.reduce(
     (s, p) =>
-      s + (p.payments ?? []).filter((x) => x.date.slice(0, 7) === month).reduce((t, x) => t + x.amount, 0),
+      s +
+      (p.payments ?? [])
+        .filter((x) => x.date.slice(0, 7) === month)
+        .reduce((t, x) => t + x.amount, 0),
     0,
   );
   const expensesMonth = expenses

@@ -97,7 +97,7 @@ export function AppShell({
   actions?: ReactNode;
   children: ReactNode;
 }) {
-  const { authed, hydrated, logout } = useStore();
+  const { authed, hydrated, logout, loading, loadError, refresh, userEmail } = useStore();
   const [openMenu, setOpenMenu] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
@@ -117,6 +117,7 @@ export function AppShell({
         <NavLinks />
         <div className="mt-auto space-y-3">
           <div className="gold-rule" />
+          {userEmail && <p className="truncate text-[0.7rem] text-muted-foreground">{userEmail}</p>}
           <Button variant="ghost" size="sm" className="w-full justify-start" onClick={logout}>
             <LogOut className="size-4" /> Salir
           </Button>
@@ -161,7 +162,22 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="px-4 pt-6 pb-28 sm:px-6 lg:pb-12">{children}</main>
+        <main className="px-4 pt-6 pb-28 sm:px-6 lg:pb-12">
+          {loadError ? (
+            <div className="mb-6 rounded-sm border border-destructive/40 bg-destructive/5 p-4">
+              <p className="text-sm font-medium text-destructive">
+                No se pudieron cargar los datos del taller
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">{loadError}</p>
+              <Button variant="outline" size="sm" className="mt-3" onClick={() => void refresh()}>
+                Reintentar
+              </Button>
+            </div>
+          ) : loading ? (
+            <p className="mb-6 text-xs text-muted-foreground">Cargando datos del taller…</p>
+          ) : null}
+          {children}
+        </main>
       </div>
 
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 backdrop-blur lg:hidden">

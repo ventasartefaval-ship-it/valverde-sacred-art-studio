@@ -4,24 +4,56 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useStore } from "@/lib/store";
+import { supabase } from "@/integrations/supabase/client";
 import cristo from "@/assets/obra-cristo.jpg";
 
+type Mode = "signin" | "signup";
+
 export function LoginScreen() {
-  const { login } = useStore();
+  const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const next: typeof errors = {};
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) next.email = "Ingrese un correo válido.";
-    if (password.length < 4) next.password = "La clave debe tener al menos 4 caracteres.";
+    if (password.length < 8) next.password = "La clave debe tener al menos 8 caracteres.";
     setErrors(next);
     if (Object.keys(next).length) return;
-    login(email);
-    toast.success("Bienvenido al taller", { description: "Sesión iniciada en Valverde Sacrum." });
+
+    setBusy(true);
+    try {
+      if (mode === "signup") {
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo: window.location.origin },
+        });
+        if (error) throw error;
+        if (data.session) {
+          toast.success("Cuenta creada", { description: "Sesión iniciada en Valverde Sacrum." });
+        } else {
+          toast.success("Cuenta creada", {
+            description: "Revise su correo y confirme el acceso para entrar al taller.",
+          });
+        }
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        toast.success("Bienvenido al taller", {
+          description: "Sesión iniciada en Valverde Sacrum.",
+        });
+      }
+    } catch (err) {
+      toast.error("No se pudo acceder", {
+        description: err instanceof Error ? err.message : String(err),
+      });
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -50,7 +82,9 @@ export function LoginScreen() {
             <h1 className="font-display mt-1 text-4xl">Sacrum Manager</h1>
             <div className="gold-rule mx-auto mt-5 w-24" />
             <p className="mt-5 text-sm text-muted-foreground">
-              Acceso privado al taller. Gestión de obras, clientes y finanzas.
+              {mode === "signin"
+                ? "Acceso privado al taller. Gestión de obras, clientes y finanzas."
+                : "Cree la cuenta del propietario del taller con su propio correo y clave."}
             </p>
           </div>
 
@@ -60,7 +94,7 @@ export function LoginScreen() {
               <Input
                 id="email"
                 type="email"
-                placeholder="maestro@valverdesacrum.com"
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 aria-invalid={!!errors.email}
@@ -72,6 +106,7 @@ export function LoginScreen() {
               <Input
                 id="password"
                 type="password"
+                autoComplete={mode === "signup" ? "new-password" : "current-password"}
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -79,12 +114,25 @@ export function LoginScreen() {
               />
               {errors.password && <p className="text-xs text-destructive">{errors.password}</p>}
             </div>
-            <Button type="submit" className="w-full">
-              Ingresar al taller
+            <Button type="submit" className="w-full" disabled={busy}>
+              {busy
+                ? "Un momento…"
+                : mode === "signin"
+                  ? "Ingresar al taller"
+                  : "Crear cuenta del taller"}
             </Button>
-            <p className="text-center text-xs text-muted-foreground">
-              Demostración: use cualquier correo y una clave de 4 caracteres.
-            </p>
+            <button
+              type="button"
+              className="w-full text-center text-xs text-muted-foreground underline-offset-4 hover:underline"
+              onClick={() => {
+                setErrors({});
+                setMode(mode === "signin" ? "signup" : "signin");
+              }}
+            >
+              {mode === "signin"
+                ? "¿Primera vez? Crear la cuenta del propietario"
+                : "Ya tengo cuenta, quiero ingresar"}
+            </button>
           </form>
         </div>
       </div>
