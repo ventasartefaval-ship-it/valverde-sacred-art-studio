@@ -97,36 +97,7 @@ interface StoreValue extends Data {
   savePurchase: (purchase: Purchase) => void;
   deletePurchase: (id: string) => void;
   setProjectDelivery: (projectId: string, delivery: DeliveryRecord) => void;
-  reset: () => void;
 }
-
-const initial: Data = {
-  clients: mockClients.map((c, index) => {
-    const sellerId = CLIENT_SELLERS[c.id];
-    const code = `CLI-${String(index + 1).padStart(4, "0")}`;
-    return sellerId ? { ...c, sellerId, code } : { ...c, code };
-  }),
-  projects: withProjectOps(withProjectExtras(mockProjects)),
-  expenses: mockExpenses,
-  quotes: mockQuotes.map((q) => {
-    const sellerId = QUOTE_SELLERS[q.id];
-    const seller = mockSellers.find((s) => s.id === sellerId);
-    return sellerId && seller
-      ? { ...q, sellerId, commissionPercent: seller.commissionRate }
-      : q;
-  }),
-  molds: mockMolds,
-  techSheets: mockTechSheets,
-  sellers: mockSellers,
-  commissionPayments: mockCommissionPayments,
-  laborEntries: mockLaborEntries,
-  inventory: mockInventory,
-  movements: mockMovements,
-  artModels: mockArtModels,
-  productionSteps: mockProductionSteps,
-  suppliers: mockSuppliers,
-  purchases: mockPurchases,
-};
 
 const StoreContext = createContext<StoreValue | null>(null);
 
