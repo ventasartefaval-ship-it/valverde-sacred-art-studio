@@ -435,9 +435,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ...data,
           projects: data.projects.map((p) => (p.id === projectId ? { ...p, delivery } : p)),
         }),
-      reset: () => persist(initial),
     };
-  }, [data, authed, hydrated, persist]);
+  }, [data, authed, hydrated, loading, loadError, userEmail, refresh, commit, persist]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
