@@ -495,9 +495,7 @@ export function lowStockItems(inventory: InventoryItem[]) {
 /* ---------- etapas de producción ---------- */
 
 export function projectSteps(steps: ProductionStep[], projectId: string) {
-  return steps
-    .filter((s) => s.projectId === projectId)
-    .sort((a, b) => a.order - b.order);
+  return steps.filter((s) => s.projectId === projectId).sort((a, b) => a.order - b.order);
 }
 
 /** Avance por etapas: terminadas = 100%, en proceso = 50%. */
@@ -527,7 +525,10 @@ export function accountsPayable(purchases: Purchase[]) {
   return purchases.reduce((s, c) => s + purchaseBalance(c), 0);
 }
 
-export function overduePayables(purchases: Purchase[], today = new Date().toISOString().slice(0, 10)) {
+export function overduePayables(
+  purchases: Purchase[],
+  today = new Date().toISOString().slice(0, 10),
+) {
   return purchases.filter((c) => purchaseBalance(c) > 0 && c.dueDate && c.dueDate < today);
 }
 
@@ -712,7 +713,10 @@ export function useMetrics() {
 
   const incomeMonth = projects.reduce(
     (s, p) =>
-      s + (p.payments ?? []).filter((x) => x.date.slice(0, 7) === month).reduce((t, x) => t + x.amount, 0),
+      s +
+      (p.payments ?? [])
+        .filter((x) => x.date.slice(0, 7) === month)
+        .reduce((t, x) => t + x.amount, 0),
     0,
   );
   const expensesMonth = expenses

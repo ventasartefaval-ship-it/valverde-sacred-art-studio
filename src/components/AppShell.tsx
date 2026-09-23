@@ -117,9 +117,7 @@ export function AppShell({
         <NavLinks />
         <div className="mt-auto space-y-3">
           <div className="gold-rule" />
-          {userEmail && (
-            <p className="truncate text-[0.7rem] text-muted-foreground">{userEmail}</p>
-          )}
+          {userEmail && <p className="truncate text-[0.7rem] text-muted-foreground">{userEmail}</p>}
           <Button variant="ghost" size="sm" className="w-full justify-start" onClick={logout}>
             <LogOut className="size-4" /> Salir
           </Button>

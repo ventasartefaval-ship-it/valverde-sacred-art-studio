@@ -43,7 +43,9 @@ export function LoginScreen() {
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        toast.success("Bienvenido al taller", { description: "Sesión iniciada en Valverde Sacrum." });
+        toast.success("Bienvenido al taller", {
+          description: "Sesión iniciada en Valverde Sacrum.",
+        });
       }
     } catch (err) {
       toast.error("No se pudo acceder", {
