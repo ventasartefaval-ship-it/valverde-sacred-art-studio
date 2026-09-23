@@ -4,10 +4,13 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
+import { toast } from "sonner";
 
+import { supabase } from "@/integrations/supabase/client";
 import {
   commissionGenerated,
   commissionPaid,
@@ -23,26 +26,9 @@ import {
   nextQuoteCode,
   nextSupplierCode,
 } from "./codes";
-import { mockClients, mockExpenses, mockMolds, mockProjects, mockQuotes, mockTechSheets } from "./mock-data";
-import {
-  CLIENT_SELLERS,
-  QUOTE_SELLERS,
-  mockArtModels,
-  mockCommissionPayments,
-  mockInventory,
-  mockLaborEntries,
-  mockMovements,
-  mockSellers,
-  withProjectExtras,
-} from "./mock-extra";
-import {
-  buildSteps,
-  mockProductionSteps,
-  mockPurchases,
-  mockSuppliers,
-  withProjectOps,
-} from "./mock-ops";
+import { buildSteps } from "./mock-ops";
 import { quoteMath } from "./quote";
+import { emptyData, loadAll, syncData, type StoreData } from "./supabase-repo";
 import {
   STATUS_PROGRESS,
   type ArtModel,
