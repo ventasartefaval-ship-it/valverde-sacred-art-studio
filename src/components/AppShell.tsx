@@ -97,7 +97,7 @@ export function AppShell({
   actions?: ReactNode;
   children: ReactNode;
 }) {
-  const { authed, hydrated, logout } = useStore();
+  const { authed, hydrated, logout, loading, loadError, refresh, userEmail } = useStore();
   const [openMenu, setOpenMenu] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
@@ -117,6 +117,9 @@ export function AppShell({
         <NavLinks />
         <div className="mt-auto space-y-3">
           <div className="gold-rule" />
+          {userEmail && (
+            <p className="truncate text-[0.7rem] text-muted-foreground">{userEmail}</p>
+          )}
           <Button variant="ghost" size="sm" className="w-full justify-start" onClick={logout}>
             <LogOut className="size-4" /> Salir
           </Button>
