@@ -129,10 +129,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     supabase.auth.getSession().then(({ data: session }) => {
       setUserId(session.session?.user?.id ?? null);
+      setUserEmail(session.session?.user?.email ?? "");
       setHydrated(true);
     });
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
       setUserId(session?.user?.id ?? null);
+      setUserEmail(session?.user?.email ?? "");
       setHydrated(true);
     });
     return () => sub.subscription.unsubscribe();
