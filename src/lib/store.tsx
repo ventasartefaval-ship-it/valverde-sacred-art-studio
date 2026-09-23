@@ -112,9 +112,10 @@ export function uid(_prefix = "id") {
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<Data>(initial);
-  const dataRef = useRef<Data>(initial);
+  const [data, setData] = useState<Data>(emptyData);
+  const dataRef = useRef<Data>(emptyData);
   const [userId, setUserId] = useState<string | null>(null);
+  const [userEmail, setUserEmail] = useState("");
   const [hydrated, setHydrated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
