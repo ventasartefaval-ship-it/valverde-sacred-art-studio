@@ -53,32 +53,16 @@ import {
   type WorkType,
 } from "./types";
 
-const STORAGE_KEY = "valverde-sacrum-data-v4";
-const AUTH_KEY = "valverde-sacrum-auth-v1";
-
-interface Data {
-  clients: Client[];
-  projects: Project[];
-  expenses: Expense[];
-  quotes: Quote[];
-  molds: Mold[];
-  techSheets: TechSheet[];
-  sellers: Seller[];
-  commissionPayments: CommissionPayment[];
-  laborEntries: LaborEntry[];
-  inventory: InventoryItem[];
-  movements: InventoryMovement[];
-  artModels: ArtModel[];
-  productionSteps: ProductionStep[];
-  suppliers: Supplier[];
-  purchases: Purchase[];
-}
+type Data = StoreData;
 
 interface StoreValue extends Data {
   authed: boolean;
   hydrated: boolean;
-  login: (email: string) => void;
-  logout: () => void;
+  loading: boolean;
+  loadError: string | null;
+  userEmail: string;
+  refresh: () => Promise<void>;
+  logout: () => Promise<void>;
   saveClient: (client: Client) => void;
   deleteClient: (id: string) => void;
   addContactLog: (clientId: string, entry: Client["history"][number]) => void;
