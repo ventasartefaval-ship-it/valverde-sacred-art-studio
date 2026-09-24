@@ -666,6 +666,24 @@ const sellerRow = (x: Seller) => ({
   notes: x.notes,
 });
 
+/** Guarda exclusivamente la conversión, en una transacción de la base de datos. */
+export async function persistQuoteConversion(
+  quote: Quote,
+  project: Project,
+  steps: ProductionStep[],
+) {
+  const { data, error } = await (supabase as any).rpc("convert_quote_to_project", {
+    p_expected_quote: quoteRow(quote),
+    p_project: projectRow(project),
+    p_steps: steps.map(stepRow),
+  });
+  if (error) throw new Error(error.message);
+  if (typeof data !== "string" || !data) {
+    throw new Error("No se recibió la confirmación. Recargue los datos antes de reintentar.");
+  }
+  return data;
+}
+
 /**
  * Guarda en la base solo lo que cambió entre el estado anterior y el nuevo.
  * El orden respeta las relaciones: primero catálogos, luego obras y sus hijos.

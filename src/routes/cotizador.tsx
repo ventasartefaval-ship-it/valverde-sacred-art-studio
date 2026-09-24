@@ -117,8 +117,10 @@ function Figure({
 }
 
 function CotizadorPage() {
-  const { quotes, clients, molds, sellers, saveQuote, deleteQuote, convertQuoteToProject } =
-    useStore();
+  const {
+    quotes, clients, molds, sellers, saveQuote, deleteQuote,
+    convertQuoteToProject, convertingQuoteId, loading, loadError,
+  } = useStore();
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("todas");
@@ -180,14 +182,20 @@ function CotizadorPage() {
     setEditing(null);
   };
 
-  const convert = (q: Quote) => {
-    const project = convertQuoteToProject(q.id);
-    if (!project) {
-      toast.error("Solo las cotizaciones aceptadas y sin proyecto pueden convertirse");
-      return;
+  const convert = async (q: Quote) => {
+    try {
+      const project = await convertQuoteToProject(q.id);
+      if (!project) {
+        toast.error("Solo las cotizaciones aceptadas y sin proyecto pueden convertirse");
+        return;
+      }
+      toast.success("Proyecto creado desde la cotización", { description: project.name });
+      void navigate({ to: "/proyectos" });
+    } catch (err) {
+      toast.error("No se pudo confirmar la conversión", {
+        description: err instanceof Error ? err.message : String(err),
+      });
     }
-    toast.success("Proyecto creado desde la cotización", { description: project.name });
-    void navigate({ to: "/proyectos" });
   };
 
   const pendingTotal = filtered
@@ -291,12 +299,22 @@ function CotizadorPage() {
                 </p>
 
                 <div className="flex flex-wrap gap-2">
-                  <Button size="sm" variant="outline" onClick={() => open(q)}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={convertingQuoteId === q.id}
+                    onClick={() => open(q)}
+                  >
                     <Pencil className="size-4" /> Editar
                   </Button>
                   {q.status === "Aceptada" && !q.projectId && (
-                    <Button size="sm" onClick={() => convert(q)}>
-                      <Sparkles className="size-4" /> Convertir en proyecto
+                    <Button
+                      size="sm"
+                      disabled={!!convertingQuoteId || loading || !!loadError}
+                      onClick={() => void convert(q)}
+                    >
+                      <Sparkles className="size-4" />
+                      {convertingQuoteId === q.id ? "Convirtiendo…" : "Convertir en proyecto"}
                     </Button>
                   )}
                   {q.projectId && (
@@ -308,6 +326,7 @@ function CotizadorPage() {
                     size="sm"
                     variant="ghost"
                     className="text-destructive hover:text-destructive"
+                    disabled={convertingQuoteId === q.id}
                     onClick={() => {
                       deleteQuote(q.id);
                       toast.success("Cotización eliminada");

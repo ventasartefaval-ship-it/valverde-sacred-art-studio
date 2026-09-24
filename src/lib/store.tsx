@@ -28,7 +28,13 @@ import {
 } from "./codes";
 import { buildSteps } from "./mock-ops";
 import { quoteMath } from "./quote";
-import { emptyData, loadAll, syncData, type StoreData } from "./supabase-repo";
+import {
+  emptyData,
+  loadAll,
+  persistQuoteConversion,
+  syncData,
+  type StoreData,
+} from "./supabase-repo";
 import {
   STATUS_PROGRESS,
   type ArtModel,
@@ -76,7 +82,8 @@ interface StoreValue extends Data {
   deleteExpense: (id: string) => void;
   saveQuote: (quote: Quote) => void;
   deleteQuote: (id: string) => void;
-  convertQuoteToProject: (quoteId: string) => Project | null;
+  convertingQuoteId: string | null;
+  convertQuoteToProject: (quoteId: string) => Promise<Project | null>;
   saveMold: (mold: Mold) => void;
   deleteMold: (id: string) => void;
   saveSeller: (seller: Seller) => void;
@@ -119,6 +126,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [convertingQuoteId, setConvertingQuoteId] = useState<string | null>(null);
+  const conversionInFlight = useRef(false);
   const authed = !!userId;
 
   const commit = useCallback((next: Data) => {
@@ -296,8 +305,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           }),
         }),
       deleteQuote: (id) => persist({ ...data, quotes: data.quotes.filter((q) => q.id !== id) }),
-      convertQuoteToProject: (quoteId) => {
-        const quote = data.quotes.find((q) => q.id === quoteId);
+      convertingQuoteId,
+      convertQuoteToProject: async (quoteId) => {
+        if (conversionInFlight.current) throw new Error("Ya hay una conversión en curso.");
+        if (!userId || loading || loadError) {
+          throw new Error("Espere a que se carguen los datos del taller.");
+        }
+        const snapshot = dataRef.current;
+        const quote = snapshot.quotes.find((q) => q.id === quoteId);
         if (!quote || quote.status !== "Aceptada" || quote.projectId) return null;
         const math = quoteMath(quote);
         const today = new Date().toISOString().slice(0, 10);
@@ -306,11 +321,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const dueISO = due.toISOString().slice(0, 10);
         const project: Project = {
           id: uid("p"),
-          code: nextProjectCode(data.projects),
+          code: "", // La transacción asigna el código definitivo sin colisiones entre conversiones.
           quoteId: quote.id,
           clientId: quote.clientId,
           name: quote.workName,
-          image: data.projects[0]?.image ?? "",
+          image: snapshot.projects[0]?.image ?? "",
           workType: quote.workType,
           price: Math.round(math.finalPrice),
           advance: 0,
@@ -330,16 +345,32 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             math.advance,
           )}.`,
         };
-        persist({
-          ...data,
-          projects: [project, ...data.projects],
-          productionSteps: [
-            ...buildSteps(project.id, project.workType, { startDate: today }),
-            ...data.productionSteps,
-          ],
-          quotes: data.quotes.map((q) => (q.id === quoteId ? { ...q, projectId: project.id } : q)),
-        });
-        return project;
+        const steps = buildSteps(project.id, project.workType, { startDate: today }).map((step) => ({
+          ...step,
+          id: uid("step"),
+        }));
+        conversionInFlight.current = true;
+        setConvertingQuoteId(quoteId);
+        try {
+          project.code = await persistQuoteConversion(quote, project, steps);
+          // No se publica ningún cambio local antes de la confirmación de la transacción.
+          const current = dataRef.current;
+          commit({
+            ...current,
+            projects: upsert(current.projects, project),
+            productionSteps: [
+              ...steps,
+              ...current.productionSteps.filter((s) => s.projectId !== project.id),
+            ],
+            quotes: current.quotes.map((q) =>
+              q.id === quoteId ? { ...q, projectId: project.id } : q,
+            ),
+          });
+          return project;
+        } finally {
+          conversionInFlight.current = false;
+          setConvertingQuoteId(null);
+        }
       },
       saveMold: (mold) => persist({ ...data, molds: upsert(data.molds, mold) }),
       deleteMold: (id) => persist({ ...data, molds: data.molds.filter((m) => m.id !== id) }),
@@ -436,7 +467,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           projects: data.projects.map((p) => (p.id === projectId ? { ...p, delivery } : p)),
         }),
     };
-  }, [data, authed, hydrated, loading, loadError, userEmail, refresh, commit, persist]);
+  }, [
+    data, authed, hydrated, loading, loadError, userEmail, userId,
+    convertingQuoteId, refresh, commit, persist,
+  ]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }

@@ -8,6 +8,13 @@
       "when": 1789997838059,
       "tag": "0000_valverde_sacrum_core_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1790214192048,
+      "tag": "0001_atomic_quote_conversion",
+      "breakpoints": true
     }
   ]
 }
