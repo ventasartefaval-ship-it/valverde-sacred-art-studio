@@ -97,6 +97,7 @@ const emptyProject = (clientId: string): Project => ({
   notes: "",
   sellerId: "",
   commissionRate: 0,
+  commissionBasis: "profit",
   estimatedCost: 0,
   promisedDate: todayISO(),
   phase: "Pendiente",
@@ -143,7 +144,8 @@ function ProyectosPage() {
 
   const detail = detailId ? (projects.find((p) => p.id === detailId) ?? null) : null;
 
-  const clientName = (id: string) => clients.find((c) => c.id === id)?.organization ?? "Sin cliente";
+  const clientName = (id: string) =>
+    clients.find((c) => c.id === id)?.organization ?? "Sin cliente";
 
   const sellerName = (id?: string) => sellers.find((s) => s.id === id)?.name ?? "Venta directa";
 
@@ -197,7 +199,7 @@ function ProyectosPage() {
     return (
       projectExpenses(expenses, p.id) +
       projectLabor(laborEntries, p.id) +
-      commissionGenerated(p, sellers) +
+      commissionGenerated(p, sellers, { expenses, molds, laborEntries }) +
       (mold ? moldCostPerCopy(mold) : 0)
     );
   };
@@ -552,10 +554,15 @@ function ProyectosPage() {
                     <dd>{sellerName(detail.sellerId)}</dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-muted-foreground">Comisión generada / pagada</dt>
+                    <dt className="text-xs text-muted-foreground">
+                      Comisión generada / pagada ·{" "}
+                      {detail.commissionBasis === "profit" ? "sobre utilidad" : "sobre cobros"}
+                    </dt>
                     <dd>
-                      {currency(commissionGenerated(detail, sellers))} ·{" "}
-                      {currency(commissionPaid(detail.id, commissionPayments))}
+                      {currency(
+                        commissionGenerated(detail, sellers, { expenses, molds, laborEntries }),
+                      )}{" "}
+                      · {currency(commissionPaid(detail.id, commissionPayments))}
                     </dd>
                   </div>
                   <div>
@@ -752,7 +759,6 @@ function ProyectosPage() {
                       setEditing({ ...editing, moldId: v });
                     }
                   }}
-
                 >
                   <SelectTrigger className="w-full">
                     <SelectValue />
@@ -888,7 +894,9 @@ function ProyectosPage() {
                   }
                 />
                 <p className="text-xs text-muted-foreground">
-                  Se genera solo sobre el dinero cobrado.
+                  {editing.commissionBasis === "profit"
+                    ? "Se calcula sobre la utilidad: venta menos costos de producción, antes de comisión."
+                    : "Se conserva la regla original: comisión sobre el dinero cobrado."}
                 </p>
               </div>
               <div className="space-y-2">

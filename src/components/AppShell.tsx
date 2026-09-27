@@ -5,6 +5,7 @@ import {
   Hammer,
   Receipt,
   Sparkle,
+  BookOpen,
   Calculator,
   Boxes,
   ClipboardList,
@@ -41,6 +42,7 @@ const NAV = [
   { to: "/vendedores", label: "Vendedores y Comisiones", icon: HandCoins },
   { to: "/rentabilidad", label: "Rentabilidad", icon: PieChart },
   { to: "/valverde-ia", label: "Valverde IA", icon: Sparkle },
+  { to: "/cerebro-valverde", label: "Cerebro Valverde", icon: BookOpen },
 ] as const;
 
 const BOTTOM_NAV = [
@@ -111,7 +113,7 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-background">
-      <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r border-border bg-sidebar px-5 py-7 lg:flex">
+      <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col overflow-y-auto border-r border-border bg-sidebar px-5 py-7 lg:flex">
         <Brand />
         <div className="gold-rule mt-5 mb-6" />
         <NavLinks />

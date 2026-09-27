@@ -112,6 +112,8 @@ export interface Project {
   sellerId?: string;
   /** Porcentaje de comisión pactado para esta obra. */
   commissionRate?: number;
+  /** Regla fijada al crear el proyecto; no se cambia al editarlo. */
+  commissionBasis?: "collections" | "profit";
   /** Costo estimado en la cotización de origen. */
   estimatedCost?: number;
   /** Fecha prometida al cliente. */
@@ -360,7 +362,7 @@ export interface Seller {
   id: string;
   name: string;
   role: string;
-  /** Porcentaje de comisión por defecto sobre el dinero cobrado. */
+  /** Porcentaje de comisión por defecto; cada proyecto conserva su base de cálculo. */
   commissionRate: number;
   phone: string;
   notes: string;
@@ -368,8 +370,23 @@ export interface Seller {
 
 export type CommissionStatus = "Pendiente" | "Parcialmente pagada" | "Pagada";
 
+/** Saldo inicial manual: abonos previos sin inventar fechas de pago. */
+export interface HistoricalCommission {
+  id: string;
+  sellerId: string;
+  clientId: string;
+  projectId: string;
+  clientReference: string;
+  workReference: string;
+  generatedOn: string;
+  total: number;
+  openingPaid: number;
+  notes: string;
+}
+
 export interface CommissionPayment {
   id: string;
+  historicalCommissionId?: string;
   sellerId: string;
   projectId: string;
   date: string;

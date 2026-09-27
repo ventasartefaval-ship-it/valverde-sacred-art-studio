@@ -16,7 +16,7 @@ const quote = {
   manualPrice: null, advancePercent: 50, commissionPercent: 0, status: "Aceptada",
 };
 
-function harness() {
+function harness(initialProjects = []) {
   const states = [], refs = [], calls = [];
   let stateIndex = 0, refIndex = 0;
   let complete, fail;
@@ -56,6 +56,8 @@ function harness() {
   }
   const repo = load(resolve(root, "src/lib/supabase-repo.ts"));
   repo.emptyData.quotes = [structuredClone(quote)];
+  repo.emptyData.projects = structuredClone(initialProjects);
+  repo.syncData = async () => {};
   const { StoreProvider } = load(resolve(root, "src/lib/store.tsx"));
   return {
     calls,
@@ -75,6 +77,7 @@ test("espera confirmación, usa UUID y bloquea llamadas simultáneas", async () 
   assert.equal(h.calls.length, 1);
   const [name, args] = h.calls[0];
   assert.equal(name, "convert_quote_to_project");
+  assert.equal(args.p_project.commission_basis, "profit");
   assert.equal(args.p_steps.length, 9);
   for (const step of args.p_steps) {
     assert.match(step.id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
@@ -85,6 +88,7 @@ test("espera confirmación, usa UUID y bloquea llamadas simultáneas", async () 
   const project = await conversion;
   const after = h.render();
   assert.equal(project.code, "PRO-2026-0042");
+  assert.equal(project.commissionBasis, "profit");
   assert.equal(after.projects.length, 1);
   assert.equal(after.productionSteps.length, 9);
   assert.equal(after.quotes[0].projectId, project.id);
@@ -112,4 +116,15 @@ test("una respuesta sin confirmación nunca se interpreta como éxito", async ()
   await assert.rejects(conversion, /No se recibió la confirmación/);
   assert.equal(h.render().projects.length, 0);
   assert.equal(h.render().convertingQuoteId, null);
+});
+
+test("solo proyectos nuevos reciben utilidad; editar conserva la regla previa", () => {
+  const legacy = { id: "old", code: "PRO-2026-0001", name: "Existente", payments: [], advance: 0 };
+  const h = harness([legacy]);
+  h.render().saveProject({ ...legacy, commissionBasis: "profit" });
+  assert.equal(h.render().projects.find(p => p.id === "old").commissionBasis, "collections");
+  h.render().saveProject({ ...legacy, id: "new", code: "" });
+  assert.equal(h.render().projects.find(p => p.id === "new").commissionBasis, "profit");
+  h.render().saveProject({ ...h.render().projects.find(p => p.id === "new"), commissionBasis: "collections" });
+  assert.equal(h.render().projects.find(p => p.id === "new").commissionBasis, "profit");
 });

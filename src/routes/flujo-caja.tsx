@@ -50,7 +50,16 @@ function shiftISO(days: number) {
 }
 
 function FlujoCajaPage() {
-  const { projects, purchases, commissionPayments, sellers } = useStore();
+  const {
+    projects,
+    purchases,
+    commissionPayments,
+    sellers,
+    historicalCommissions,
+    expenses,
+    molds,
+    laborEntries,
+  } = useStore();
   const today = todayISO();
 
   const [preset, setPreset] = useState<Preset>("mes");
@@ -65,8 +74,23 @@ function FlujoCajaPage() {
   }, [preset, from, to, today]);
 
   const flow = useMemo(
-    () => cashFlow(range, projects, purchases, commissionPayments, sellers),
-    [range, projects, purchases, commissionPayments, sellers],
+    () =>
+      cashFlow(range, projects, purchases, commissionPayments, sellers, historicalCommissions, {
+        expenses,
+        molds,
+        laborEntries,
+      }),
+    [
+      range,
+      projects,
+      purchases,
+      commissionPayments,
+      sellers,
+      historicalCommissions,
+      expenses,
+      molds,
+      laborEntries,
+    ],
   );
 
   const presets: { id: Preset; label: string }[] = [
@@ -82,7 +106,6 @@ function FlujoCajaPage() {
       subtitle="Dinero realmente cobrado y pagado. El flujo de caja no es la utilidad."
     >
       <div className="space-y-6">
-
         <Card>
           <CardHeader className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <CardTitle className="font-serif text-xl">Período consultado</CardTitle>
@@ -151,8 +174,16 @@ function FlujoCajaPage() {
             hint="Cobrado menos pagado (no es utilidad)"
             icon={<Wallet className="h-4 w-4 text-accent" />}
           />
-          <Stat label="Cuentas por cobrar" value={currency(flow.receivable)} hint="Saldos de clientes" />
-          <Stat label="Cuentas por pagar" value={currency(flow.payable)} hint="Saldos a proveedores" />
+          <Stat
+            label="Cuentas por cobrar"
+            value={currency(flow.receivable)}
+            hint="Saldos de clientes"
+          />
+          <Stat
+            label="Cuentas por pagar"
+            value={currency(flow.payable)}
+            hint="Saldos a proveedores"
+          />
           <Stat
             label="Comisiones pendientes"
             value={currency(flow.pendingCommissions)}

@@ -11,6 +11,7 @@ import type {
   ArtModel,
   Client,
   CommissionPayment,
+  HistoricalCommission,
   ContactLogEntry,
   DeliveryRecord,
   Expense,
@@ -45,6 +46,7 @@ export interface StoreData {
   techSheets: TechSheet[];
   sellers: Seller[];
   commissionPayments: CommissionPayment[];
+  historicalCommissions: HistoricalCommission[];
   laborEntries: LaborEntry[];
   inventory: InventoryItem[];
   movements: InventoryMovement[];
@@ -63,6 +65,7 @@ export const emptyData: StoreData = {
   techSheets: [],
   sellers: [],
   commissionPayments: [],
+  historicalCommissions: [],
   laborEntries: [],
   inventory: [],
   movements: [],
@@ -94,6 +97,7 @@ export async function loadAll(): Promise<StoreData> {
     costs,
     labor,
     commissions,
+    historicalCommissions,
     materials,
     movements,
     molds,
@@ -114,6 +118,7 @@ export async function loadAll(): Promise<StoreData> {
     all("cost_entries"),
     all("labor_entries"),
     all("commission_payments"),
+    all("historical_commissions"),
     all("materials"),
     all("inventory_movements"),
     all("molds"),
@@ -169,6 +174,7 @@ export async function loadAll(): Promise<StoreData> {
         status: r.status,
         phase: r.phase,
         commissionRate: n(r.commission_rate),
+        commissionBasis: r.commission_basis === "profit" ? "profit" : "collections",
         estimatedCost: n(r.estimated_cost),
         notes: s(r.notes),
         payments: payments
@@ -280,15 +286,8 @@ export async function loadAll(): Promise<StoreData> {
       phone: s(r.phone),
       notes: s(r.notes),
     })),
-    commissionPayments: commissions.map<CommissionPayment>((r) => ({
-      id: r.id,
-      sellerId: s(r.seller_id),
-      projectId: s(r.project_id),
-      date: s(r.date),
-      amount: n(r.amount),
-      method: r.method,
-      note: s(r.note),
-    })),
+    historicalCommissions: historicalCommissions.map(mapHistoricalCommission),
+    commissionPayments: commissions.map(mapCommissionPayment),
     laborEntries: labor.map<LaborEntry>((r) => ({
       id: r.id,
       projectId: s(r.project_id),
@@ -445,6 +444,7 @@ const projectRow = (p: Project) => ({
   status: p.status,
   phase: p.phase ?? "Pendiente",
   commission_rate: p.commissionRate ?? 0,
+  commission_basis: p.commissionBasis ?? "collections",
   estimated_cost: p.estimatedCost ?? 0,
   notes: p.notes,
 });
@@ -553,6 +553,7 @@ const laborRow = (l: LaborEntry) => ({
 
 const commissionRow = (c: CommissionPayment) => ({
   id: c.id,
+  historical_commission_id: d(c.historicalCommissionId),
   seller_id: c.sellerId,
   project_id: d(c.projectId),
   date: d(c.date),
@@ -732,4 +733,28 @@ export async function syncData(prev: StoreData, next: StoreData) {
     apply("inventory_movements", diffRows(prev.movements.map(movementRow), next.movements.map(movementRow))),
     apply("supplier_purchases", diffRows(prev.purchases.map(purchaseRow), next.purchases.map(purchaseRow))),
   ]);
+}
+
+function mapHistoricalCommission(r: any): HistoricalCommission {
+  return { id: r.id, sellerId: s(r.seller_id), clientId: s(r.client_id), projectId: s(r.project_id), clientReference: s(r.client_reference), workReference: s(r.work_reference), generatedOn: s(r.generated_on), total: n(r.total), openingPaid: n(r.opening_paid), notes: s(r.notes) };
+}
+function mapCommissionPayment(r: any): CommissionPayment {
+  return { id: r.id, sellerId: s(r.seller_id), projectId: s(r.project_id), historicalCommissionId: s(r.historical_commission_id), date: s(r.date), amount: n(r.amount), method: r.method, note: s(r.note) };
+}
+export async function persistHistoricalCommission(h: HistoricalCommission): Promise<HistoricalCommission> {
+  const entry = { id: h.id, seller_id: h.sellerId, client_id: d(h.clientId), project_id: d(h.projectId), client_reference: h.clientReference.trim(), work_reference: h.workReference.trim(), generated_on: h.generatedOn, total: h.total, opening_paid: h.openingPaid, notes: h.notes.trim() };
+  const { data, error } = await (supabase as any).rpc("register_historical_commission", { p_entry: entry });
+  if (error) throw new Error(error.message);
+  if (!data || data.id !== h.id) throw new Error("La base de datos no confirmó el registro histórico.");
+  return mapHistoricalCommission(data);
+}
+export async function persistCommissionPayment(payment: CommissionPayment): Promise<CommissionPayment> {
+  const { data, error } = await (supabase as any).rpc("register_commission_payment", { p_payment: commissionRow(payment) });
+  if (error) throw new Error(error.message);
+  if (!data || data.id !== payment.id) throw new Error("La base de datos no confirmó el pago.");
+  return mapCommissionPayment(data);
+}
+export async function removeCommissionPayment(id: string): Promise<void> {
+  const { error } = await tbl("commission_payments").delete().eq("id", id);
+  if (error) throw new Error(error.message);
 }
