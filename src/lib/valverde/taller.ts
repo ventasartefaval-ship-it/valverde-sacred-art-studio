@@ -47,8 +47,8 @@ export function tallerEvidence(d: StoreData, today: string): Evidence[] {
       p.name,
       "Proyectos / Rentabilidad",
       "/proyectos",
-      `Código: ${p.code || p.id}\nEstado: ${p.status}\nPrecio registrado: ${currency(p.price)}\nSaldo por cobrar: ${currency(projectBalance(p))}\nEntrega: ${longDate(p.dueDate)}\nCosto calculado según Rentabilidad: ${currency(f.totalCost)}\nUtilidad calculada: ${currency(f.netProfit)}\nCosto estimado: ${p.estimatedCost == null ? "No registrado" : currency(p.estimatedCost)}\nEl cálculo actual incluye 12% de indirectos sobre materiales y mano de obra y comisiones generadas. Es la fórmula vigente de la aplicación, no una regla validada en Cerebro Valverde. Los costos pueden estar incompletos.`,
-      p.code,
+      `Código: ${p.code || p.id}\nMedidas o formato: ${p.dimensions || "Sin especificar"}\nObservaciones: ${p.notes || "No registradas"}\nEstado: ${p.status}\nPrecio registrado: ${currency(p.price)}\nSaldo por cobrar: ${currency(projectBalance(p))}\nEntrega: ${longDate(p.dueDate)}\nCosto calculado según Rentabilidad: ${currency(f.totalCost)}\nUtilidad calculada: ${currency(f.netProfit)}\nCosto estimado: ${p.estimatedCost == null ? "No registrado" : currency(p.estimatedCost)}\nEl cálculo actual incluye 12% de indirectos sobre materiales y mano de obra y comisiones generadas. Es la fórmula vigente de la aplicación, no una regla validada en Cerebro Valverde. Los costos pueden estar incompletos.`,
+      `${p.code} ${d.clients.find((c) => c.id === p.clientId)?.name || ""}`,
     );
   }
   for (const c of d.clients) {
@@ -58,7 +58,7 @@ export function tallerEvidence(d: StoreData, today: string): Evidence[] {
       c.name,
       "Clientes",
       "/clientes",
-      `Organización: ${c.organization || "No registrada"}\nCiudad: ${c.city || "No registrada"}\nSaldo total por cobrar: ${currency(balance?.pending ?? 0)}\nVenta total: ${currency(balance?.sold ?? 0)}\nCobrado: ${currency(balance?.collected ?? 0)}\nProyectos:\n${balance?.projects.map((p) => `${p.code || p.name}: pendiente ${currency(projectBalance(p))}`).join("\n") || "Sin proyectos registrados"}\nEtapa: ${c.stage}\nPróximo seguimiento: ${longDate(c.nextFollowUp)}\nInterés: ${c.interest || "No registrado"}`,
+      `Organización: ${c.organization || "No registrada"}\nCiudad: ${c.city || "No registrada"}\nSaldo total por cobrar: ${currency(balance?.pending ?? 0)}\nVenta total: ${currency(balance?.sold ?? 0)}\nCobrado: ${currency(balance?.collected ?? 0)}\nProyectos:\n${balance?.projects.map((p) => `${p.code || p.name}: pendiente ${currency(projectBalance(p))}`).join("\n") || "Sin proyectos registrados"}\nEtapa: ${c.stage}\nPróximo seguimiento: ${longDate(c.nextFollowUp)}\nNotas del cliente: ${c.notes || "No registradas"}\nInterés: ${c.interest || "No registrado"}`,
       `${c.organization} ${c.code || ""}`,
     );
   }
@@ -68,9 +68,38 @@ export function tallerEvidence(d: StoreData, today: string): Evidence[] {
       q.workName,
       "Cotizador",
       "/cotizador",
-      `Código: ${q.code}\nEstado: ${q.status}\nDescripción: ${q.description || "No registrada"}\nFecha: ${longDate(q.date)}`,
-      q.code,
+      `Código: ${q.code}\nEstado: ${q.status}\nMedidas o formato: ${q.dimensions || "Sin especificar"}\nDescripción: ${q.description || "No registrada"}\nFecha: ${longDate(q.date)}`,
+      `${q.code} ${d.clients.find((c) => c.id === q.clientId)?.name || ""}`,
     );
+  for (const row of rows) {
+    if (
+      row.module === "Clientes" ||
+      row.module === "Cotizador" ||
+      row.module === "Proyectos / Rentabilidad"
+    ) {
+      row.dimensionReference = `${row.title} ${row.searchText}`;
+      const p = d.projects.find((p) => row.id === `project:${p.code || p.id}`);
+      const q = d.quotes.find((q) => row.id === `quote:${q.code}`);
+      const c = d.clients.find((c) => row.id === `client:${c.code || c.id}`);
+      row.dimensionContent = p
+        ? [
+            p.dimensions && `Medidas o formato: ${p.dimensions}`,
+            p.notes && `Observaciones del proyecto: ${p.notes}`,
+          ]
+            .filter(Boolean)
+            .join("\n")
+        : q
+          ? [
+              q.dimensions && `Medidas o formato: ${q.dimensions}`,
+              q.description && `Descripción de la cotización: ${q.description}`,
+            ]
+              .filter(Boolean)
+              .join("\n")
+          : c?.notes
+            ? `Notas del cliente: ${c.notes}`
+            : "";
+    }
+  }
   for (const s of d.techSheets)
     add(
       `sheet:${s.id}`,

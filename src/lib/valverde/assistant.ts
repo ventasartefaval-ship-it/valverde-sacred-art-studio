@@ -6,6 +6,8 @@ export interface EvidenceTable {
   rows: string[][];
 }
 export interface Evidence {
+  dimensionReference?: string;
+  dimensionContent?: string;
   tables?: EvidenceTable[];
   notes?: string[];
   id: string;
@@ -45,6 +47,7 @@ export function resolveQueryScope(
   const q = normalizeOperationalQuestion(question);
   if (/\b(procedimiento|criterio|regla|reglas|politica|como calcular|como se calcula)\b/.test(q))
     return selected;
+  if (/\b(medidas?|dimensiones?|formato|tamano)\b/.test(q)) return "taller";
   const topic =
     /\b(comisiones?|pagos?|vendedores?|clientes?|proyectos?|cuentas?|cobros?|saldo|saldos)\b/.test(
       q,
@@ -184,21 +187,25 @@ export function answerQuestion(question: string, ctx: QueryContext): Answer {
     const group =
       historical && projectCommissions ? "both" : historical ? "historical" : "projects";
     const options = ctx.records.filter((r) => r.commissionGroup === group);
-    const named = options.filter((r) => r.sellerName && q.includes(normalize(r.sellerName)));
+    // Alias explícito; no se aplica coincidencia difusa a otros vendedores.
+    const tokens = q.match(/[a-z0-9]+/g) || [];
+    const sellerKey = (name: string) => normalize(name).replace(/\bchiara\b/g, "kiara");
+    const keyedQuestion = ` ${sellerKey(tokens.join(" "))} `;
+    const named = options.filter(r => r.sellerName && keyedQuestion.includes(` ${sellerKey(r.sellerName)} `));
     if (named.length > 1)
       return missing(
         "Hay varios vendedores mencionados; consulte uno por vez o pida el total general.",
       );
-    let rest = q;
-    if (named[0]?.sellerName) rest = rest.replace(normalize(named[0].sellerName), "");
+    let rest = keyedQuestion;
+    if (named[0]?.sellerName) rest = rest.replace(` ${sellerKey(named[0].sellerName)} `, " ");
     const allowed = new Set(
-      "hola por favor dame dime cuanto cuantos cuanta cuantas se le les me nos debo debe debes deben debemos de del la las el los a al en y e o mis mi tus sus que cuales son total general todas todos comision comisiones historica historicas historico historicos atrasada atrasadas atrasado atrasados pendiente pendientes nuevos nuevo nuevas nueva proyecto proyectos cada especificando detalle detallado desglosado desglose resumen separadas separados".split(
+      "busca buscar buscame buscamelas buscalas busquelas busquemelas busqueme busque buscarme dame damelas damelos dar darme delas deme mostrar muestra muestrame muestramelas muestralas muestre muestreme mostrarme ensena ensename ensenamelas ver quiero quisiera necesito puedes puede podrias podria favor ayudame consulta consultar consultame revisa revisame revisar traer traeme traelas listado lista informacion info acerca ahora aqui favor vendedor vendedora hola por favor dame dime cuanto cuantos cuanta cuantas se le les me nos debo debe debes deben debemos de del la las el los a al en y e o mis mi tus sus que cuales son total general todas todos comision comisiones historica historicas historico historicos atrasada atrasadas atrasado atrasados pendiente pendientes nuevos nuevo nuevas nueva proyecto proyectos cada especificando detalle detallado desglosado desglose resumen separadas separados".split(
         " ",
       ),
     );
     if ((rest.match(/[a-z0-9]+/g) || []).some((t) => !allowed.has(t)))
       return missing(
-        "No pude identificar con certeza el vendedor o el filtro. Indique su nombre registrado o use Comisiones históricas pendientes / Comisiones pendientes de proyectos.",
+        "Reconocí la consulta de comisiones, pero no pude identificar el vendedor o algún filtro. Pruebe «Búscame las comisiones históricas de Kiara» o «Dame las comisiones de proyectos de Kiara». No mostraré el total de todos como si fuera de un vendedor.",
       );
     const source = named[0] ?? options.find((r) => !r.sellerName);
     if (source)
@@ -207,6 +214,39 @@ export function answerQuestion(question: string, ctx: QueryContext): Answer {
         text: "Saldos pendientes separados por origen, con el detalle de cada obra. Las históricas se mantienen como importes manuales.",
         sources: [source],
       };
+  }
+  if (/\b(medidas?|dimensiones?|formatos?|tamano)\b/.test(q)) {
+    const filler = new Set(
+      "hola por favor busca busque buscar buscame dime dame muestra muestrame quiero necesito saber cuales cual son es las los la el de del al un una que tiene tienen tenia cuadro cuadros obra obras contrato contratado senor senora cliente medidas medida dimensiones dimension formato formatos tamano me puedes podria puede decir cuanto mide".split(
+        " ",
+      ),
+    );
+    const identifiers = (q.match(/[a-z0-9]+/g) || []).filter((t) => !filler.has(t));
+    const matches = identifiers.length
+      ? ctx.records.filter(
+          (r) =>
+            r.dimensionReference &&
+            identifiers.every((t) =>
+              new Set<string>(normalize(r.dimensionReference!).match(/[a-z0-9]+/g) || []).has(t),
+            ),
+        )
+      : [];
+    const supported = matches.filter(
+      (r) =>
+        r.dimensionContent &&
+        /\d\s*(?:[x×]|cm\b|mm\b|m\b|metros?\b)|medidas o formato:/i.test(r.dimensionContent),
+    );
+    if (!supported.length)
+      return missing(
+        "No encontré medidas explícitas para esa referencia. Indique el nombre o código de la obra o del cliente; también puede registrarlas en Medidas o formato.",
+      );
+    return {
+      kind: "records",
+      text: "Encontré estos textos registrados. Las notas de cliente se muestran como fuente original; si hay varias obras, confirme a cuál corresponden.",
+      sources: supported
+        .slice(0, 8)
+        .map((r) => ({ id:r.id, title:r.title, module:r.module, href:r.href, searchText:r.searchText, text: r.dimensionContent! })),
+    };
   }
   // Solo se seleccionan referencias explícitas. Nunca se escoge la primera ficha como respaldo.
   const terms = q.match(/[a-z0-9]+/g) ?? [];

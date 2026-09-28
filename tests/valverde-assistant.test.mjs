@@ -380,3 +380,29 @@ test("cuentas por cobrar por proyecto reconoce listado y abreviaturas", () => {
     assert.equal(answerQuestion(q, { ...context, records }).kind, "missing");
   }
 });
+
+test('consulta medidas en notas por apellido sin atribuirlas a otra obra',()=>{
+ const {resolveQueryScope}=load(resolve(root,'src/lib/valverde/assistant.ts'));
+ const records=[{...record,id:'client:arauz',title:'OSWALDO ARAUZ',dimensionReference:'OSWALDO ARAUZ',dimensionContent:'Notas del cliente: Obra de réplica del Corazón de Jesús 40x60cm'}];
+ const q='Cuáles son las medidas del cuadro que contrató el señor Arauz';
+ assert.equal(resolveQueryScope(q,'cerebro'),'taller');
+ const answer=answerQuestion(q,{...context,records});
+ assert.equal(answer.kind,'records');assert.match(answer.sources[0].text,/40x60cm/);
+ assert.equal(answerQuestion('Medidas del cuadro de Pedro',{...context,records}).kind,'missing');
+ assert.equal(answerQuestion('Medidas del cuadro de Arauz',{...context,records:[{...records[0],dimensionContent:'Pagó 130 y 140'}]}).kind,'missing');
+});
+
+test('comisiones por palabras clave admite verbos y Kiara/Chiara sin perder filtros',()=>{
+ const records=['historical','projects','both'].flatMap(commissionGroup=>[undefined,'Chiara','Pedro'].map(sellerName=>({...record,id:`${commissionGroup}:${sellerName}`,title:'Desglose',commissionGroup,sellerName})));
+ for(const verb of ['Dámelas','Búscamelas','Muéstrame','Quiero ver','Por favor necesito consultar','Tráeme']) {
+  for(const name of ['Kiara','Chiara']) {
+   for(const [topic,group] of [['históricas','historical'],['de proyecto','projects'],['históricas y de proyectos','both']]) {
+    const answer=answerQuestion(`${verb}, comisiones ${topic} de ${name}`,{...context,records});
+    assert.equal(answer.sources[0]?.sellerName,'Chiara');assert.equal(answer.sources[0]?.commissionGroup,group);
+   }
+  }
+ }
+ for(const q of ['Comisiones históricas de Ana búscamelas','Comisiones de proyectos de Kiara y Pedro','Comisiones históricas de Kiara de septiembre','Comisiones históricas de Kiara mayores a 100'])assert.equal(answerQuestion(q,{...context,records}).kind,'missing');
+ const collision=[...records,{...record,id:'other',title:'Desglose',commissionGroup:'historical',sellerName:'Kiara'}];
+ assert.equal(answerQuestion('Comisiones históricas de Kiara',{...context,records:collision}).kind,'missing');
+});

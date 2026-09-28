@@ -367,6 +367,7 @@ function CotizadorPage() {
           return (
             <Card key={q.id}>
               <CardContent className="space-y-4 px-5">
+                <p className="text-sm">Medidas o formato: {q.dimensions || "Sin especificar"}</p>
                 <p className="text-xs text-muted-foreground">
                   Origen: {q.salesOrigin || "Sin especificar"}
                   {q.salesOriginDetail ? ` · ${q.salesOriginDetail}` : ""}
@@ -512,6 +513,14 @@ function CotizadorPage() {
                     </SelectContent>
                   </Select>
                 </div>
+                <label className="grid gap-2 text-sm">
+                  Medidas o formato
+                  <Input
+                    placeholder="Ej.: 40 × 60 cm; alto × ancho × profundidad"
+                    value={editing.dimensions || ""}
+                    onChange={(e) => setEditing({ ...editing, dimensions: e.target.value })}
+                  />
+                </label>
                 <SalesOriginFields
                   value={editing}
                   onChange={(value) => setEditing({ ...editing, ...value })}

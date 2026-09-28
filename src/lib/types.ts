@@ -97,6 +97,7 @@ export interface Payment {
 }
 
 export interface Project extends SalesAttribution {
+  dimensions?: string;
   id: string;
   clientId: string;
   name: string;
@@ -151,6 +152,7 @@ export interface Expense {
 }
 
 export interface Quote extends SalesAttribution {
+  dimensions?: string;
   id: string;
   code: string;
   clientId: string;

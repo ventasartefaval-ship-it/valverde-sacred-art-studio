@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { ClipboardList, Pencil, Plus, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -166,6 +166,7 @@ function ProduccionPage() {
           <CardHeader className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
               <CardTitle className="font-serif text-xl">{project.name}</CardTitle>
+              <p className="text-sm"><strong>Medidas o formato:</strong> {project.dimensions || "Sin especificar"}</p><Link to="/proyectos" className="text-xs underline">Editar medidas en la ficha del proyecto</Link>
               <p className="mt-1 text-sm text-muted-foreground">
                 {clientName(project.clientId)} · {project.workType} · entrega prevista{" "}
                 {longDate(project.promisedDate || project.dueDate)}

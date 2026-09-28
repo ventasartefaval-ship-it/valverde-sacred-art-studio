@@ -583,6 +583,10 @@ function ProyectosPage() {
                     <dd>{sellerName(detail.sellerId)}</dd>
                   </div>
                   <div>
+                    <dt className="text-xs text-muted-foreground">Medidas o formato</dt>
+                    <dd>{detail.dimensions || "Sin especificar"}</dd>
+                  </div>
+                  <div>
                     <dt className="text-xs text-muted-foreground">Origen de la venta</dt>
                     <dd>{detail.salesOrigin || "Sin especificar"}</dd>
                     <dd>{detail.salesOriginDetail}</dd>
@@ -885,6 +889,14 @@ function ProyectosPage() {
                   </SelectContent>
                 </Select>
               </div>
+              <label className="grid gap-2 text-sm">
+                Medidas o formato
+                <Input
+                  placeholder="Ej.: 40 × 60 cm; alto × ancho × profundidad"
+                  value={editing.dimensions || ""}
+                  onChange={(e) => setEditing({ ...editing, dimensions: e.target.value })}
+                />
+              </label>
               <SalesOriginFields
                 value={editing}
                 onChange={(value) => setEditing({ ...editing, ...value })}
