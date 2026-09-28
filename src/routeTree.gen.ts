@@ -19,6 +19,7 @@ import { Route as GestionComercialRouteImport } from './routes/gestion-comercial
 import { Route as InventarioRouteImport } from './routes/inventario'
 import { Route as ModelosRouteImport } from './routes/modelos'
 import { Route as MoldesRouteImport } from './routes/moldes'
+import { Route as NotasRouteImport } from './routes/notas'
 import { Route as ProduccionRouteImport } from './routes/produccion'
 import { Route as ProveedoresRouteImport } from './routes/proveedores'
 import { Route as ProyectosRouteImport } from './routes/proyectos'
@@ -76,6 +77,11 @@ const MoldesRoute = MoldesRouteImport.update({
   path: '/moldes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const NotasRoute = NotasRouteImport.update({
+  id: '/notas',
+  path: '/notas',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProduccionRoute = ProduccionRouteImport.update({
   id: '/produccion',
   path: '/produccion',
@@ -118,6 +124,7 @@ export interface FileRoutesByFullPath {
   '/inventario': typeof InventarioRoute
   '/modelos': typeof ModelosRoute
   '/moldes': typeof MoldesRoute
+  '/notas': typeof NotasRoute
   '/produccion': typeof ProduccionRoute
   '/proveedores': typeof ProveedoresRoute
   '/proyectos': typeof ProyectosRoute
@@ -136,6 +143,7 @@ export interface FileRoutesByTo {
   '/inventario': typeof InventarioRoute
   '/modelos': typeof ModelosRoute
   '/moldes': typeof MoldesRoute
+  '/notas': typeof NotasRoute
   '/produccion': typeof ProduccionRoute
   '/proveedores': typeof ProveedoresRoute
   '/proyectos': typeof ProyectosRoute
@@ -155,6 +163,7 @@ export interface FileRoutesById {
   '/inventario': typeof InventarioRoute
   '/modelos': typeof ModelosRoute
   '/moldes': typeof MoldesRoute
+  '/notas': typeof NotasRoute
   '/produccion': typeof ProduccionRoute
   '/proveedores': typeof ProveedoresRoute
   '/proyectos': typeof ProyectosRoute
@@ -175,6 +184,7 @@ export interface FileRouteTypes {
     | '/inventario'
     | '/modelos'
     | '/moldes'
+    | '/notas'
     | '/produccion'
     | '/proveedores'
     | '/proyectos'
@@ -193,6 +203,7 @@ export interface FileRouteTypes {
     | '/inventario'
     | '/modelos'
     | '/moldes'
+    | '/notas'
     | '/produccion'
     | '/proveedores'
     | '/proyectos'
@@ -211,6 +222,7 @@ export interface FileRouteTypes {
     | '/inventario'
     | '/modelos'
     | '/moldes'
+    | '/notas'
     | '/produccion'
     | '/proveedores'
     | '/proyectos'
@@ -230,6 +242,7 @@ export interface RootRouteChildren {
   InventarioRoute: typeof InventarioRoute
   ModelosRoute: typeof ModelosRoute
   MoldesRoute: typeof MoldesRoute
+  NotasRoute: typeof NotasRoute
   ProduccionRoute: typeof ProduccionRoute
   ProveedoresRoute: typeof ProveedoresRoute
   ProyectosRoute: typeof ProyectosRoute
@@ -310,6 +323,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MoldesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/notas': {
+      id: '/notas'
+      path: '/notas'
+      fullPath: '/notas'
+      preLoaderRoute: typeof NotasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/produccion': {
       id: '/produccion'
       path: '/produccion'
@@ -366,6 +386,7 @@ const rootRouteChildren: RootRouteChildren = {
   InventarioRoute: InventarioRoute,
   ModelosRoute: ModelosRoute,
   MoldesRoute: MoldesRoute,
+  NotasRoute: NotasRoute,
   ProduccionRoute: ProduccionRoute,
   ProveedoresRoute: ProveedoresRoute,
   ProyectosRoute: ProyectosRoute,
