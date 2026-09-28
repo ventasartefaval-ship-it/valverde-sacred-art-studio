@@ -17,7 +17,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { currency, longDate, todayISO } from "@/lib/format";
-import { cashFlow, useStore } from "@/lib/store";
+import { clientReceivables } from "@/lib/receivables";
+import { commissionCurrency as money } from "@/lib/commissions";
+import { cashFlow, projectBalance, useStore } from "@/lib/store";
 
 export const Route = createFileRoute("/flujo-caja")({
   head: () => ({
@@ -52,6 +54,9 @@ function shiftISO(days: number) {
 function FlujoCajaPage() {
   const {
     projects,
+    clients,
+    loading,
+    loadError,
     purchases,
     commissionPayments,
     sellers,
@@ -60,6 +65,7 @@ function FlujoCajaPage() {
     molds,
     laborEntries,
   } = useStore();
+  const receivables = useMemo(() => clientReceivables(projects, clients), [projects, clients]);
   const today = todayISO();
 
   const [preset, setPreset] = useState<Preset>("mes");
@@ -190,6 +196,84 @@ function FlujoCajaPage() {
             hint="Generadas solo sobre dinero cobrado"
           />
         </div>
+
+        <Card id="cuentas-por-cobrar">
+          <CardHeader>
+            <CardTitle className="font-serif text-xl">Cuentas por cobrar por cliente</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Saldos actuales de todos los proyectos, independientes del período de caja. Los cobros
+              se registran en cada proyecto.
+            </p>
+          </CardHeader>
+          <CardContent>
+            {loading ? (
+              <p role="status">Cargando cuentas por cobrar…</p>
+            ) : loadError ? (
+              <p role="alert">No se pudieron consultar los saldos. Actualice la página.</p>
+            ) : (
+              <>
+                <p className="mb-4 text-xl font-semibold">
+                  Total pendiente: {money(receivables.total)}
+                </p>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Cliente</TableHead>
+                        <TableHead>Venta total</TableHead>
+                        <TableHead>Cobrado</TableHead>
+                        <TableHead>Saldo pendiente</TableHead>
+                        <TableHead>Proyectos</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {receivables.rows
+                        .filter((r) => r.pending > 0)
+                        .map((r) => (
+                          <TableRow key={r.id}>
+                            <TableCell>
+                              {r.name}
+                              {r.code && (
+                                <span className="block text-xs text-muted-foreground">
+                                  {r.code}
+                                </span>
+                              )}
+                            </TableCell>
+                            <TableCell className="whitespace-nowrap">{money(r.sold)}</TableCell>
+                            <TableCell className="whitespace-nowrap">
+                              {money(r.collected)}
+                            </TableCell>
+                            <TableCell className="whitespace-nowrap font-semibold">
+                              {money(r.pending)}
+                            </TableCell>
+                            <TableCell>
+                              <ul className="space-y-1">
+                                {r.projects
+                                  .filter((p) => projectBalance(p) > 0)
+                                  .map((p) => (
+                                    <li key={p.id}>
+                                      {p.code || p.name}: {money(projectBalance(p))}
+                                    </li>
+                                  ))}
+                              </ul>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      {!receivables.rows.some((r) => r.pending > 0) && (
+                        <TableRow>
+                          <TableCell colSpan={5}>No hay saldos pendientes registrados.</TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+                <a href="/proyectos" className="mt-4 inline-block text-sm underline">
+                  Ver proyectos y registrar cobros
+                </a>
+              </>
+            )}
+          </CardContent>
+        </Card>
 
         <Card>
           <CardHeader>

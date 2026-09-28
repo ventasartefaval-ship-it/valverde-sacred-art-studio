@@ -1,3 +1,5 @@
+import { salesOriginSummary } from "@/lib/sales-origin";
+import { SalesOriginFields } from "@/components/SalesOriginFields";
 import { createFileRoute } from "@tanstack/react-router";
 import { LayoutGrid, Pencil, Plus, Rows3, Search, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -257,6 +259,33 @@ function ProyectosPage() {
         </Select>
       </div>
 
+      <details className="mt-5 rounded border p-4">
+        <summary className="cursor-pointer font-medium">Ventas por origen</summary>
+        <p className="my-2 text-xs text-muted-foreground">
+          Valor de venta de todos los proyectos registrados. No incluye cotizaciones para evitar
+          duplicados; no representa cobros.
+        </p>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr>
+                <th className="p-2">Origen</th>
+                <th className="p-2">Proyectos</th>
+                <th className="p-2">Valor de venta</th>
+              </tr>
+            </thead>
+            <tbody>
+              {salesOriginSummary(projects).map((row) => (
+                <tr key={row.origin} className="border-t">
+                  <td className="p-2">{row.origin}</td>
+                  <td className="p-2">{row.count}</td>
+                  <td className="p-2">{currency(row.total)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
       {view === "cards" ? (
         <div className="mt-6 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((p) => (
@@ -552,6 +581,11 @@ function ProyectosPage() {
                   <div>
                     <dt className="text-xs text-muted-foreground">Vendedor</dt>
                     <dd>{sellerName(detail.sellerId)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Origen de la venta</dt>
+                    <dd>{detail.salesOrigin || "Sin especificar"}</dd>
+                    <dd>{detail.salesOriginDetail}</dd>
                   </div>
                   <div>
                     <dt className="text-xs text-muted-foreground">
@@ -851,6 +885,10 @@ function ProyectosPage() {
                   </SelectContent>
                 </Select>
               </div>
+              <SalesOriginFields
+                value={editing}
+                onChange={(value) => setEditing({ ...editing, ...value })}
+              />
               <div className="space-y-2">
                 <Label>Vendedor asignado</Label>
                 <Select

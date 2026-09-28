@@ -349,6 +349,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           files: [],
           estimatedCost: Math.round(math.totalCost),
           sellerId: quote.sellerId ?? "",
+          salesOrigin: quote.salesOrigin ?? "Sin especificar",
+          salesOriginDetail: quote.salesOriginDetail ?? "",
           commissionRate: math.commissionPercent,
           commissionBasis: "profit",
           status: "Presupuesto",

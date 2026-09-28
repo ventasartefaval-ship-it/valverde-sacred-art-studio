@@ -1,9 +1,15 @@
-import { commissionAccounts, commissionCurrency as currency } from "@/lib/commissions";
+import { clientReceivables } from "@/lib/receivables";
+import {
+  commissionAccounts,
+  commissionTotals,
+  commissionCurrency as currency,
+} from "@/lib/commissions";
 import { projectCommissionCosts } from "@/lib/project-costs";
 import type { StoreData } from "@/lib/supabase-repo";
 import { longDate } from "@/lib/format";
 import {
   projectBalance,
+  projectCollected,
   projectFinance,
   moldCostPerCopy,
   sellerReport,
@@ -16,6 +22,7 @@ import type { Evidence } from "./assistant";
 // Proyecciones de solo lectura. Los cálculos proceden de los mismos helpers que usa el taller.
 export function tallerEvidence(d: StoreData, today: string): Evidence[] {
   const rows: Evidence[] = [];
+  const receivables = clientReceivables(d.projects, d.clients);
   const accounts = commissionAccounts(
     d.projects,
     d.commissionPayments,
@@ -44,15 +51,17 @@ export function tallerEvidence(d: StoreData, today: string): Evidence[] {
       p.code,
     );
   }
-  for (const c of d.clients)
+  for (const c of d.clients) {
+    const balance = receivables.rows.find((r) => r.id === c.id);
     add(
       `client:${c.code || c.id}`,
       c.name,
       "Clientes",
       "/clientes",
-      `Organización: ${c.organization || "No registrada"}\nCiudad: ${c.city || "No registrada"}\nEtapa: ${c.stage}\nPróximo seguimiento: ${longDate(c.nextFollowUp)}\nInterés: ${c.interest || "No registrado"}`,
+      `Organización: ${c.organization || "No registrada"}\nCiudad: ${c.city || "No registrada"}\nSaldo total por cobrar: ${currency(balance?.pending ?? 0)}\nVenta total: ${currency(balance?.sold ?? 0)}\nCobrado: ${currency(balance?.collected ?? 0)}\nProyectos:\n${balance?.projects.map((p) => `${p.code || p.name}: pendiente ${currency(projectBalance(p))}`).join("\n") || "Sin proyectos registrados"}\nEtapa: ${c.stage}\nPróximo seguimiento: ${longDate(c.nextFollowUp)}\nInterés: ${c.interest || "No registrado"}`,
       `${c.organization} ${c.code || ""}`,
     );
+  }
   for (const q of d.quotes)
     add(
       `quote:${q.code}`,
@@ -303,6 +312,55 @@ export function tallerEvidence(d: StoreData, today: string): Evidence[] {
       `${a.label} ${seller?.name || ""}`,
     );
   }
+
+  for (const seller of [null, ...d.sellers]) {
+    const selected = accounts.filter((a) => !seller || a.sellerId === seller.id);
+    for (const group of ["historical", "projects", "both"] as const) {
+      const historic = selected.filter((a) => a.historicalCommissionId);
+      const projects = selected.filter((a) => !a.historicalCommissionId);
+      const section = (title: string, list: typeof accounts) => [
+        `${title}: pendiente ${currency(commissionTotals(list).pending)}`,
+        ...list
+          .filter((a) => a.pending > 0)
+          .map(
+            (a) =>
+              `${d.sellers.find((s) => s.id === a.sellerId)?.name || "Sin vendedor"} · ${accountLine(a)}`,
+          ),
+        ...(list.some((a) => a.pending > 0) ? [] : ["Sin saldos pendientes registrados."]),
+      ];
+      const lines = [
+        ...(group !== "projects" ? section("Históricas manuales", historic) : []),
+        ...(group !== "historical" ? section("Comisiones de proyectos", projects) : []),
+        ...(group === "both"
+          ? [`Total pendiente: ${currency(commissionTotals(selected).pending)}`]
+          : []),
+        "Pendiente significa generado menos pagos y abonos registrados. No confirma vencimiento: no hay una fecha de vencimiento de comisión registrada.",
+      ];
+      if (group !== "historical") {
+        const waiting = d.projects.filter(
+          (p) =>
+            (!seller || p.sellerId === seller.id) &&
+            p.commissionBasis === "profit" &&
+            projectCommissionCosts(p, d).pendingCosts,
+        );
+        if (waiting.length)
+          lines.push(
+            "Proyectos aún sin comisión calculable por falta de costos reales: " +
+              waiting.map((p) => p.name).join(", "),
+          );
+      }
+      rows.push({
+        id: `summary:commission-split:${seller?.id || "all"}:${group}`,
+        title: `${group === "historical" ? "Comisiones históricas pendientes" : group === "projects" ? "Comisiones pendientes de proyectos" : "Históricas y proyectos: comisiones pendientes"}${seller ? " · " + seller.name : ""}`,
+        module: "Vendedores y Comisiones",
+        href: "/vendedores",
+        searchText: "",
+        text: lines.join("\n"),
+        commissionGroup: group,
+        sellerName: seller?.name,
+      });
+    }
+  }
   const paymentLines = [
     ...d.commissionPayments.map(
       (p) =>
@@ -359,5 +417,234 @@ export function tallerEvidence(d: StoreData, today: string): Evidence[] {
     ...accounts.filter((a) => a.pending > 0).map(accountLine),
     "Solo saldos registrados. No se compensan deudas con cuentas por cobrar.",
   ]);
+  summary(
+    "clientes-deudores",
+    "Cuentas por cobrar por cliente",
+    "Clientes / Proyectos",
+    "/flujo-caja#cuentas-por-cobrar",
+    [
+      `Total pendiente por cobrar: ${currency(receivables.total)}`,
+      ...receivables.rows
+        .filter((r) => r.pending > 0)
+        .map(
+          (r) =>
+            `${r.name}${r.code ? " · " + r.code : ""}: venta ${currency(r.sold)} · cobrado ${currency(r.collected)} · pendiente ${currency(r.pending)}`,
+        ),
+      "Saldos actuales de todos los proyectos. No confirma vencimiento ni operaciones fuera del sistema.",
+    ],
+  );
+  const payablePurchases = d.purchases.filter((p) => purchaseBalance(p) > 0);
+  summary("cuentas-pagar", "Cuentas por pagar", "Proveedores y cuentas por pagar", "/proveedores", [
+    `Total pendiente a proveedores y servicios: ${currency(payablePurchases.reduce((sum, p) => sum + Math.round(purchaseBalance(p) * 100), 0) / 100)}`,
+    ...payablePurchases.map((p) => {
+      const supplier = d.suppliers.find((s) => s.id === p.supplierId);
+      return `${supplier?.company || supplier?.name || "Proveedor no identificado"} · ${p.code || p.id} · ${p.concept}\nTotal: ${currency(p.total)} · pagado: ${currency(p.paid)} · pendiente: ${currency(purchaseBalance(p))}\nVencimiento: ${p.dueDate ? longDate(p.dueDate) : "No registrado"}${p.dueDate && p.dueDate < today ? " · Vencida" : ""}`;
+    }),
+    ...(payablePurchases.length
+      ? []
+      : ["No hay cuentas pendientes registradas en Proveedores y Pagos."]),
+    "Las comisiones se consultan por separado con Resumen de comisiones. No se incluyen aquí para evitar confundir ambos tipos de deuda.",
+  ]);
+
+  // Presentación estructurada; los importes siguen viniendo de los mismos cálculos.
+  const commissionTable = (list: typeof accounts, title: string) => ({
+    title,
+    columns: ["Vendedor", "Obra / referencia", "Generada", "Pagada / abonos", "Pendiente"],
+    rows: [
+      ...list.map((a) => [
+        d.sellers.find((s) => s.id === a.sellerId)?.name || "Sin vendedor",
+        a.label,
+        currency(a.generated),
+        currency(a.paid),
+        currency(a.pending),
+      ]),
+      [
+        "TOTAL",
+        "",
+        currency(commissionTotals(list).generated),
+        currency(commissionTotals(list).paid),
+        currency(commissionTotals(list).pending),
+      ],
+    ],
+  });
+  for (const row of rows) {
+    if (row.id === "summary:cuentas-pagar") {
+      row.tables = [
+        {
+          columns: ["Proveedor", "Concepto", "Total", "Pagado", "Pendiente", "Vencimiento"],
+          rows: [
+            ...payablePurchases.map((p) => [
+              d.suppliers.find((s) => s.id === p.supplierId)?.company ||
+                d.suppliers.find((s) => s.id === p.supplierId)?.name ||
+                "Sin proveedor",
+              p.concept,
+              currency(p.total),
+              currency(p.paid),
+              currency(purchaseBalance(p)),
+              p.dueDate ? longDate(p.dueDate) : "No registrado",
+            ]),
+            [
+              "TOTAL",
+              "",
+              "",
+              "",
+              currency(
+                payablePurchases.reduce((sum, p) => sum + Math.round(purchaseBalance(p) * 100), 0) /
+                  100,
+              ),
+              "",
+            ],
+          ],
+        },
+      ];
+      row.notes = [
+        "Saldos de proveedores y servicios; las comisiones se consultan por separado.",
+        ...(!payablePurchases.length ? ["No hay cuentas pendientes registradas."] : []),
+      ];
+    } else if (row.id === "summary:pagos") {
+      row.tables = [
+        {
+          columns: ["Tipo", "Persona / referencia", "Fecha", "Importe"],
+          rows: [
+            ...d.commissionPayments.map((p) => [
+              "Comisión",
+              d.sellers.find((s) => s.id === p.sellerId)?.name || "Sin vendedor",
+              longDate(p.date),
+              currency(p.amount),
+            ]),
+            ...d.projects.flatMap((p) =>
+              (p.payments || []).map((x) => [
+                "Cobro de cliente",
+                p.name,
+                longDate(x.date),
+                currency(x.amount),
+              ]),
+            ),
+            ...d.purchases
+              .filter((p) => p.paid > 0)
+              .map((p) => [
+                "Pago a proveedor (acumulado)",
+                p.concept,
+                "Sin desglose de fechas",
+                currency(p.paid),
+              ]),
+          ],
+        },
+      ];
+      row.notes = ["Cobros y pagos se muestran separados por tipo; no se suman entre sí."];
+    } else if (row.id === "summary:proyectos") {
+      row.tables = [
+        {
+          columns: ["Código", "Proyecto", "Estado", "Venta", "Por cobrar"],
+          rows: d.projects.map((p) => [
+            p.code || p.id,
+            p.name,
+            p.status,
+            currency(p.price),
+            currency(projectBalance(p)),
+          ]),
+        },
+      ];
+    } else if (row.id === "summary:clientes-deudores") {
+      row.tables = [
+        {
+          columns: ["Cliente", "Venta", "Cobrado", "Pendiente"],
+          rows: [
+            ...receivables.rows
+              .filter((r) => r.pending > 0)
+              .map((r) => [r.name, currency(r.sold), currency(r.collected), currency(r.pending)]),
+            ["TOTAL", "", "", currency(receivables.total)],
+          ],
+        },
+      ];
+      row.notes = ["Saldos actuales de todos los proyectos, sin filtro de fechas."];
+    } else if (
+      row.commissionGroup ||
+      row.id === "summary:comisiones" ||
+      row.id.startsWith("seller:")
+    ) {
+      const sellerId = row.id.startsWith("seller:")
+        ? row.id.slice(7)
+        : row.commissionGroup
+          ? row.id.split(":")[2]
+          : "all";
+      const list = accounts.filter((a) => sellerId === "all" || a.sellerId === sellerId);
+      row.tables = [
+        ...(row.commissionGroup === "projects"
+          ? []
+          : [
+              commissionTable(
+                list.filter((a) => !!a.historicalCommissionId),
+                "Históricas manuales",
+              ),
+            ]),
+        ...(row.commissionGroup === "historical"
+          ? []
+          : [
+              commissionTable(
+                list.filter((a) => !a.historicalCommissionId),
+                "Proyectos",
+              ),
+            ]),
+      ];
+      row.notes = [
+        row.commissionGroup === "historical" || row.commissionGroup === "projects"
+          ? "El total corresponde únicamente al grupo solicitado."
+          : `Total pendiente general: ${currency(commissionTotals(list).pending)}`,
+        "Los saldos no confirman vencimiento ni costos completos. Los abonos iniciales no tienen una fecha de pago registrada.",
+      ];
+      if (row.id.startsWith("seller:")) {
+        row.notes.push(
+          `Porcentaje por defecto: ${d.sellers.find((s) => s.id === sellerId)?.commissionRate ?? 0}%. Cada proyecto conserva su porcentaje pactado.`,
+        );
+        row.tables.push({
+          title: "Pagos registrados",
+          columns: ["Fecha", "Importe", "Forma de pago"],
+          rows: d.commissionPayments
+            .filter((p) => p.sellerId === sellerId)
+            .map((p) => [longDate(p.date), currency(p.amount), p.method]),
+        });
+      }
+      const waiting = d.projects.filter(
+        (p) =>
+          (sellerId === "all" || p.sellerId === sellerId) &&
+          p.commissionBasis === "profit" &&
+          projectCommissionCosts(p, d).pendingCosts,
+      );
+      if (row.commissionGroup !== "historical" && waiting.length)
+        row.notes.push("Pendientes de costos reales: " + waiting.map((p) => p.name).join(", "));
+    }
+  }
+  const debtorProjects = d.projects.filter((p) => projectBalance(p) > 0);
+  const receivableTotal =
+    debtorProjects.reduce((sum, p) => sum + Math.round(projectBalance(p) * 100), 0) / 100;
+  rows.push({
+    id: "summary:proyectos-por-cobrar",
+    title: "Cuentas por cobrar por proyecto",
+    module: "Proyectos / Cuentas por cobrar",
+    href: "/proyectos",
+    searchText: "",
+    text: `Total pendiente: ${currency(receivableTotal)}\n${debtorProjects.map((p) => `${p.name}: ${currency(projectBalance(p))}`).join("\n")}`,
+    tables: [
+      {
+        columns: ["Proyecto", "Cliente", "Venta", "Cobrado", "Pendiente"],
+        rows: [
+          ...debtorProjects.map((p) => [
+            `${p.code || ""} · ${p.name}`,
+            d.clients.find((c) => c.id === p.clientId)?.name || "Sin cliente identificado",
+            currency(p.price),
+            currency(projectCollected(p)),
+            currency(projectBalance(p)),
+          ]),
+          ["TOTAL", "", "", "", currency(receivableTotal)],
+        ],
+      },
+    ],
+    notes: [
+      debtorProjects.length
+        ? "Saldos actuales de todos los proyectos; no aplica filtro de fechas."
+        : "No hay proyectos con saldo pendiente registrado.",
+    ],
+  });
   return rows;
 }

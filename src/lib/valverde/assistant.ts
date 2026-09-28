@@ -1,12 +1,21 @@
 import { normalize, searchKnowledge, type KnowledgeEntry } from "./knowledge";
 
+export interface EvidenceTable {
+  title?: string;
+  columns: string[];
+  rows: string[][];
+}
 export interface Evidence {
+  tables?: EvidenceTable[];
+  notes?: string[];
   id: string;
   title: string;
   module: string;
   href: string;
   text: string;
   searchText: string;
+  commissionGroup?: "historical" | "projects" | "both";
+  sellerName?: string | undefined;
 }
 export interface Answer {
   text: string;
@@ -20,33 +29,49 @@ export interface QueryContext {
   loading: boolean;
   error: string | null;
 }
+function normalizeOperationalQuestion(question: string): string {
+  return normalize(question)
+    .replace(/[¿?!.]/g, "")
+    .replace(/\bctas?\b/g, "cuentas")
+    .replace(/\bx\s+(?=cobrar\b|pagar\b|proyectos?\b|clientes?\b)/g, "por ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 /** Las preguntas sobre saldos y operaciones no dependen del selector de conocimiento. */
 export function resolveQueryScope(
   question: string,
   selected: QueryContext["scope"],
 ): QueryContext["scope"] {
-  const q = normalize(question);
+  const q = normalizeOperationalQuestion(question);
   if (/\b(procedimiento|criterio|regla|reglas|politica|como calcular|como se calcula)\b/.test(q))
     return selected;
   const topic =
-    /\b(comisiones?|pagos?|vendedores?|proyectos?|cuentas?|cobros?|saldo|saldos)\b/.test(q);
-  const operation =
-    /\b(cuant[a-z]*|debe|debo|debemos|pendientes?|atrasad[aos]*|pagado|pague|registrad[aos]*|resumen|tengo|tenemos|realizados)\b/.test(
+    /\b(comisiones?|pagos?|vendedores?|clientes?|proyectos?|cuentas?|cobros?|saldo|saldos)\b/.test(
       q,
     );
-  return topic && operation ? "taller" : selected;
+  const operation =
+    /\b(cuant[a-z]*|debe|debo|debemos|pendientes?|historicas?|atrasad[aos]*|pagado|pague|registrad[aos]*|resumen|tengo|tenemos|realizados)\b/.test(
+      q,
+    );
+  return (topic && operation) || /\bcuentas? por (pagar|cobrar)\b/.test(q) ? "taller" : selected;
 }
 export const QUESTIONS = [
   "Resumen de vendedores",
   "Resumen de pagos",
   "Resumen de proyectos",
   "Cuentas pendientes",
+  "Cuentas por pagar",
+  "Cuentas por cobrar por cliente",
+  "Cuentas por cobrar por proyecto",
   "Resumen de cobros",
   "Resumen de inventario",
   "Resumen de producción",
   "Resumen de proveedores",
   "Resumen de cotizaciones",
   "Resumen de comisiones",
+  "Comisiones históricas pendientes",
+  "Comisiones pendientes de proyectos",
+  "Históricas y proyectos: comisiones pendientes",
   "Seguimientos de hoy",
   "Resumen de flujo de caja",
   "Resumen de rentabilidad",
@@ -79,8 +104,14 @@ export function answerQuestion(question: string, ctx: QueryContext): Answer {
       })),
     };
   }
-  const q = normalize(question.trim()).replace(/[¿?!.]/g, "");
+  const q = normalizeOperationalQuestion(question);
   const aliases: Record<string, string> = {
+    "cuanto debe cada cliente": "cuentas por cobrar por cliente",
+    "cuanto me debe cada cliente": "cuentas por cobrar por cliente",
+    "cuanto deben los clientes": "cuentas por cobrar por cliente",
+    "que clientes me deben": "cuentas por cobrar por cliente",
+    "total de cuentas por cobrar": "cuentas por cobrar por cliente",
+
     "que vendedores tengo": "resumen de vendedores",
     "quienes son mis vendedores": "resumen de vendedores",
     "que comisiones tengo pendientes": "resumen de comisiones",
@@ -102,7 +133,33 @@ export function answerQuestion(question: string, ctx: QueryContext): Answer {
     "cual es mi proyecto mas rentable": "resumen de rentabilidad",
     "que proyectos tienen fecha de entrega este mes": "entregas de este mes",
   };
-  const resolved = aliases[q] ?? q;
+  const payableWords = new Set(
+    "hola por favor hazme haz dame dime muestra muestrame mostrar necesito quiero ver saber determinar cuales son que cuanto debo debemos tengo tenemos un una el la los las de del mis todas todos lista listado detalle cuentas cuenta por pagar pendientes proveedores servicios y total".split(
+      " ",
+    ),
+  );
+  const payableQuery =
+    /\bcuentas? por pagar\b/.test(q) &&
+    (q.match(/[a-z0-9]+/g) || []).every((t) => payableWords.has(t));
+  const receivableWords = new Set([
+    ...payableWords,
+    "cobrar",
+    "proyecto",
+    "proyectos",
+    "cada",
+    "cliente",
+    "clientes",
+  ]);
+  const receivableQuery =
+    /\bcuentas? por cobrar\b/.test(q) &&
+    (q.match(/[a-z0-9]+/g) || []).every((t) => receivableWords.has(t));
+  const resolved = receivableQuery
+    ? /\bproyectos?\b/.test(q)
+      ? "cuentas por cobrar por proyecto"
+      : "cuentas por cobrar por cliente"
+    : payableQuery
+      ? "cuentas por pagar"
+      : (aliases[q] ?? q);
   const summary = ctx.records.find(
     (r) => r.id.startsWith("summary:") && normalize(r.title) === resolved,
   );
@@ -120,6 +177,37 @@ export function answerQuestion(question: string, ctx: QueryContext): Answer {
     return missing(
       "Esta consulta no aplica filtros de fechas. Use Resumen de pagos para revisar las fechas registradas; no presentaré un total general como si correspondiera al período solicitado.",
     );
+
+  const historical = /\bhistoric[aos]+\b/.test(q);
+  const projectCommissions = /\b(proyectos?|nuevas?|nuevos?)\b/.test(q);
+  if (/\bcomisiones?\b/.test(q) && (historical || projectCommissions)) {
+    const group =
+      historical && projectCommissions ? "both" : historical ? "historical" : "projects";
+    const options = ctx.records.filter((r) => r.commissionGroup === group);
+    const named = options.filter((r) => r.sellerName && q.includes(normalize(r.sellerName)));
+    if (named.length > 1)
+      return missing(
+        "Hay varios vendedores mencionados; consulte uno por vez o pida el total general.",
+      );
+    let rest = q;
+    if (named[0]?.sellerName) rest = rest.replace(normalize(named[0].sellerName), "");
+    const allowed = new Set(
+      "hola por favor dame dime cuanto cuantos cuanta cuantas se le les me nos debo debe debes deben debemos de del la las el los a al en y e o mis mi tus sus que cuales son total general todas todos comision comisiones historica historicas historico historicos atrasada atrasadas atrasado atrasados pendiente pendientes nuevos nuevo nuevas nueva proyecto proyectos cada especificando detalle detallado desglosado desglose resumen separadas separados".split(
+        " ",
+      ),
+    );
+    if ((rest.match(/[a-z0-9]+/g) || []).some((t) => !allowed.has(t)))
+      return missing(
+        "No pude identificar con certeza el vendedor o el filtro. Indique su nombre registrado o use Comisiones históricas pendientes / Comisiones pendientes de proyectos.",
+      );
+    const source = named[0] ?? options.find((r) => !r.sellerName);
+    if (source)
+      return {
+        kind: "records",
+        text: "Saldos pendientes separados por origen, con el detalle de cada obra. Las históricas se mantienen como importes manuales.",
+        sources: [source],
+      };
+  }
   // Solo se seleccionan referencias explícitas. Nunca se escoge la primera ficha como respaldo.
   const terms = q.match(/[a-z0-9]+/g) ?? [];
   const dimensions = terms.filter((t) => /^\d+$/.test(t));
@@ -157,6 +245,8 @@ export function answerQuestion(question: string, ctx: QueryContext): Answer {
               "comisiones",
               "pendiente",
               "pendientes",
+              "cliente",
+              "clientes",
               "vendedor",
               "vendedores",
               "tiene",

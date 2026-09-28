@@ -1,3 +1,4 @@
+import type { SalesAttribution } from "./sales-origin";
 export type ClientType =
   | "Parroquia"
   | "Orden religiosa"
@@ -95,7 +96,7 @@ export interface Payment {
   code?: string;
 }
 
-export interface Project {
+export interface Project extends SalesAttribution {
   id: string;
   clientId: string;
   name: string;
@@ -149,7 +150,7 @@ export interface Expense {
   wasteQuantity?: number;
 }
 
-export interface Quote {
+export interface Quote extends SalesAttribution {
   id: string;
   code: string;
   clientId: string;

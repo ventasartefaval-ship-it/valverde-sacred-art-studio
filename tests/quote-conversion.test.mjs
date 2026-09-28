@@ -11,7 +11,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const quote = {
   id: "a691ec32-277e-44a3-920c-fdbbe22d6bd3", code: "COT-2026-0001",
   clientId: "", sellerId: "", workName: "Obra de prueba", workType: "Escultura",
-  description: "", date: "2026-09-24", materialsCost: 100, laborCost: 50,
+  salesOrigin: "Referido", salesOriginDetail: "Referencia registrada", description: "", date: "2026-09-24", materialsCost: 100, laborCost: 50,
   moldCost: 0, otherCost: 0, indirectPercent: 12, multiplier: 3,
   manualPrice: null, advancePercent: 50, commissionPercent: 0, status: "Aceptada",
 };
@@ -89,6 +89,10 @@ test("espera confirmación, usa UUID y bloquea llamadas simultáneas", async () 
   const after = h.render();
   assert.equal(project.code, "PRO-2026-0042");
   assert.equal(project.commissionBasis, "profit");
+  assert.equal(project.salesOrigin, "Referido");
+  assert.equal(project.salesOriginDetail, "Referencia registrada");
+  assert.equal(args.p_project.sales_origin, "Referido");
+  assert.equal(args.p_expected_quote.sales_origin_detail, "Referencia registrada");
   assert.equal(after.projects.length, 1);
   assert.equal(after.productionSteps.length, 9);
   assert.equal(after.quotes[0].projectId, project.id);

@@ -272,3 +272,111 @@ test("preguntas reales del usuario se dirigen al taller aunque seleccione Cerebr
   assert.equal(resolveQueryScope("Reglas de comisiones", "cerebro"), "cerebro");
   assert.equal(resolveQueryScope("Procedimiento de pagos", "cerebro"), "cerebro");
 });
+
+test("consulta total y saldo de cliente en datos del taller", () => {
+  const { resolveQueryScope } = load(resolve(root, "src/lib/valverde/assistant.ts"));
+  const records = [
+    { ...record, id: "summary:clientes-deudores", title: "Cuentas por cobrar por cliente" },
+    {
+      ...record,
+      id: "client:CLI-1",
+      title: "Ana Perez",
+      text: "Saldo total por cobrar: $205,50",
+      searchText: "",
+    },
+  ];
+  assert.equal(resolveQueryScope("Cuánto debe cada cliente", "cerebro"), "taller");
+  assert.equal(
+    answerQuestion("Cuánto debe cada cliente", { ...context, records }).sources[0].id,
+    "summary:clientes-deudores",
+  );
+  assert.equal(
+    answerQuestion("Cuánto me debe el cliente Ana Perez", { ...context, records }).sources[0].id,
+    "client:CLI-1",
+  );
+  assert.equal(
+    answerQuestion("Cuánto debe el cliente Desconocido", { ...context, records }).kind,
+    "missing",
+  );
+});
+
+test("separa comisiones históricas y de proyectos sin asumir vendedor", () => {
+  const records = ["historical", "projects", "both"].flatMap((commissionGroup) =>
+    [undefined, "Chiara"].map((sellerName) => ({
+      ...record,
+      id: "summary:split:" + commissionGroup + sellerName,
+      title: "Desglose",
+      commissionGroup,
+      sellerName,
+    })),
+  );
+  for (const [q, group, seller] of [
+    ["Cuánto me deben de comisiones históricas atrasadas", "historical", undefined],
+    ["Cuánto debo a Chiara de comisiones de nuevos proyectos", "projects", "Chiara"],
+    [
+      "Dame las comisiones históricas y de nuevos proyectos especificando cada proyecto",
+      "both",
+      undefined,
+    ],
+  ]) {
+    const answer = answerQuestion(q, { ...context, records });
+    assert.equal(answer.kind, "records");
+    assert.equal(answer.sources[0].commissionGroup, group);
+    assert.equal(answer.sources[0].sellerName, seller);
+  }
+  assert.equal(
+    answerQuestion("Comisiones históricas de Pedro", { ...context, records }).kind,
+    "missing",
+  );
+  assert.equal(
+    answerQuestion("Comisiones históricas de septiembre", { ...context, records }).kind,
+    "missing",
+  );
+});
+
+test("listado de cuentas por pagar reconoce abreviaturas sin ignorar filtros", () => {
+  const { resolveQueryScope } = load(resolve(root, "src/lib/valverde/assistant.ts"));
+  const records = [{ ...record, id: "summary:cuentas-pagar", title: "Cuentas por pagar" }];
+  for (const q of [
+    "HAZME UN LISTADO DE LA CTAS POR PAGAR",
+    "HAZME UN LISTADO DE CTAS X PAGAR",
+    "Dame una lista de las cuentas por pagar",
+    "Cuáles son las cuentas por pagar",
+    "Cuentas por pagar",
+  ]) {
+    assert.equal(resolveQueryScope(q, "cerebro"), "taller");
+    assert.equal(answerQuestion(q, { ...context, records }).sources[0].id, "summary:cuentas-pagar");
+  }
+  assert.equal(
+    answerQuestion("Cuentas por pagar de agosto", { ...context, records }).kind,
+    "missing",
+  );
+  assert.equal(
+    answerQuestion("Cuentas por pagar a Pedro", { ...context, records }).kind,
+    "missing",
+  );
+});
+
+test("cuentas por cobrar por proyecto reconoce listado y abreviaturas", () => {
+  const { resolveQueryScope } = load(resolve(root, "src/lib/valverde/assistant.ts"));
+  const records = [
+    { ...record, id: "summary:proyectos-por-cobrar", title: "Cuentas por cobrar por proyecto" },
+  ];
+  for (const q of [
+    "Hazme un listado de cuentas por cobrar por proyecto",
+    "HAZME UN LISTADO DE CUENTAS X COBRAR POR PROYECTO",
+    "  ¿Dame las CTAS X COBRAR X PROYECTO?  ",
+    "Dame las ctas por cobrar por proyectos",
+    "Cuentas por cobrar por proyecto",
+  ]) {
+    assert.equal(resolveQueryScope(q, "cerebro"), "taller");
+    assert.equal(answerQuestion(q, { ...context, records }).sources[0].id, records[0].id);
+  }
+  assert.equal(
+    answerQuestion("Cuentas por cobrar por proyecto de agosto", { ...context, records }).kind,
+    "missing",
+  );
+  for (const q of ["Cuentas x cobrar x proyecto de agosto", "Cuentas x cobrar del cliente Pedro"]) {
+    assert.equal(answerQuestion(q, { ...context, records }).kind, "missing");
+  }
+});

@@ -1,3 +1,4 @@
+import { EvidenceResult } from "@/components/valverde/EvidenceResult";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { AppShell } from "@/components/AppShell";
@@ -179,7 +180,7 @@ function ValverdeChat() {
             </div>
           )}
           {messages.map((m) => (
-            <article key={m.id} className="space-y-3 border-b pb-6">
+            <article key={m.id} className="min-w-0 space-y-3 border-b pb-6">
               <p className="ml-6 whitespace-pre-wrap rounded-sm bg-accent p-3">{m.question}</p>
               <p className="text-xs text-muted-foreground">
                 {m.scope === "taller" ? "Datos del taller" : "Cerebro Valverde"} · Consultado:{" "}
@@ -189,10 +190,10 @@ function ValverdeChat() {
                 {m.answer.text}
               </p>
               {m.answer.sources.map((s) => (
-                <section key={s.id} className="space-y-2 rounded-sm border p-3">
+                <section key={s.id} className="min-w-0 space-y-2 rounded-sm border p-3">
                   <p className="text-xs text-muted-foreground">{s.module}</p>
                   <h3 className="font-semibold">{s.title}</h3>
-                  <p className="whitespace-pre-wrap break-words text-sm">{s.text}</p>
+                  <EvidenceResult source={s} />
                   <a href={s.href} className="text-sm text-gold underline">
                     Consultar fuente
                   </a>

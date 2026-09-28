@@ -1,3 +1,4 @@
+import { SalesOriginFields } from "@/components/SalesOriginFields";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Calculator, Pencil, Plus, Search, Sparkles, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -366,6 +367,10 @@ function CotizadorPage() {
           return (
             <Card key={q.id}>
               <CardContent className="space-y-4 px-5">
+                <p className="text-xs text-muted-foreground">
+                  Origen: {q.salesOrigin || "Sin especificar"}
+                  {q.salesOriginDetail ? ` · ${q.salesOriginDetail}` : ""}
+                </p>
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
                   <div className="min-w-0">
                     <p className="tracking-brand text-[0.6rem] text-muted-foreground">{q.code}</p>
@@ -507,6 +512,10 @@ function CotizadorPage() {
                     </SelectContent>
                   </Select>
                 </div>
+                <SalesOriginFields
+                  value={editing}
+                  onChange={(value) => setEditing({ ...editing, ...value })}
+                />
                 <div className="space-y-2">
                   <Label>Vendedor asignado</Label>
                   <Select

@@ -1,5 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
+  MapPin,
   LayoutDashboard,
   Users,
   Hammer,
@@ -39,6 +40,7 @@ const NAV = [
   { to: "/moldes", label: "Moldes y Fichas", icon: Boxes },
   { to: "/inventario", label: "Inventario", icon: PackageSearch },
   { to: "/modelos", label: "Modelos y Obras", icon: Images },
+  { to: "/gestion-comercial", label: "Gestión comercial", icon: MapPin },
   { to: "/vendedores", label: "Vendedores y Comisiones", icon: HandCoins },
   { to: "/rentabilidad", label: "Rentabilidad", icon: PieChart },
   { to: "/valverde-ia", label: "Valverde IA", icon: Sparkle },
