@@ -99,15 +99,13 @@ export async function saveDocument(
         "No se pudo subir el documento. Compruebe la conexión y la configuración del archivo.",
       );
   }
-  const { error } = await db
-    .from("documents")
-    .insert({
-      ...row,
-      path,
-      original_name: file?.name || "",
-      mime_type: mime,
-      size_bytes: file?.size || 0,
-    });
+  const { error } = await db.from("documents").insert({
+    ...row,
+    path,
+    original_name: file?.name || "",
+    mime_type: mime,
+    size_bytes: file?.size || 0,
+  });
   if (error) {
     if (path) await bucket().remove([path]);
     throw new Error("No se pudo guardar la ficha. Revise sus vínculos y vuelva a intentar.");
@@ -146,4 +144,19 @@ export async function archiveDocument(d: DocumentRecord) {
     .select("id")
     .single();
   if (error || !data) throw new Error("El documento cambió; actualice antes de archivarlo.");
+}
+
+/** Reads the original for this conversation only. Never indexes extracted text. */
+export async function readDocumentAuxiliary(d: DocumentRecord, signal: AbortSignal) {
+  if (!d.path || d.privacy === "Privado" || !d.use_in_ai) return "";
+  const { data, error } = await bucket().download(d.path);
+  if (error || !data) throw new Error("No se pudo leer el original.");
+  if (signal.aborted) return "";
+  const { extractDocument } = await import("./extract");
+  const result = await extractDocument(
+    new File([data], d.original_name, { type: d.mime_type }),
+    () => {},
+    signal,
+  );
+  return result.text;
 }

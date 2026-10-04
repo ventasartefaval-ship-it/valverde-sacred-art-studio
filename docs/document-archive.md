@@ -4,7 +4,7 @@
 
 Pantalla `/documentos` integrada en el menú. Lectura local de PDF, DOCX e imágenes (OCR), clasificación por reglas, vínculos únicos detectados automáticamente, revisión editable y guardado con archivo y título. Buscador de nombre/archivo/metadatos y filtros por categoría, cliente, proyecto, persona, proveedor, fecha, tipo y expediente. Formularios de expediente de contratación pública/persona. Referencias de factura con adjunto opcional. Sin altas automáticas en clientes, proyectos, proveedores o personal.
 
-**Migración 0015 pendiente de autorización. No ejecutada.** El guardado, las descargas, los expedientes persistentes y la búsqueda de registros guardados solo se podrán verificar contra la base después de aplicarla. La vista previa indica esto y permite probar la lectura sin guardar archivos.
+**Migración 0015 autorizada y aplicada el 2026-10-03.** Tablas, RLS y bucket privado verificados. Inserción autenticada sin campos opcionales y protección de documentos sensibles verificadas en una transacción revertida, sin registros de prueba persistentes.
 
 ## Almacenamiento y estructura propuesta
 
@@ -38,7 +38,7 @@ Referencia oficial: https://developers.openai.com/api/docs/guides/tools-file-sea
 - `src/lib/documents/model.ts`: tipos, validación, privacidad, búsqueda e interfaz de atributos.
 - `src/lib/documents/extract.ts`, `analyze.ts`: lectura y sugerencias.
 - `src/lib/documents/repo.ts`: operaciones de almacenamiento y metadatos, independientes del store operativo.
-- `drizzle/migrations/0015_document_archive.sql`: estructura pendiente, sin modificar tablas operativas.
+- `drizzle/migrations/0015_document_archive.sql`: estructura aplicada, sin modificar tablas operativas.
 - `scripts/document-assets.mjs`, `package.json`, `pnpm-lock.yaml`, `.gitignore`: lectores y recursos.
 - `src/components/AppShell.tsx`, `src/routeTree.gen.ts`: enlace y ruta.
 - `tests/documents.test.mjs`: extracción, privacidad, archivos, búsqueda y fallo de persistencia simulado.
@@ -46,3 +46,5 @@ Referencia oficial: https://developers.openai.com/api/docs/guides/tools-file-sea
 Actualización del formulario: campos principales reducidos a título, tipo, fecha y cliente; resto colapsado en Información adicional. Sin casilla obligatoria de revisión ni bloqueo por errores del listado. El OCR es auxiliar, no se persiste como conocimiento.
 
 Verificación previa: lectura en navegador de PDF/DOCX/PNG de prueba (fecha 02/10/2026, valor 1950), sin guardarlos. TypeScript y build correctos. Pruebas de persistencia simuladas; verificación real de guardado/RLS pendiente de autorizar migración. No publicado.
+
+Estado actual: formulario simplificado publicado. Migración aplicada sin cambios en los conteos de clientes (10), proyectos (7), costos (19) ni cuentas por pagar (6).

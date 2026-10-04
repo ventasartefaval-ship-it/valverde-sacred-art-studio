@@ -1,4 +1,4 @@
--- PENDING USER AUTHORIZATION: do not run until explicitly approved.
+-- Authorized by the user and applied on 2026-10-03. Do not re-run.
 BEGIN;
 CREATE TABLE public.document_dossiers (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_user_id uuid NOT NULL DEFAULT auth.uid(), title text NOT NULL CHECK(length(trim(title))>0), category text NOT NULL,

@@ -1,3 +1,4 @@
+import { AssistantDock } from "@/components/valverde/AssistantDock";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   FileText,
@@ -170,7 +171,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="px-4 pt-6 pb-28 sm:px-6 lg:pb-12">
+        <main className="px-4 pt-6 pb-44 sm:px-6 lg:pb-28">
           {loadError ? (
             <div className="mb-6 rounded-sm border border-destructive/40 bg-destructive/5 p-4">
               <p className="text-sm font-medium text-destructive">
@@ -188,6 +189,7 @@ export function AppShell({
         </main>
       </div>
 
+      {pathname !== "/valverde-ia" && <AssistantDock />}
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 backdrop-blur lg:hidden">
         <div className="grid grid-cols-5">
           {BOTTOM_NAV.map(({ to, label, icon: Icon }) => {
