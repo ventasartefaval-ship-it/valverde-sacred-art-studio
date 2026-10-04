@@ -1,3 +1,4 @@
+import { PhotoGallery } from "@/components/photos/PhotoGallery";
 import { salesOriginSummary } from "@/lib/sales-origin";
 import { SalesOriginFields } from "@/components/SalesOriginFields";
 import { createFileRoute } from "@tanstack/react-router";
@@ -128,7 +129,7 @@ function ProyectosPage() {
     addProjectFile,
     deleteProjectFile,
   } = useStore();
-  const [view, setView] = useState<"cards" | "table">("cards");
+  const [view, setView] = useState<"cards" | "table">("table");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("todos");
   const [editing, setEditing] = useState<Project | null>(null);
@@ -566,6 +567,12 @@ function ProyectosPage() {
                 </div>
               </div>
 
+              <PhotoGallery
+                key={detail.id}
+                kind="project"
+                entityId={detail.id}
+                title="Fotografías del proyecto"
+              />
               <div>
                 <p className="font-display text-lg">Calendario de producción</p>
                 <div className="gold-rule mt-2 mb-4" />

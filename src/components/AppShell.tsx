@@ -1,5 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
+  FileText,
   NotebookPen,
   MapPin,
   LayoutDashboard,
@@ -41,6 +42,7 @@ const NAV = [
   { to: "/moldes", label: "Moldes y Fichas", icon: Boxes },
   { to: "/inventario", label: "Inventario", icon: PackageSearch },
   { to: "/modelos", label: "Modelos y Obras", icon: Images },
+  { to: "/documentos", label: "Documentos", icon: FileText },
   { to: "/notas", label: "Notas y pendientes", icon: NotebookPen },
   { to: "/gestion-comercial", label: "Gestión comercial", icon: MapPin },
   { to: "/vendedores", label: "Vendedores y Comisiones", icon: HandCoins },

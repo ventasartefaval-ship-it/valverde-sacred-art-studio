@@ -1,3 +1,4 @@
+import { RecordTable } from "@/components/RecordTable";
 import { createFileRoute } from "@tanstack/react-router";
 import { MessageCircle, Pencil, Plus, Search, Trash2, History } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -83,7 +84,9 @@ function ClientesPage() {
   const [stageFilter, setStageFilter] = useState<string>("todos");
   const [typeFilter, setTypeFilter] = useState<string>("todos");
   const [editing, setEditing] = useState<Client | null>(null);
-  const [errors, setErrors] = useState<Partial<Record<"name" | "organization" | "whatsapp", string>>>({});
+  const [errors, setErrors] = useState<
+    Partial<Record<"name" | "organization" | "whatsapp", string>>
+  >({});
   const [historyOf, setHistoryOf] = useState<Client | null>(null);
   const [logNote, setLogNote] = useState("");
   const [logChannel, setLogChannel] = useState<Client["history"][number]["channel"]>("WhatsApp");
@@ -191,8 +194,19 @@ function ClientesPage() {
         </Select>
       </div>
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
-        {filtered.map((c) => (
+      <RecordTable
+        label="Clientes"
+        rows={filtered}
+        rowKey={(c) => c.id}
+        columns={[
+          { title: "Cliente", value: (c) => c.name },
+          { title: "Organización", value: (c) => c.organization },
+          { title: "Ciudad", value: (c) => c.city },
+          { title: "Estado", value: (c) => c.stage },
+          { title: "Teléfono", value: (c) => c.phone },
+          { title: "Próximo seguimiento", value: (c) => longDate(c.nextFollowUp) },
+        ]}
+        renderDetails={(c) => (
           <Card key={c.id}>
             <CardContent className="space-y-4 px-5">
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
@@ -267,20 +281,17 @@ function ClientesPage() {
               </div>
             </CardContent>
           </Card>
-        ))}
-        {filtered.length === 0 && (
-          <p className="text-sm text-muted-foreground">
-            No hay clientes que coincidan con la búsqueda.
-          </p>
         )}
-      </div>
+      />
 
       {/* Form dialog */}
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="font-display text-2xl">
-              {editing && clients.some((c) => c.id === editing.id) ? "Editar cliente" : "Nuevo cliente"}
+              {editing && clients.some((c) => c.id === editing.id)
+                ? "Editar cliente"
+                : "Nuevo cliente"}
             </DialogTitle>
             <DialogDescription>Ficha de contacto y estado de la negociación.</DialogDescription>
           </DialogHeader>

@@ -1,3 +1,4 @@
+import { PhotoGallery } from "@/components/photos/PhotoGallery";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ClipboardList, Pencil, Plus, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -166,7 +167,19 @@ function ProduccionPage() {
           <CardHeader className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
               <CardTitle className="font-serif text-xl">{project.name}</CardTitle>
-              <p className="text-sm"><strong>Medidas o formato:</strong> {project.dimensions || "Sin especificar"}</p><Link to="/proyectos" className="text-xs underline">Editar medidas en la ficha del proyecto</Link>
+              <PhotoGallery
+                key={project.id}
+                kind="project"
+                entityId={project.id}
+                title="Fotografías de la orden de trabajo"
+                initialCategory="Modelo a realizar"
+              />
+              <p className="text-sm">
+                <strong>Medidas o formato:</strong> {project.dimensions || "Sin especificar"}
+              </p>
+              <Link to="/proyectos" className="text-xs underline">
+                Editar medidas en la ficha del proyecto
+              </Link>
               <p className="mt-1 text-sm text-muted-foreground">
                 {clientName(project.clientId)} · {project.workType} · entrega prevista{" "}
                 {longDate(project.promisedDate || project.dueDate)}
@@ -332,9 +345,7 @@ function ProduccionPage() {
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="font-serif text-xl">Etapa de producción</DialogTitle>
-            <DialogDescription>
-              Defina responsable, fechas y estado de la etapa.
-            </DialogDescription>
+            <DialogDescription>Defina responsable, fechas y estado de la etapa.</DialogDescription>
           </DialogHeader>
           {step && (
             <div className="grid gap-4 sm:grid-cols-2">

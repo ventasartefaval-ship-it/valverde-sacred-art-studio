@@ -221,6 +221,7 @@ export async function loadAll(): Promise<StoreData> {
       return project;
     }),
     expenses: costs.map<Expense>((r) => ({
+      scope: r.scope ?? "production",
       id: r.id,
       projectId: s(r.project_id),
       date: s(r.date),
@@ -361,6 +362,8 @@ export async function loadAll(): Promise<StoreData> {
       notes: s(r.notes),
     })),
     purchases: purchases.map<Purchase>((r) => ({
+      sourceCostId: s(r.source_cost_id),
+      sourceLaborId: s(r.source_labor_id),
       id: r.id,
       code: s(r.code),
       supplierId: s(r.supplier_id),
@@ -532,6 +535,7 @@ const quoteRow = (q: Quote) => ({
 });
 
 const expenseRow = (e: Expense) => ({
+  ...(e.scope === "operating" ? { scope: "operating" } : {}),
   id: e.id,
   project_id: d(e.projectId),
   date: d(e.date),
@@ -715,7 +719,8 @@ export async function syncData(prev: StoreData, next: StoreData) {
   await apply("clients", diffRows(prev.clients.map(clientRow), next.clients.map(clientRow)));
 
   // Cotizaciones antes de las obras (la obra referencia su cotización de origen).
-  const quotesNoProject = (list: Quote[]) => list.map((q) => ({ ...quoteRow(q), project_id: null }));
+  const quotesNoProject = (list: Quote[]) =>
+    list.map((q) => ({ ...quoteRow(q), project_id: null }));
   await apply("quotes", diffRows(quotesNoProject(prev.quotes), quotesNoProject(next.quotes)));
 
   await apply("projects", diffRows(prev.projects.map(projectRow), next.projects.map(projectRow)));
@@ -734,34 +739,89 @@ export async function syncData(prev: StoreData, next: StoreData) {
     apply("customer_payments", diffRows(paymentRows(prev.projects), paymentRows(next.projects))),
     apply("project_files", diffRows(fileRows(prev.projects), fileRows(next.projects))),
     apply("delivery_records", diffRows(deliveryRows(prev.projects), deliveryRows(next.projects))),
-    apply("production_steps", diffRows(prev.productionSteps.map(stepRow), next.productionSteps.map(stepRow))),
+    apply(
+      "production_steps",
+      diffRows(prev.productionSteps.map(stepRow), next.productionSteps.map(stepRow)),
+    ),
     apply("contact_history", diffRows(historyRows(prev.clients), historyRows(next.clients))),
     apply("cost_entries", diffRows(prev.expenses.map(expenseRow), next.expenses.map(expenseRow))),
-    apply("labor_entries", diffRows(prev.laborEntries.map(laborRow), next.laborEntries.map(laborRow))),
+    apply(
+      "labor_entries",
+      diffRows(prev.laborEntries.map(laborRow), next.laborEntries.map(laborRow)),
+    ),
     apply(
       "commission_payments",
-      diffRows(prev.commissionPayments.map(commissionRow), next.commissionPayments.map(commissionRow)),
+      diffRows(
+        prev.commissionPayments.map(commissionRow),
+        next.commissionPayments.map(commissionRow),
+      ),
     ),
-    apply("inventory_movements", diffRows(prev.movements.map(movementRow), next.movements.map(movementRow))),
-    apply("supplier_purchases", diffRows(prev.purchases.map(purchaseRow), next.purchases.map(purchaseRow))),
+    apply(
+      "inventory_movements",
+      diffRows(prev.movements.map(movementRow), next.movements.map(movementRow)),
+    ),
+    apply(
+      "supplier_purchases",
+      diffRows(prev.purchases.map(purchaseRow), next.purchases.map(purchaseRow)),
+    ),
   ]);
 }
 
 function mapHistoricalCommission(r: any): HistoricalCommission {
-  return { id: r.id, sellerId: s(r.seller_id), clientId: s(r.client_id), projectId: s(r.project_id), clientReference: s(r.client_reference), workReference: s(r.work_reference), generatedOn: s(r.generated_on), total: n(r.total), openingPaid: n(r.opening_paid), notes: s(r.notes) };
+  return {
+    id: r.id,
+    sellerId: s(r.seller_id),
+    clientId: s(r.client_id),
+    projectId: s(r.project_id),
+    clientReference: s(r.client_reference),
+    workReference: s(r.work_reference),
+    generatedOn: s(r.generated_on),
+    total: n(r.total),
+    openingPaid: n(r.opening_paid),
+    notes: s(r.notes),
+  };
 }
 function mapCommissionPayment(r: any): CommissionPayment {
-  return { id: r.id, sellerId: s(r.seller_id), projectId: s(r.project_id), historicalCommissionId: s(r.historical_commission_id), date: s(r.date), amount: n(r.amount), method: r.method, note: s(r.note) };
+  return {
+    id: r.id,
+    sellerId: s(r.seller_id),
+    projectId: s(r.project_id),
+    historicalCommissionId: s(r.historical_commission_id),
+    date: s(r.date),
+    amount: n(r.amount),
+    method: r.method,
+    note: s(r.note),
+  };
 }
-export async function persistHistoricalCommission(h: HistoricalCommission): Promise<HistoricalCommission> {
-  const entry = { id: h.id, seller_id: h.sellerId, client_id: d(h.clientId), project_id: d(h.projectId), client_reference: h.clientReference.trim(), work_reference: h.workReference.trim(), generated_on: h.generatedOn, total: h.total, opening_paid: h.openingPaid, notes: h.notes.trim() };
-  const { data, error } = await (supabase as any).rpc("register_historical_commission", { p_entry: entry });
+export async function persistHistoricalCommission(
+  h: HistoricalCommission,
+): Promise<HistoricalCommission> {
+  const entry = {
+    id: h.id,
+    seller_id: h.sellerId,
+    client_id: d(h.clientId),
+    project_id: d(h.projectId),
+    client_reference: h.clientReference.trim(),
+    work_reference: h.workReference.trim(),
+    generated_on: h.generatedOn,
+    total: h.total,
+    opening_paid: h.openingPaid,
+    notes: h.notes.trim(),
+  };
+  const { data, error } = await (supabase as any).rpc("register_historical_commission", {
+    p_entry: entry,
+  });
   if (error) throw new Error(error.message);
-  if (!data || data.id !== h.id) throw new Error("La base de datos no confirmó el registro histórico.");
+  if (!data || data.id !== h.id)
+    throw new Error("La base de datos no confirmó el registro histórico.");
   return mapHistoricalCommission(data);
 }
-export async function persistCommissionPayment(payment: CommissionPayment): Promise<CommissionPayment> {
-  const { data, error } = await (supabase as any).rpc("register_commission_payment", { p_payment: commissionRow(payment) });
+export async function persistCommissionPayment(
+  payment: CommissionPayment,
+): Promise<CommissionPayment> {
+  const { data, error } = await (supabase as any).rpc("register_commission_payment", {
+    p_payment: commissionRow(payment),
+  });
   if (error) throw new Error(error.message);
   if (!data || data.id !== payment.id) throw new Error("La base de datos no confirmó el pago.");
   return mapCommissionPayment(data);
@@ -769,4 +829,13 @@ export async function persistCommissionPayment(payment: CommissionPayment): Prom
 export async function removeCommissionPayment(id: string): Promise<void> {
   const { error } = await tbl("commission_payments").delete().eq("id", id);
   if (error) throw new Error(error.message);
+}
+
+/** Check additive migration before allowing a new operating expense. */
+export async function ensureOperatingCostsReady(): Promise<void> {
+  const { error } = await tbl("cost_entries").select("scope").limit(1);
+  if (error)
+    throw new Error(
+      "No se pudo comprobar la configuración de gastos operativos. Falta aplicar la migración o recuperar la conexión.",
+    );
 }

@@ -1,3 +1,4 @@
+import { ensureOperatingCostsReady } from "@/lib/supabase-repo";
 import { createFileRoute } from "@tanstack/react-router";
 import { Paperclip, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -32,15 +33,20 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  costStages,
+  costCategories,
+  changeCostProject,
+  OPERATING_CATEGORIES,
+} from "@/lib/cost-config";
 import { Textarea } from "@/components/ui/textarea";
 import { currency, longDate, todayISO } from "@/lib/format";
 import { moldCostPerCopy, projectExpenses, projectLabor, uid, useStore } from "@/lib/store";
 import {
   ALL_CATEGORIES,
   LABOR_ROLES,
-  PRODUCTION_STAGES,
   UNITS,
-  categoriesFor,
   type Expense,
   type LaborEntry,
   type LaborRole,
@@ -71,8 +77,8 @@ const emptyExpense = (projectId: string): Expense => ({
   id: uid("e"),
   projectId,
   date: todayISO(),
-  stage: "E. Otros",
-  category: "Materiales",
+  stage: "",
+  category: "",
   concept: "",
   quantity: 1,
   unit: "Unidad",
@@ -84,6 +90,7 @@ const emptyExpense = (projectId: string): Expense => ({
 
 function CostosPage() {
   const { expenses, projects, molds, laborEntries, saveExpense, deleteExpense } = useStore();
+  const [scope, setScope] = useState<"production" | "operating">("production");
   const [query, setQuery] = useState("");
   const [projectFilter, setProjectFilter] = useState("todos");
   const [stageFilter, setStageFilter] = useState("todas");
@@ -108,32 +115,54 @@ function CostosPage() {
         const matchP = projectFilter === "todos" || e.projectId === projectFilter;
         const matchS = stageFilter === "todas" || e.stage === stageFilter;
         const matchC = categoryFilter === "todas" || e.category === categoryFilter;
-        return matchQ && matchP && matchS && matchC;
+        return (e.scope ?? "production") === scope && matchQ && matchP && matchS && matchC;
       })
       .sort((a, b) => b.date.localeCompare(a.date));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [expenses, projects, query, projectFilter, stageFilter, categoryFilter]);
+  }, [expenses, projects, query, projectFilter, stageFilter, categoryFilter, scope]);
 
   const total = filtered.reduce((s, e) => s + e.amount, 0);
   const editingProject = editing ? project(editing.projectId) : undefined;
-  const editingCategories = editingProject
-    ? categoriesFor(editingProject.workType)
-    : ALL_CATEGORIES;
+  const operating = editing?.scope === "operating";
+  const editingCategories = operating
+    ? OPERATING_CATEGORIES
+    : costCategories(editingProject?.workType);
+  const editingStages = costStages(editingProject?.workType, editing?.category);
+  const filterStages = [
+    ...new Set([
+      ...projects.flatMap((p) => costStages(p.workType)),
+      ...expenses.map((e) => e.stage),
+    ]),
+  ].filter(Boolean);
   const editingTotal = editing ? editing.quantity * editing.unitCost : 0;
 
-  const submit = () => {
+  const submit = async () => {
     if (!editing) return;
     const next: Partial<Record<"concept" | "projectId" | "quantity" | "unitCost", string>> = {};
     if (!editing.concept.trim()) next.concept = "Indique el material o concepto.";
-    if (!editing.projectId) next.projectId = "Seleccione el proyecto.";
-    if (editing.quantity <= 0) next.quantity = "La cantidad debe ser mayor a cero.";
-    if (editing.unitCost <= 0) next.unitCost = "El costo unitario debe ser mayor a cero.";
+    if (!operating && !editing.projectId) next.projectId = "Seleccione el proyecto.";
+    if (!Number.isFinite(editing.quantity) || editing.quantity <= 0)
+      next.quantity = "La cantidad debe ser mayor a cero.";
+    if (!Number.isFinite(editing.unitCost) || editing.unitCost <= 0)
+      next.unitCost = "El costo unitario debe ser mayor a cero.";
     setErrors(next);
     if (Object.keys(next).length) {
       toast.error("Revise los campos marcados");
       return;
     }
-    saveExpense(editing);
+    if (!editing.category) {
+      toast.error("Seleccione una categoría");
+      return;
+    }
+    if (operating) {
+      try {
+        await ensureOperatingCostsReady();
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "No se pudo guardar el gasto");
+        return;
+      }
+    }
+    try { await saveExpense(editing); } catch (error) { toast.error(String(error)); return; }
     toast.success("Costo registrado", {
       description: `${editing.concept} · ${currency(editingTotal)}`,
     });
@@ -149,13 +178,29 @@ function CostosPage() {
           size="sm"
           onClick={() => {
             setErrors({});
-            setEditing(emptyExpense(projects[0]?.id ?? ""));
+            setEditing({ ...emptyExpense(""), scope });
           }}
         >
-          <Plus className="size-4" /> <span className="hidden sm:inline">Nuevo costo</span>
+          <Plus className="size-4" />{" "}
+          <span>{scope === "operating" ? "Nuevo gasto operativo" : "Nuevo costo"}</span>
         </Button>
       }
     >
+      <Tabs
+        value={scope}
+        onValueChange={(v) => {
+          setScope(v as typeof scope);
+          setProjectFilter("todos");
+          setStageFilter("todas");
+          setCategoryFilter("todas");
+        }}
+        className="mb-5"
+      >
+        <TabsList className="h-auto flex-wrap">
+          <TabsTrigger value="production">Costos de producción</TabsTrigger>
+          <TabsTrigger value="operating">Gastos operativos</TabsTrigger>
+        </TabsList>
+      </Tabs>
       <div className="grid gap-3 lg:grid-cols-4">
         <div className="relative lg:col-span-1">
           <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -166,7 +211,11 @@ function CostosPage() {
             className="pl-9"
           />
         </div>
-        <Select value={projectFilter} onValueChange={setProjectFilter}>
+        <Select
+          disabled={scope === "operating"}
+          value={projectFilter}
+          onValueChange={setProjectFilter}
+        >
           <SelectTrigger className="w-full">
             <SelectValue />
           </SelectTrigger>
@@ -179,13 +228,13 @@ function CostosPage() {
             ))}
           </SelectContent>
         </Select>
-        <Select value={stageFilter} onValueChange={setStageFilter}>
+        <Select disabled={scope === "operating"} value={stageFilter} onValueChange={setStageFilter}>
           <SelectTrigger className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="todas">Todas las etapas</SelectItem>
-            {PRODUCTION_STAGES.map((s) => (
+            {filterStages.map((s) => (
               <SelectItem key={s} value={s}>
                 {s}
               </SelectItem>
@@ -198,7 +247,7 @@ function CostosPage() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="todas">Todas las categorías</SelectItem>
-            {ALL_CATEGORIES.map((c) => (
+            {(scope === "operating" ? OPERATING_CATEGORIES : ALL_CATEGORIES).map((c) => (
               <SelectItem key={c} value={c}>
                 {c}
               </SelectItem>
@@ -208,55 +257,58 @@ function CostosPage() {
       </div>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {projects.map((p) => {
-          const spent = projectExpenses(expenses, p.id);
-          const labor = projectLabor(laborEntries, p.id);
-          const mold = p.moldId ? molds.find((m) => m.id === p.moldId) : undefined;
-          const moldShare = mold ? moldCostPerCopy(mold) : 0;
-          const realCost = spent + labor + moldShare;
-          return (
-            <Card key={p.id} className="gap-0 py-5">
-              <CardContent className="px-5">
-                <p className="truncate text-sm font-medium">{p.name}</p>
-                <p className="truncate text-xs text-muted-foreground">{p.workType}</p>
-                <div className="gold-rule my-3" />
-                <dl className="space-y-1.5 text-xs">
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-muted-foreground">Precio acordado</dt>
-                    <dd>{currency(p.price)}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-muted-foreground">Materiales y gastos</dt>
-                    <dd className="text-destructive">{currency(spent)}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-muted-foreground">Mano de obra</dt>
-                    <dd className="text-destructive">{currency(labor)}</dd>
-                  </div>
-                  {mold && (
+        {scope === "production" &&
+          projects.map((p) => {
+            const spent = projectExpenses(expenses, p.id);
+            const labor = projectLabor(laborEntries, p.id);
+            const mold = p.moldId ? molds.find((m) => m.id === p.moldId) : undefined;
+            const moldShare = mold ? moldCostPerCopy(mold) : 0;
+            const realCost = spent + labor + moldShare;
+            return (
+              <Card key={p.id} className="gap-0 py-5">
+                <CardContent className="px-5">
+                  <p className="truncate text-sm font-medium">{p.name}</p>
+                  <p className="truncate text-xs text-muted-foreground">{p.workType}</p>
+                  <div className="gold-rule my-3" />
+                  <dl className="space-y-1.5 text-xs">
                     <div className="flex justify-between gap-3">
-                      <dt className="text-muted-foreground">Molde amortizado</dt>
-                      <dd className="text-destructive">{currency(moldShare)}</dd>
+                      <dt className="text-muted-foreground">Precio acordado</dt>
+                      <dd>{currency(p.price)}</dd>
                     </div>
-                  )}
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-muted-foreground">Costo real</dt>
-                    <dd>{currency(realCost)}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-muted-foreground">Ganancia real</dt>
-                    <dd className="text-gold">{currency(p.price - realCost)}</dd>
-                  </div>
-                </dl>
-              </CardContent>
-            </Card>
-          );
-        })}
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-muted-foreground">Materiales y gastos</dt>
+                      <dd className="text-destructive">{currency(spent)}</dd>
+                    </div>
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-muted-foreground">Mano de obra</dt>
+                      <dd className="text-destructive">{currency(labor)}</dd>
+                    </div>
+                    {mold && (
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-muted-foreground">Molde amortizado</dt>
+                        <dd className="text-destructive">{currency(moldShare)}</dd>
+                      </div>
+                    )}
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-muted-foreground">Costo real</dt>
+                      <dd>{currency(realCost)}</dd>
+                    </div>
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-muted-foreground">Ganancia real</dt>
+                      <dd className="text-gold">{currency(p.price - realCost)}</dd>
+                    </div>
+                  </dl>
+                </CardContent>
+              </Card>
+            );
+          })}
       </div>
 
       <Card className="mt-8 overflow-hidden">
         <CardHeader>
-          <CardTitle className="font-display text-lg">Registro de costos y gastos</CardTitle>
+          <CardTitle className="font-display text-lg">
+            {scope === "operating" ? "Gastos operativos" : "Costos de producción"}
+          </CardTitle>
         </CardHeader>
         <CardContent className="px-0">
           <div className="overflow-x-auto">
@@ -325,8 +377,8 @@ function CostosPage() {
                         variant="ghost"
                         aria-label="Eliminar costo"
                         className="text-destructive hover:text-destructive"
-                        onClick={() => {
-                          deleteExpense(e.id);
+                        onClick={async () => {
+                          try { await deleteExpense(e.id); } catch (error) { toast.error(String(error)); return; }
                           toast.success("Costo eliminado");
                         }}
                       >
@@ -341,16 +393,19 @@ function CostosPage() {
         </CardContent>
       </Card>
 
-      <LaborSection />
-
+      {scope === "production" && <LaborSection />}
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="font-display text-2xl">
               {editing && expenses.some((e) => e.id === editing.id)
-                ? "Editar costo"
-                : "Nuevo costo"}
+                ? operating
+                  ? "Editar gasto operativo"
+                  : "Editar costo"
+                : operating
+                  ? "Nuevo gasto operativo"
+                  : "Nuevo costo"}
             </DialogTitle>
             <DialogDescription>
               El costo total se calcula como cantidad × costo unitario.
@@ -362,8 +417,13 @@ function CostosPage() {
               <div className="space-y-2">
                 <Label>Proyecto</Label>
                 <Select
+                  disabled={editing.scope === "operating"}
                   value={editing.projectId}
-                  onValueChange={(v) => setEditing({ ...editing, projectId: v })}
+                  onValueChange={(v) =>
+                    setEditing(
+                      changeCostProject(editing, v, projects.find((p) => p.id === v)?.workType),
+                    )
+                  }
                 >
                   <SelectTrigger className="w-full">
                     <SelectValue placeholder="Seleccione la obra" />
@@ -388,15 +448,25 @@ function CostosPage() {
               </div>
               <div className="space-y-2">
                 <Label>Etapa de producción</Label>
+                {editing.stage && !editingStages.includes(editing.stage) && (
+                  <p className="text-xs text-muted-foreground">
+                    Etapa histórica conservada: {editing.stage}. Puede mantenerla o elegir una etapa
+                    del tipo actual.
+                  </p>
+                )}
                 <Select
+                  disabled={operating || !editing.projectId}
                   value={editing.stage}
-                  onValueChange={(v) => setEditing({ ...editing, stage: v as ProductionStage })}
+                  onValueChange={(v) =>
+                    setEditing({ ...editing, stage: v === "__none" ? "" : (v as ProductionStage) })
+                  }
                 >
                   <SelectTrigger className="w-full">
-                    <SelectValue />
+                    <SelectValue placeholder="Sin etapa" />
                   </SelectTrigger>
                   <SelectContent>
-                    {PRODUCTION_STAGES.map((s) => (
+                    <SelectItem value="__none">Sin etapa</SelectItem>
+                    {editingStages.map((s) => (
                       <SelectItem key={s} value={s}>
                         {s}
                       </SelectItem>
@@ -408,7 +478,15 @@ function CostosPage() {
                 <Label>Categoría {editingProject ? `(${editingProject.workType})` : ""}</Label>
                 <Select
                   value={editing.category}
-                  onValueChange={(v) => setEditing({ ...editing, category: v })}
+                  onValueChange={(v) =>
+                    setEditing({
+                      ...editing,
+                      category: v,
+                      stage: costStages(editingProject?.workType, v).includes(editing.stage)
+                        ? editing.stage
+                        : "",
+                    })
+                  }
                 >
                   <SelectTrigger className="w-full">
                     <SelectValue />
@@ -416,7 +494,7 @@ function CostosPage() {
                   <SelectContent>
                     {(editingCategories.includes(editing.category)
                       ? editingCategories
-                      : [editing.category, ...editingCategories]
+                      : [editing.category, ...editingCategories].filter(Boolean)
                     ).map((c) => (
                       <SelectItem key={c} value={c}>
                         {c}
@@ -479,6 +557,7 @@ function CostosPage() {
               </div>
               <div className="space-y-2">
                 <Label>Proveedor</Label>
+                <p className="text-xs text-muted-foreground">En costos nuevos, indicar el proveedor crea automáticamente la cuenta pendiente. Registre los abonos en Proveedores y Pagos.</p>
                 <Input
                   value={editing.supplier}
                   onChange={(e) => setEditing({ ...editing, supplier: e.target.value })}
@@ -555,7 +634,7 @@ function CostosPage() {
             <Button variant="ghost" onClick={() => setEditing(null)}>
               Cancelar
             </Button>
-            <Button onClick={submit}>Guardar costo</Button>
+            <Button onClick={submit}>{operating ? "Guardar gasto" : "Guardar costo"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -568,7 +647,7 @@ const emptyLabor = (projectId: string): LaborEntry => ({
   projectId,
   person: "",
   role: "Trabajo artístico",
-  stage: "D. Mano de obra",
+  stage: "",
   date: todayISO(),
   quantity: 1,
   unit: "Jornada",
@@ -580,15 +659,18 @@ const emptyLabor = (projectId: string): LaborEntry => ({
 function LaborSection() {
   const { laborEntries, projects, saveLaborEntry, deleteLaborEntry } = useStore();
   const [editing, setEditing] = useState<LaborEntry | null>(null);
-  const [errors, setErrors] = useState<Partial<Record<"person" | "rate", string>>>({});
+  const [errors, setErrors] = useState<Partial<Record<"person" | "rate" | "projectId", string>>>(
+    {},
+  );
 
   const projectName = (id: string) => projects.find((p) => p.id === id)?.name ?? "Sin obra";
   const total = laborEntries.reduce((s, l) => s + l.amount, 0);
   const editingTotal = editing ? editing.quantity * editing.rate : 0;
 
-  const submit = () => {
+  const submit = async () => {
     if (!editing) return;
-    const next: Partial<Record<"person" | "rate", string>> = {};
+    const next: Partial<Record<"person" | "rate" | "projectId", string>> = {};
+    if (!editing.projectId) next.projectId = "Seleccione el proyecto";
     if (!editing.person.trim()) next.person = "Indique la persona.";
     if (editing.rate <= 0) next.rate = "La tarifa debe ser mayor a cero.";
     setErrors(next);
@@ -596,7 +678,7 @@ function LaborSection() {
       toast.error("Revise los campos marcados");
       return;
     }
-    saveLaborEntry(editing);
+    try { await saveLaborEntry(editing); } catch (error) { toast.error(String(error)); return; }
     toast.success("Mano de obra registrada", {
       description: `${editing.person} · ${currency(editingTotal)}`,
     });
@@ -613,10 +695,11 @@ function LaborSection() {
           size="sm"
           onClick={() => {
             setErrors({});
-            setEditing(emptyLabor(projects[0]?.id ?? ""));
+            setEditing(emptyLabor(""));
           }}
         >
-          <Plus className="size-4" /> <span className="hidden sm:inline">Registrar mano de obra</span>
+          <Plus className="size-4" />{" "}
+          <span className="hidden sm:inline">Registrar mano de obra</span>
         </Button>
       </CardHeader>
       <CardContent className="px-0">
@@ -673,8 +756,8 @@ function LaborSection() {
                       variant="ghost"
                       aria-label="Eliminar mano de obra"
                       className="text-destructive hover:text-destructive"
-                      onClick={() => {
-                        deleteLaborEntry(l.id);
+                      onClick={async () => {
+                        try { await deleteLaborEntry(l.id); } catch (error) { toast.error(String(error)); return; }
                         toast.success("Registro eliminado");
                       }}
                     >
@@ -700,6 +783,7 @@ function LaborSection() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label>Persona</Label>
+                <p className="text-xs text-muted-foreground">Los registros nuevos crean su cuenta pendiente automáticamente, sin marcarla como pagada.</p>
                 <Input
                   value={editing.person}
                   placeholder="Fabricio Valverde"
@@ -730,7 +814,11 @@ function LaborSection() {
                 <Label>Proyecto</Label>
                 <Select
                   value={editing.projectId}
-                  onValueChange={(v) => setEditing({ ...editing, projectId: v })}
+                  onValueChange={(v) =>
+                    setEditing(
+                      changeCostProject(editing, v, projects.find((p) => p.id === v)?.workType),
+                    )
+                  }
                 >
                   <SelectTrigger className="w-full">
                     <SelectValue placeholder="Seleccione la obra" />
@@ -746,19 +834,32 @@ function LaborSection() {
               </div>
               <div className="space-y-2">
                 <Label>Etapa</Label>
+                {editing.stage &&
+                  !costStages(projects.find((p) => p.id === editing.projectId)?.workType).includes(
+                    editing.stage,
+                  ) && (
+                    <p className="text-xs text-muted-foreground">
+                      Etapa histórica conservada: {editing.stage}
+                    </p>
+                  )}
                 <Select
                   value={editing.stage}
-                  onValueChange={(v) => setEditing({ ...editing, stage: v as ProductionStage })}
+                  onValueChange={(v) =>
+                    setEditing({ ...editing, stage: v === "__none" ? "" : (v as ProductionStage) })
+                  }
                 >
                   <SelectTrigger className="w-full">
-                    <SelectValue />
+                    <SelectValue placeholder="Sin etapa" />
                   </SelectTrigger>
                   <SelectContent>
-                    {PRODUCTION_STAGES.map((s) => (
-                      <SelectItem key={s} value={s}>
-                        {s}
-                      </SelectItem>
-                    ))}
+                    <SelectItem value="__none">Sin etapa</SelectItem>
+                    {costStages(projects.find((p) => p.id === editing.projectId)?.workType).map(
+                      (s) => (
+                        <SelectItem key={s} value={s}>
+                          {s}
+                        </SelectItem>
+                      ),
+                    )}
                   </SelectContent>
                 </Select>
               </div>
@@ -784,9 +885,7 @@ function LaborSection() {
                 <Label>Unidad</Label>
                 <Select
                   value={editing.unit}
-                  onValueChange={(v) =>
-                    setEditing({ ...editing, unit: v as LaborEntry["unit"] })
-                  }
+                  onValueChange={(v) => setEditing({ ...editing, unit: v as LaborEntry["unit"] })}
                 >
                   <SelectTrigger className="w-full">
                     <SelectValue />

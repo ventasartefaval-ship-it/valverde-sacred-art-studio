@@ -1,3 +1,5 @@
+import { expandFinancialFollowup, isFinancialFollowup } from "@/lib/valverde/financial";
+import type { StoreData } from "@/lib/supabase-repo";
 import { EvidenceResult } from "@/components/valverde/EvidenceResult";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useRef, useState } from "react";
@@ -79,13 +81,22 @@ function ValverdeChat() {
     if (!question.trim() || inFlight.current || loading) return;
     inFlight.current = true;
     setQuerying(true);
-    const queryScope = resolveQueryScope(question, scope);
+    const previousFinancialQuery = messages.at(-1)?.answer.financialQuery;
+    const effectiveQuestion = previousFinancialQuery
+      ? question
+      : expandFinancialFollowup(question, messages.at(-1)?.question);
+    const queryScope =
+      previousFinancialQuery && isFinancialFollowup(question)
+        ? "taller"
+        : resolveQueryScope(effectiveQuestion, scope);
+    let financialData: StoreData | undefined;
     let records: ReturnType<typeof tallerEvidence> = [];
     let knowledge = brain.entries;
     let queryError = error;
     if (queryScope === "taller") {
       try {
-        records = tallerEvidence(await loadAll(), today);
+        financialData = await loadAll();
+        records = tallerEvidence(financialData, today);
         queryError = null;
       } catch {
         queryError = "No se pudieron consultar los registros actuales.";
@@ -100,7 +111,10 @@ function ValverdeChat() {
         queryError = "No se pudo comprobar el conocimiento validado.";
       }
     }
-    const answer = answerQuestion(question, {
+    const answer = answerQuestion(effectiveQuestion, {
+      financialData,
+      previousFinancialQuery,
+      today,
       scope: queryScope,
       records,
       knowledge,
@@ -111,7 +125,7 @@ function ValverdeChat() {
       ...prev,
       {
         id: crypto.randomUUID(),
-        question: question.trim(),
+        question: effectiveQuestion.trim(),
         answer,
         scope: queryScope,
         at: new Date().toLocaleString("es-EC"),

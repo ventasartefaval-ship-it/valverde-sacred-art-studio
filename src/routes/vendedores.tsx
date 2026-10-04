@@ -1,3 +1,4 @@
+import { RecordTable } from "@/components/RecordTable";
 import { createFileRoute } from "@tanstack/react-router";
 import { HandCoins, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -273,8 +274,18 @@ function VendedoresPage() {
           Registre un vendedor para ingresar sus comisiones pendientes.
         </p>
       )}
-      <div className="mt-4 grid gap-5 xl:grid-cols-2">
-        {reports.map((r) => {
+      <RecordTable
+        label="Vendedores y comisiones"
+        rows={reports}
+        rowKey={(r) => r.seller.id}
+        columns={[
+          { title: "Vendedor", value: (r) => r.seller.name },
+          { title: "Estado", value: (r) => r.status },
+          { title: "Generada", value: (r) => currency(r.generated) },
+          { title: "Pagada", value: (r) => currency(r.paid) },
+          { title: "Pendiente", value: (r) => currency(r.pending) },
+        ]}
+        renderDetails={(r) => {
           const assignedClients = clients.filter((c) => c.sellerId === r.seller.id);
           const assignedQuotes = quotes.filter((q) => q.sellerId === r.seller.id);
           const progress =
@@ -415,8 +426,8 @@ function VendedoresPage() {
               </CardContent>
             </Card>
           );
-        })}
-      </div>
+        }}
+      />
 
       <Card className="mt-8 overflow-hidden">
         <CardHeader>

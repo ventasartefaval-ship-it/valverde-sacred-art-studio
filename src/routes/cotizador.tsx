@@ -1,3 +1,5 @@
+import { PhotoGallery } from "@/components/photos/PhotoGallery";
+import { RecordTable } from "@/components/RecordTable";
 import { SalesOriginFields } from "@/components/SalesOriginFields";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Calculator, Pencil, Plus, Search, Sparkles, Trash2 } from "lucide-react";
@@ -362,8 +364,25 @@ function CotizadorPage() {
         </Select>
       </div>
 
-      <div className="mt-6 grid gap-5 xl:grid-cols-2">
-        {filtered.map((q) => {
+      <RecordTable
+        label="Cotizaciones"
+        rows={filtered}
+        rowKey={(q) => q.id}
+        columns={[
+          { title: "Código", value: (q) => q.code },
+          { title: "Obra", value: (q) => q.workName },
+          { title: "Cliente", value: (q) => clientLabel(q.clientId) },
+          { title: "Medidas", value: (q) => q.dimensions || "Sin especificar" },
+          { title: "Estado", value: (q) => q.status },
+          {
+            title: "Valor de venta",
+            value: (q) => currency(quoteSummary(q).finalPrice),
+            numeric: true,
+          },
+          { title: "Fecha", value: (q) => longDate(q.date) },
+          { title: "Origen", value: (q) => q.salesOrigin || "Sin especificar" },
+        ]}
+        renderDetails={(q) => {
           return (
             <Card key={q.id}>
               <CardContent className="space-y-4 px-5">
@@ -388,6 +407,7 @@ function CotizadorPage() {
                 <div className="gold-rule" />
 
                 <QuoteSummary quote={q} />
+                <PhotoGallery kind="quote" entityId={q.id} title="Fotos de referencia" />
 
                 <div className="flex flex-wrap gap-2">
                   <Button
@@ -429,8 +449,8 @@ function CotizadorPage() {
               </CardContent>
             </Card>
           );
-        })}
-      </div>
+        }}
+      />
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
@@ -521,6 +541,15 @@ function CotizadorPage() {
                     onChange={(e) => setEditing({ ...editing, dimensions: e.target.value })}
                   />
                 </label>
+                <div className="col-span-full">
+                  <PhotoGallery
+                    key={editing.id}
+                    kind="quote"
+                    entityId={editing.id}
+                    title="Fotos de referencia"
+                    saved={quotes.some((q) => q.id === editing.id)}
+                  />
+                </div>
                 <SalesOriginFields
                   value={editing}
                   onChange={(value) => setEditing({ ...editing, ...value })}

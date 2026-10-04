@@ -1,3 +1,4 @@
+import { RecordTable } from "@/components/RecordTable";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -117,8 +118,27 @@ function Workspace() {
           No hay notas en esta vista. Puedes crear un apunte o un pendiente.
         </p>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((n) => (
+        <RecordTable
+          label="Notas y pendientes"
+          rows={filtered}
+          rowKey={(n) => n.id}
+          columns={[
+            { title: "Título", value: (n) => n.title },
+            { title: "Tipo", value: (n) => n.kind },
+            {
+              title: "Estado",
+              value: (n) =>
+                n.archived
+                  ? "Archivada"
+                  : n.completed
+                    ? "Completado"
+                    : n.kind === "Pendiente"
+                      ? "Pendiente"
+                      : "Activa",
+            },
+            { title: "Fecha prevista", value: (n) => n.due_date || "Sin fecha" },
+          ]}
+          renderDetails={(n) => (
             <article key={n.id} className="space-y-3 rounded border bg-card p-5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs text-muted-foreground">
@@ -173,8 +193,8 @@ function Workspace() {
                 </Button>
               </div>
             </article>
-          ))}
-        </div>
+          )}
+        />
       )}
       <Dialog
         open={!!draft}

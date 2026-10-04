@@ -87,8 +87,8 @@ interface StoreValue extends Data {
   deletePayment: (projectId: string, paymentId: string) => void;
   addProjectFile: (projectId: string, file: ProjectFile) => void;
   deleteProjectFile: (projectId: string, fileId: string) => void;
-  saveExpense: (expense: Expense) => void;
-  deleteExpense: (id: string) => void;
+  saveExpense: (expense: Expense) => Promise<void>;
+  deleteExpense: (id: string) => Promise<void>;
   saveQuote: (quote: Quote) => void;
   deleteQuote: (id: string) => void;
   convertingQuoteId: string | null;
@@ -100,8 +100,8 @@ interface StoreValue extends Data {
   addHistoricalCommission: (entry: HistoricalCommission) => Promise<void>;
   addCommissionPayment: (payment: CommissionPayment) => Promise<void>;
   deleteCommissionPayment: (id: string) => Promise<void>;
-  saveLaborEntry: (entry: LaborEntry) => void;
-  deleteLaborEntry: (id: string) => void;
+  saveLaborEntry: (entry: LaborEntry) => Promise<void>;
+  deleteLaborEntry: (id: string) => Promise<void>;
   saveInventoryItem: (item: InventoryItem) => void;
   deleteInventoryItem: (id: string) => void;
   addMovement: (movement: InventoryMovement) => void;
@@ -194,6 +194,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
     [commit],
   );
+
+  const persistCostChange = useCallback(async (next: Data) => {
+    await syncData(dataRef.current, next);
+    await refresh();
+  }, [refresh]);
 
   const value = useMemo<StoreValue>(() => {
     const upsert = <T extends { id: string }>(list: T[], item: T) =>
@@ -299,7 +304,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ),
         }),
       saveExpense: (expense) =>
-        persist({
+        persistCostChange({
           ...data,
           expenses: upsert(data.expenses, {
             ...expense,
@@ -307,7 +312,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           }),
         }),
       deleteExpense: (id) =>
-        persist({ ...data, expenses: data.expenses.filter((e) => e.id !== id) }),
+        persistCostChange({ ...data, expenses: data.expenses.filter((e) => e.id !== id) }),
       saveQuote: (quote) =>
         persist({
           ...data,
@@ -425,7 +430,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         } finally { commissionInFlight.current = false; }
       },
       saveLaborEntry: (entry) =>
-        persist({
+        persistCostChange({
           ...data,
           laborEntries: upsert(data.laborEntries, {
             ...entry,
@@ -433,7 +438,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           }),
         }),
       deleteLaborEntry: (id) =>
-        persist({ ...data, laborEntries: data.laborEntries.filter((l) => l.id !== id) }),
+        persistCostChange({ ...data, laborEntries: data.laborEntries.filter((l) => l.id !== id) }),
       saveInventoryItem: (item) => persist({ ...data, inventory: upsert(data.inventory, item) }),
       deleteInventoryItem: (id) =>
         persist({
@@ -510,7 +515,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
   }, [
     data, authed, hydrated, loading, loadError, userEmail, userId,
-    convertingQuoteId, refresh, commit, persist,
+    convertingQuoteId, refresh, commit, persist, persistCostChange,
   ]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

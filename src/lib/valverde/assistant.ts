@@ -1,3 +1,5 @@
+import { financialAnswer, isFinancialQuestion, type FinancialQuery } from "./financial";
+import type { StoreData } from "../supabase-repo";
 import { normalize, searchKnowledge, type KnowledgeEntry } from "./knowledge";
 
 export interface EvidenceTable {
@@ -20,11 +22,15 @@ export interface Evidence {
   sellerName?: string | undefined;
 }
 export interface Answer {
+  financialQuery?: FinancialQuery;
   text: string;
   sources: Evidence[];
   kind: "records" | "knowledge" | "missing";
 }
 export interface QueryContext {
+  previousFinancialQuery?: FinancialQuery | undefined;
+  today?: string | undefined;
+  financialData?: StoreData | undefined;
   scope: "taller" | "cerebro";
   records: Evidence[];
   knowledge: KnowledgeEntry[];
@@ -47,9 +53,10 @@ export function resolveQueryScope(
   const q = normalizeOperationalQuestion(question);
   if (/\b(procedimiento|criterio|regla|reglas|politica|como calcular|como se calcula)\b/.test(q))
     return selected;
+  if (isFinancialQuestion(question)) return "taller";
   if (/\b(medidas?|dimensiones?|formato|tamano)\b/.test(q)) return "taller";
   const topic =
-    /\b(comisiones?|pagos?|vendedores?|clientes?|proyectos?|cuentas?|cobros?|saldo|saldos)\b/.test(
+    /\b(costos?|gastos?|pagado|pague|debo|mano de obra|proveedores?|comisiones?|pagos?|vendedores?|clientes?|proyectos?|cuentas?|cobros?|saldo|saldos)\b/.test(
       q,
     );
   const operation =
@@ -108,6 +115,13 @@ export function answerQuestion(question: string, ctx: QueryContext): Answer {
     };
   }
   const q = normalizeOperationalQuestion(question);
+  if (ctx.financialData) {
+    const financial = financialAnswer(question, ctx.financialData, {
+      today: ctx.today,
+      previous: ctx.previousFinancialQuery,
+    });
+    if (financial) return financial;
+  }
   const aliases: Record<string, string> = {
     "cuanto debe cada cliente": "cuentas por cobrar por cliente",
     "cuanto me debe cada cliente": "cuentas por cobrar por cliente",
@@ -191,7 +205,9 @@ export function answerQuestion(question: string, ctx: QueryContext): Answer {
     const tokens = q.match(/[a-z0-9]+/g) || [];
     const sellerKey = (name: string) => normalize(name).replace(/\bchiara\b/g, "kiara");
     const keyedQuestion = ` ${sellerKey(tokens.join(" "))} `;
-    const named = options.filter(r => r.sellerName && keyedQuestion.includes(` ${sellerKey(r.sellerName)} `));
+    const named = options.filter(
+      (r) => r.sellerName && keyedQuestion.includes(` ${sellerKey(r.sellerName)} `),
+    );
     if (named.length > 1)
       return missing(
         "Hay varios vendedores mencionados; consulte uno por vez o pida el total general.",
@@ -243,9 +259,14 @@ export function answerQuestion(question: string, ctx: QueryContext): Answer {
     return {
       kind: "records",
       text: "Encontré estos textos registrados. Las notas de cliente se muestran como fuente original; si hay varias obras, confirme a cuál corresponden.",
-      sources: supported
-        .slice(0, 8)
-        .map((r) => ({ id:r.id, title:r.title, module:r.module, href:r.href, searchText:r.searchText, text: r.dimensionContent! })),
+      sources: supported.slice(0, 8).map((r) => ({
+        id: r.id,
+        title: r.title,
+        module: r.module,
+        href: r.href,
+        searchText: r.searchText,
+        text: r.dimensionContent!,
+      })),
     };
   }
   // Solo se seleccionan referencias explícitas. Nunca se escoge la primera ficha como respaldo.

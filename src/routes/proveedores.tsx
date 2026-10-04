@@ -1,3 +1,4 @@
+import { RecordTable } from "@/components/RecordTable";
 import { createFileRoute } from "@tanstack/react-router";
 import { Pencil, Plus, Trash2, Truck } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -176,10 +177,26 @@ function ProveedoresPage() {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Stat label="Cuentas por pagar" value={currency(payable)} hint="Saldo vigente a proveedores" />
-          <Stat label="Compras vencidas" value={String(overdue.length)} hint="Saldos fuera de plazo" />
-          <Stat label="Total comprado" value={currency(totalPurchases)} hint="Histórico de compras" />
-          <Stat label="Pagado a proveedores" value={currency(totalPaid)} hint="Salida real de dinero" />
+          <Stat
+            label="Cuentas por pagar"
+            value={currency(payable)}
+            hint="Saldo vigente a proveedores"
+          />
+          <Stat
+            label="Compras vencidas"
+            value={String(overdue.length)}
+            hint="Saldos fuera de plazo"
+          />
+          <Stat
+            label="Total comprado"
+            value={currency(totalPurchases)}
+            hint="Histórico de compras"
+          />
+          <Stat
+            label="Pagado a proveedores"
+            value={currency(totalPaid)}
+            hint="Salida real de dinero"
+          />
         </div>
 
         <Card>
@@ -192,7 +209,10 @@ function ProveedoresPage() {
                 placeholder="Buscar por código, concepto u obra"
                 className="sm:w-72"
               />
-              <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as typeof statusFilter)}>
+              <Select
+                value={statusFilter}
+                onValueChange={(v) => setStatusFilter(v as typeof statusFilter)}
+              >
                 <SelectTrigger className="sm:w-44">
                   <SelectValue />
                 </SelectTrigger>
@@ -228,7 +248,7 @@ function ProveedoresPage() {
                       {c.code}
                     </TableCell>
                     <TableCell>{supplierName(c.supplierId)}</TableCell>
-                    <TableCell className="max-w-[16rem]">{c.concept}</TableCell>
+                    <TableCell className="max-w-[16rem]">{c.concept}{(c.sourceCostId || c.sourceLaborId) && <p className="text-xs text-muted-foreground">Vinculada a costo · automática</p>}</TableCell>
                     <TableCell>{projectName(c.projectId)}</TableCell>
                     <TableCell className="text-right">{currency(c.total)}</TableCell>
                     <TableCell className="text-right">{currency(c.paid)}</TableCell>
@@ -251,6 +271,8 @@ function ProveedoresPage() {
                         <Button
                           size="icon"
                           variant="ghost"
+                          disabled={!!(c.sourceCostId || c.sourceLaborId)}
+                          title={c.sourceCostId || c.sourceLaborId ? "Cuenta vinculada: gestione el costo de origen" : undefined}
                           onClick={() => {
                             deletePurchase(c.id);
                             toast.success("Compra eliminada");
@@ -280,8 +302,22 @@ function ProveedoresPage() {
               <Truck className="h-4 w-4 text-accent" /> Proveedores
             </CardTitle>
           </CardHeader>
-          <CardContent className="grid gap-4 md:grid-cols-2">
-            {suppliers.map((s) => {
+          <RecordTable
+            label="Proveedores"
+            rows={suppliers}
+            rowKey={(s) => s.id}
+            columns={[
+              { title: "Proveedor", value: (s) => s.company || s.name },
+              { title: "Contacto", value: (s) => s.name },
+              { title: "Teléfono", value: (s) => s.phone },
+              { title: "Suministros", value: (s) => s.supplies },
+              {
+                title: "Saldo pendiente",
+                value: (s) =>
+                  currency(accountsPayable(purchases.filter((c) => c.supplierId === s.id))),
+              },
+            ]}
+            renderDetails={(s) => {
               const own = purchases.filter((c) => c.supplierId === s.id);
               const balance = accountsPayable(own);
               return (
@@ -319,8 +355,8 @@ function ProveedoresPage() {
                   </p>
                 </div>
               );
-            })}
-          </CardContent>
+            }}
+          />
         </Card>
       </div>
 
@@ -389,6 +425,7 @@ function ProveedoresPage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Proveedor">
                 <Select
+                  disabled={!!(purchase.sourceCostId || purchase.sourceLaborId)}
                   value={purchase.supplierId}
                   onValueChange={(v) => setPurchase({ ...purchase, supplierId: v })}
                 >
@@ -406,6 +443,7 @@ function ProveedoresPage() {
               </Field>
               <Field label="Obra asociada">
                 <Select
+                  disabled={!!(purchase.sourceCostId || purchase.sourceLaborId)}
                   value={purchase.projectId || "ninguna"}
                   onValueChange={(v) =>
                     setPurchase({ ...purchase, projectId: v === "ninguna" ? "" : v })
@@ -426,6 +464,7 @@ function ProveedoresPage() {
               </Field>
               <Field label="Concepto" className="sm:col-span-2">
                 <Input
+                  disabled={!!(purchase.sourceCostId || purchase.sourceLaborId)}
                   value={purchase.concept}
                   onChange={(e) => setPurchase({ ...purchase, concept: e.target.value })}
                 />
@@ -433,6 +472,7 @@ function ProveedoresPage() {
               <Field label="Fecha">
                 <Input
                   type="date"
+                  disabled={!!(purchase.sourceCostId || purchase.sourceLaborId)}
                   value={purchase.date}
                   onChange={(e) => setPurchase({ ...purchase, date: e.target.value })}
                 />
@@ -448,6 +488,7 @@ function ProveedoresPage() {
                 <Input
                   type="number"
                   min={0}
+                  disabled={!!(purchase.sourceCostId || purchase.sourceLaborId)}
                   value={purchase.total}
                   onChange={(e) => setPurchase({ ...purchase, total: Number(e.target.value) })}
                 />

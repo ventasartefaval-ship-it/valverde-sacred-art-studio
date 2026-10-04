@@ -1,11 +1,6 @@
 import type { SalesAttribution } from "./sales-origin";
 export type ClientType =
-  | "Parroquia"
-  | "Orden religiosa"
-  | "Diócesis"
-  | "Coleccionista privado"
-  | "Cofradía"
-  | "Empresa";
+  "Parroquia" | "Orden religiosa" | "Diócesis" | "Coleccionista privado" | "Cofradía" | "Empresa";
 
 export type DealStage =
   | "Nuevo contacto"
@@ -18,26 +13,14 @@ export type DealStage =
   | "No interesado";
 
 export type ProjectStatus =
-  | "Presupuesto"
-  | "En modelado"
-  | "En policromía"
-  | "Listo para entrega"
-  | "Entregado";
+  "Presupuesto" | "En modelado" | "En policromía" | "Listo para entrega" | "Entregado";
 
-export type WorkType = "Escultura" | "Óleo sobre lienzo o tabla" | "Mural" | "Restauración" | "Otro";
+export type WorkType =
+  "Paneles de vidrio" | "Vitral" | "Escultura" | "Óleo sobre lienzo o tabla" | "Mural" | "Restauración" | "Otro";
 
 export type QuoteStatus = "Borrador" | "Enviada" | "Aceptada" | "Rechazada";
 
-export type ProductionStage =
-  | "A. Molde"
-  | "B. Copia / Fundición"
-  | "C. Acabado"
-  | "D. Mano de obra"
-  | "E. Transporte"
-  | "F. Otros"
-  /** Etapa histórica anterior, conservada para registros ya guardados. */
-  | "E. Otros";
-
+export type ProductionStage = string;
 export type Unit =
   | "Unidad"
   | "Galón"
@@ -51,12 +34,7 @@ export type Unit =
   | "Otro";
 
 export type PaymentMethod =
-  | "Efectivo"
-  | "Transferencia"
-  | "Depósito"
-  | "Cheque"
-  | "Tarjeta"
-  | "Otro";
+  "Efectivo" | "Transferencia" | "Depósito" | "Cheque" | "Tarjeta" | "Otro";
 
 export type MoldStatus = "Nuevo" | "En uso" | "Desgastado" | "Retirado";
 
@@ -132,6 +110,7 @@ export interface Project extends SalesAttribution {
 }
 
 export interface Expense {
+  scope?: "production" | "operating";
   id: string;
   projectId: string;
   date: string;
@@ -236,6 +215,8 @@ export const PROJECT_STATUSES: ProjectStatus[] = [
 ];
 
 export const WORK_TYPES: WorkType[] = [
+  "Paneles de vidrio",
+  "Vitral",
   "Escultura",
   "Óleo sobre lienzo o tabla",
   "Mural",
@@ -331,7 +312,12 @@ export const GENERAL_CATEGORIES = [
   "Otros",
 ];
 
+export const PANEL_CATEGORIES = ["Imagen", "Producción en Fairis", "Transporte e instalación", "Otros"];
+export const PANEL_STAGES = ["Diseño de la imagen", "Imagen en alta calidad", "Producción en Fairis", "Transporte", "Instalación", "Otros"];
+
 export function categoriesFor(workType: WorkType): string[] {
+  if (workType === "Paneles de vidrio") return PANEL_CATEGORIES;
+  if (workType === "Vitral") return ["Arte", "Producción", "Instalación", "Otros"];
   if (workType === "Escultura") return SCULPTURE_CATEGORIES;
   if (workType === "Óleo sobre lienzo o tabla") return OIL_CATEGORIES;
   if (workType === "Mural") return MURAL_CATEGORIES;
@@ -340,10 +326,14 @@ export function categoriesFor(workType: WorkType): string[] {
 
 export const ALL_CATEGORIES = Array.from(
   new Set([
+    ...PANEL_CATEGORIES,
     ...SCULPTURE_CATEGORIES,
     ...OIL_CATEGORIES,
     ...MURAL_CATEGORIES,
     ...GENERAL_CATEGORIES,
+    "Arte",
+    "Producción",
+    "Instalación",
   ]),
 );
 
@@ -482,12 +472,7 @@ export interface ProjectFile {
 }
 
 export type ProjectPhase =
-  | "Pendiente"
-  | "Diseño"
-  | "Producción"
-  | "Acabado"
-  | "Listo para entregar"
-  | "Entregado";
+  "Pendiente" | "Diseño" | "Producción" | "Acabado" | "Listo para entregar" | "Entregado";
 
 export const PROJECT_PHASES: ProjectPhase[] = [
   "Pendiente",
@@ -519,12 +504,7 @@ export interface ArtModel {
 
 export type StageStatus = "Pendiente" | "En proceso" | "Terminada" | "Detenida";
 
-export const STAGE_STATUSES: StageStatus[] = [
-  "Pendiente",
-  "En proceso",
-  "Terminada",
-  "Detenida",
-];
+export const STAGE_STATUSES: StageStatus[] = ["Pendiente", "En proceso", "Terminada", "Detenida"];
 
 export interface ProductionStep {
   id: string;
@@ -540,6 +520,15 @@ export interface ProductionStep {
 
 /** Etapas sugeridas según el tipo de obra; se pueden personalizar por proyecto. */
 export const STAGE_TEMPLATES: Record<WorkType, string[]> = {
+  "Paneles de vidrio": PANEL_STAGES,
+  Vitral: [
+    "Elaboración del arte",
+    "Aprobación del arte",
+    "Elaboración de plantilla",
+    "Producción / elaboración del vitral",
+    "Instalación",
+    "Otros",
+  ],
   Escultura: [
     "Diseño / modelado",
     "Fabricación de molde",
@@ -582,14 +571,7 @@ export const STAGE_TEMPLATES: Record<WorkType, string[]> = {
     "Informe técnico",
     "Entrega",
   ],
-  Otro: [
-    "Diseño",
-    "Producción",
-    "Acabado",
-    "Control de calidad",
-    "Embalaje",
-    "Entrega",
-  ],
+  Otro: ["Diseño", "Producción", "Acabado", "Control de calidad", "Embalaje", "Entrega"],
 };
 
 /* ---------- 25. Proveedores y cuentas por pagar ---------- */
@@ -609,6 +591,8 @@ export type PurchaseStatus = "Pendiente" | "Pago parcial" | "Pagado";
 export const PURCHASE_STATUSES: PurchaseStatus[] = ["Pendiente", "Pago parcial", "Pagado"];
 
 export interface Purchase {
+  sourceCostId?: string;
+  sourceLaborId?: string;
   id: string;
   code: string;
   supplierId: string;

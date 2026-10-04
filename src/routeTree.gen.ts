@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as CerebroValverdeRouteImport } from './routes/cerebro-valverde'
 import { Route as ClientesRouteImport } from './routes/clientes'
 import { Route as CotizadorRouteImport } from './routes/cotizador'
+import { Route as DocumentosRouteImport } from './routes/documentos'
 import { Route as FlujoCajaRouteImport } from './routes/flujo-caja'
 import { Route as GastosRouteImport } from './routes/gastos'
 import { Route as GestionComercialRouteImport } from './routes/gestion-comercial'
@@ -45,6 +46,11 @@ const ClientesRoute = ClientesRouteImport.update({
 const CotizadorRoute = CotizadorRouteImport.update({
   id: '/cotizador',
   path: '/cotizador',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DocumentosRoute = DocumentosRouteImport.update({
+  id: '/documentos',
+  path: '/documentos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FlujoCajaRoute = FlujoCajaRouteImport.update({
@@ -118,6 +124,7 @@ export interface FileRoutesByFullPath {
   '/cerebro-valverde': typeof CerebroValverdeRoute
   '/clientes': typeof ClientesRoute
   '/cotizador': typeof CotizadorRoute
+  '/documentos': typeof DocumentosRoute
   '/flujo-caja': typeof FlujoCajaRoute
   '/gastos': typeof GastosRoute
   '/gestion-comercial': typeof GestionComercialRoute
@@ -137,6 +144,7 @@ export interface FileRoutesByTo {
   '/cerebro-valverde': typeof CerebroValverdeRoute
   '/clientes': typeof ClientesRoute
   '/cotizador': typeof CotizadorRoute
+  '/documentos': typeof DocumentosRoute
   '/flujo-caja': typeof FlujoCajaRoute
   '/gastos': typeof GastosRoute
   '/gestion-comercial': typeof GestionComercialRoute
@@ -157,6 +165,7 @@ export interface FileRoutesById {
   '/cerebro-valverde': typeof CerebroValverdeRoute
   '/clientes': typeof ClientesRoute
   '/cotizador': typeof CotizadorRoute
+  '/documentos': typeof DocumentosRoute
   '/flujo-caja': typeof FlujoCajaRoute
   '/gastos': typeof GastosRoute
   '/gestion-comercial': typeof GestionComercialRoute
@@ -178,6 +187,7 @@ export interface FileRouteTypes {
     | '/cerebro-valverde'
     | '/clientes'
     | '/cotizador'
+    | '/documentos'
     | '/flujo-caja'
     | '/gastos'
     | '/gestion-comercial'
@@ -197,6 +207,7 @@ export interface FileRouteTypes {
     | '/cerebro-valverde'
     | '/clientes'
     | '/cotizador'
+    | '/documentos'
     | '/flujo-caja'
     | '/gastos'
     | '/gestion-comercial'
@@ -216,6 +227,7 @@ export interface FileRouteTypes {
     | '/cerebro-valverde'
     | '/clientes'
     | '/cotizador'
+    | '/documentos'
     | '/flujo-caja'
     | '/gastos'
     | '/gestion-comercial'
@@ -236,6 +248,7 @@ export interface RootRouteChildren {
   CerebroValverdeRoute: typeof CerebroValverdeRoute
   ClientesRoute: typeof ClientesRoute
   CotizadorRoute: typeof CotizadorRoute
+  DocumentosRoute: typeof DocumentosRoute
   FlujoCajaRoute: typeof FlujoCajaRoute
   GastosRoute: typeof GastosRoute
   GestionComercialRoute: typeof GestionComercialRoute
@@ -279,6 +292,13 @@ declare module '@tanstack/react-router' {
       path: '/cotizador'
       fullPath: '/cotizador'
       preLoaderRoute: typeof CotizadorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/documentos': {
+      id: '/documentos'
+      path: '/documentos'
+      fullPath: '/documentos'
+      preLoaderRoute: typeof DocumentosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/flujo-caja': {
@@ -380,6 +400,7 @@ const rootRouteChildren: RootRouteChildren = {
   CerebroValverdeRoute: CerebroValverdeRoute,
   ClientesRoute: ClientesRoute,
   CotizadorRoute: CotizadorRoute,
+  DocumentosRoute: DocumentosRoute,
   FlujoCajaRoute: FlujoCajaRoute,
   GastosRoute: GastosRoute,
   GestionComercialRoute: GestionComercialRoute,

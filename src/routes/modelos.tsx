@@ -1,3 +1,5 @@
+import { PhotoGallery } from "@/components/photos/PhotoGallery";
+import { RecordTable } from "@/components/RecordTable";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { AppShell } from "@/components/AppShell";
@@ -28,16 +30,24 @@ export const Route = createFileRoute("/modelos")({
 function ModelosPage() {
   const { artModels, molds } = useStore();
 
-  const avg = (list: number[]) =>
-    list.length ? list.reduce((s, x) => s + x, 0) / list.length : 0;
+  const avg = (list: number[]) => (list.length ? list.reduce((s, x) => s + x, 0) / list.length : 0);
 
   return (
     <AppShell
       title="Modelos y Obras"
       subtitle={`${artModels.length} modelos con fichas históricas de producción`}
     >
-      <div className="grid gap-5 xl:grid-cols-2">
-        {artModels.map((m) => {
+      <RecordTable
+        label="Modelos y obras"
+        rows={artModels}
+        rowKey={(m) => m.id}
+        columns={[
+          { title: "Modelo", value: (m) => m.name },
+          { title: "Costo promedio", value: (m) => currency(m.averageCost) },
+          { title: "Precio promedio", value: (m) => currency(avg(m.salePrices)) },
+          { title: "Moldes", value: (m) => m.moldIds.length },
+        ]}
+        renderDetails={(m) => {
           const activeMolds = molds.filter((x) => m.moldIds.includes(x.id));
           const prices = m.salePrices;
           const averagePrice = avg(prices);
@@ -55,6 +65,12 @@ function ModelosPage() {
                 />
               )}
               <CardContent className="space-y-4 px-5">
+                <PhotoGallery
+                  kind="model"
+                  entityId={m.id}
+                  title="Galería del modelo"
+                  initialCategory="Obra terminada"
+                />
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
                   <div className="min-w-0">
                     <p className="font-display truncate text-xl">
@@ -133,8 +149,8 @@ function ModelosPage() {
               </CardContent>
             </Card>
           );
-        })}
-      </div>
+        }}
+      />
     </AppShell>
   );
 }
