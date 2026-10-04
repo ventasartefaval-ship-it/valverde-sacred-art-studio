@@ -58,3 +58,7 @@ El consentimiento gobierna consulta conversacional, lectura auxiliar, búsqueda 
 Distribución: aplicación web responsive de Lovable, proyecto `aa069363-17df-4b83-9c65-189e1b7bf54c`; sincronización GitHub `main` y publicación con Lovable. No hay proyecto Android/iOS, manifiesto PWA ni instalador móvil en este repositorio. La actualización se recibe al recargar la URL publicada en el teléfono.
 
 Validación: 118 pruebas unitarias aprobadas, TypeScript y compilación de producción correctos. Prueba de base de datos con rol authenticated y rollback: cuatro combinaciones en categoría sensible y expediente privado, conservación al editar título y expediente. Los seis documentos anteriores conservaron su huella de permisos. UI con backend simulado a 390, 768 y 1280 px: elección obligatoria, guardado, cambio de categoría, análisis/reemplazo de XML y ausencia de desbordamiento horizontal; inspección visual móvil. No se verificó un teléfono físico.
+
+## Aclaración de estado de indexación — 2026-10-04
+
+El documento posterior a la publicación tiene `use_in_ai=true` y `indexing_status=not_indexed`. No es una pérdida de consentimiento ni una cola fallida: no existe proceso de indexación y la base solo admite `not_indexed`. Se reemplaza la etiqueta ambigua por IA autorizada / índice automático no configurado, con explicación para archivos nuevos, acceso al asistente y pasos para consultar por título/cliente. IA No muestra exclusión explícita. Configurar búsqueda completa requiere conectar un servicio de indexación; no se simula éxito ni se altera estado/permisos.

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
 import { Plus, FileText, FolderOpen, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -420,6 +421,25 @@ export function DocumentWorkspace() {
           </p>
         </div>
       )}
+      <aside
+        className="space-y-2 rounded-md border p-3 text-sm"
+        aria-label="Estado de la búsqueda documental"
+      >
+        <p className="font-medium">La indexación automática aún no está configurada</p>
+        <p className="text-muted-foreground">
+          Esto también se aplica a documentos nuevos: subir un archivo no crea un índice de IA. Con
+          acceso IA Sí, puedes buscarlo por título o cliente en Valverde IA y consultar su ficha y
+          la lectura puntual del original. No equivale a una búsqueda completa de todo el contenido.
+          Con IA No, queda excluido de esas consultas.
+        </p>
+        <p className="text-muted-foreground">
+          Para activar la búsqueda por contenido de toda la biblioteca, falta conectar un servicio
+          de indexación. Volver a subir el archivo o cambiar su privacidad no lo activa.
+        </p>
+        <Link to="/valverde-ia" className="inline-block py-2 underline">
+          Abrir Valverde IA
+        </Link>
+      </aside>
       <div className="overflow-x-auto rounded-md border">
         <Table>
           <TableHeader>
@@ -430,7 +450,7 @@ export function DocumentWorkspace() {
                 "Fecha",
                 "Vinculación",
                 "Privacidad",
-                "Biblioteca IA",
+                "Acceso de IA",
                 "Acciones",
               ].map((h) => (
                 <TableHead key={h}>{h}</TableHead>
@@ -450,7 +470,21 @@ export function DocumentWorkspace() {
                 <TableCell>{d.document_date || "Sin fecha"}</TableCell>
                 <TableCell>{related(d) || d.person_name || "Sin vincular"}</TableCell>
                 <TableCell>{d.privacy}</TableCell>
-                <TableCell>{d.use_in_ai ? "Autorizado · sin indexar" : "No"}</TableCell>
+                <TableCell>
+                  {d.use_in_ai ? (
+                    <div className="min-w-40 space-y-1 text-sm">
+                      <p>IA autorizada</p>
+                      <p className="text-xs text-muted-foreground">
+                        Índice automático no configurado
+                      </p>
+                      <Link to="/valverde-ia" className="inline-block py-2 underline">
+                        Consultar en Valverde IA
+                      </Link>
+                    </div>
+                  ) : (
+                    <span>IA no autorizada · excluido de consultas</span>
+                  )}
+                </TableCell>
                 <TableCell>
                   <div className="flex gap-2">
                     <Button
@@ -569,7 +603,8 @@ export function DocumentWorkspace() {
                   Normal y Privado conservan el archivo protegido dentro de tu cuenta. Privado lo
                   identifica como confidencial. Tú decides por separado si Valverde IA puede
                   consultarlo: Sí permite usar su contenido y metadatos, incluso si es privado; No
-                  lo excluye. La categoría y el expediente no cambian estas elecciones.
+                  lo excluye. La indexación automática aún no está configurada. La categoría y el
+                  expediente no cambian estas elecciones.
                 </p>
               </fieldset>
               {!existing && (
