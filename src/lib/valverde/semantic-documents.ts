@@ -1,7 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { isSensitive } from "@/lib/documents/model";
 
 /** Read-only semantic retrieval. Secrets and owner-scoped records stay server-side. */
 export const semanticDocuments = createServerFn({ method: "POST" })
@@ -15,23 +14,19 @@ export const semanticDocuments = createServerFn({ method: "POST" })
       .from("documents")
       .select("id,title,category,document_type,document_date,metadata,person_name")
       .eq("owner_user_id", context.userId)
-      .eq("privacy", "Normal")
       .eq("use_in_ai", true)
       .is("deleted_at", null)
       .order("created_at", { ascending: false })
       .limit(101);
     if (error) throw new Error("No se pudieron consultar los documentos.");
-    const docs = (rows || [])
-      .slice(0, 100)
-      .filter((d: any) => !isSensitive(d))
-      .map((d: any) => ({
-        ...d,
-        metadata: {
-          description: String(d.metadata?.description || "").slice(0, 1500),
-          client_name: String(d.metadata?.client_name || "").slice(0, 250),
-          project_name: String(d.metadata?.project_name || "").slice(0, 250),
-        },
-      }));
+    const docs = (rows || []).slice(0, 100).map((d: any) => ({
+      ...d,
+      metadata: {
+        description: String(d.metadata?.description || "").slice(0, 1500),
+        client_name: String(d.metadata?.client_name || "").slice(0, 250),
+        project_name: String(d.metadata?.project_name || "").slice(0, 250),
+      },
+    }));
     if (!docs.length) return { available: true, ids: [] as string[], limited: false };
     const response = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",

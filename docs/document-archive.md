@@ -11,8 +11,8 @@ Pantalla `/documentos` integrada en el menú. Lectura local de PDF, DOCX e imág
 - Supabase Storage, bucket privado `sacrum-documents`, ruta `<usuario>/<UUID>.<extensión>`. Se conserva el archivo original completo, sin base64 en tablas.
 - `public.documents`: título, nombre/path/MIME/tamaño, categoría, tipo, fecha, valor, vínculos a clientes/proyectos/proveedores, persona por nombre (la app no tiene tabla independiente de trabajadores), expediente, privacidad, consentimiento IA, metadatos confirmados y marcas temporales.
 - `public.document_dossiers`: expediente, categoría, persona, vínculos y ficha de contrato (institución, proceso, número, monto, fecha, objeto, plazo, estado, responsable).
-- RLS por propietario, verificación de propiedad de vínculos y bucket privado. Normal y Privado son ambos privados respecto a otras cuentas; Normal solo permite autorizar una futura incorporación a IA.
-- Los documentos de identidad, laborales, bancarios y categorías oficiales sensibles se fuerzan a Privado / IA No. Los nuevos documentos no sensibles empiezan en Normal / IA Sí. Los sensibles permanecen Privado / IA No. La privacidad del expediente se propaga a sus documentos.
+- RLS por propietario, verificación de propiedad de vínculos y bucket privado. Normal y Privado son ambos privados respecto a otras cuentas; la etiqueta Privado identifica contenido confidencial y el consentimiento IA se elige por separado.
+- El formulario exige elegir privacidad (Normal / Privado) y acceso IA (Sí / No) para cada documento nuevo, también referencias de factura. Admite las cuatro combinaciones, incluidas categorías sensibles y expedientes privados. El análisis, el cambio de archivo, la categoría y el expediente conservan ambas elecciones. Editar documentos existentes conserva sus permisos salvo cambio explícito.
 - Archivar quita del listado y bloquea nuevas descargas; conserva el objeto físico. Los enlaces firmados ya emitidos duran hasta cinco minutos.
 - Si falla la creación de metadatos tras subir el archivo se intenta limpiar el objeto. Un fallo simultáneo de red puede dejar un objeto huérfano privado; requerirá limpieza administrativa futura.
 
@@ -28,7 +28,7 @@ Los archivos no se envían a OpenAI ni a servicios de OCR. El OCR descarga inici
 
 `use_in_ai` y `indexing_status=not_indexed` dejan explícito que autorización e indexación son cosas distintas. `indexableAttributes` prepara tipo, categoría, proyecto, cliente, persona, obra y fecha, pero no realiza llamadas.
 
-Para conectar: configurar una credencial OpenAI exclusivamente en servidor, crear vector stores aislados por cuenta, implementar la carga/indexación solo con consentimiento y documentos no privados, permisos de recuperación, retiro de índices al revocar consentimiento y citas al documento. Mantener aparte la validación de conocimientos de Cerebro Valverde. No confundir revisión documental con validación técnica de conocimiento.
+Para conectar: configurar una credencial OpenAI exclusivamente en servidor, crear vector stores aislados por cuenta, implementar la carga/indexación solo con consentimiento explícito, permisos de recuperación, retiro de índices al revocar consentimiento y citas al documento. Mantener aparte la validación de conocimientos de Cerebro Valverde. No confundir revisión documental con validación técnica de conocimiento.
 
 Referencia oficial: https://developers.openai.com/api/docs/guides/tools-file-search (File Search, vector stores y filtros de atributos).
 
@@ -48,3 +48,13 @@ Actualización del formulario: campos principales reducidos a título, tipo, fec
 Verificación previa: lectura en navegador de PDF/DOCX/PNG de prueba (fecha 02/10/2026, valor 1950), sin guardarlos. TypeScript y build correctos. Pruebas de persistencia simuladas; verificación real de guardado/RLS pendiente de autorizar migración. No publicado.
 
 Estado actual: formulario simplificado publicado. Migración aplicada sin cambios en los conteos de clientes (10), proyectos (7), costos (19) ni cuentas por pagar (6).
+
+## Actualización de permisos independientes — 2026-10-04
+
+Migración incremental `0016_independent_document_permissions.sql`: retira la restricción que vinculaba Privado con IA No y las imposiciones automáticas de categoría/expediente. Conserva RLS por propietario, comprobación de vínculos, propietario y ruta inmutables y bucket privado. No actualiza registros existentes. Aplicada el 2026-10-04 antes de publicar el nuevo formulario.
+
+El consentimiento gobierna consulta conversacional, lectura auxiliar, búsqueda semántica en servidor y preparación de atributos. No autoriza automáticamente documentos anteriores. Las cotizaciones operativas conservan su acceso previo. El formulario móvil apila los dos selectores, visibles fuera de Información adicional.
+
+Distribución: aplicación web responsive de Lovable, proyecto `aa069363-17df-4b83-9c65-189e1b7bf54c`; sincronización GitHub `main` y publicación con Lovable. No hay proyecto Android/iOS, manifiesto PWA ni instalador móvil en este repositorio. La actualización se recibe al recargar la URL publicada en el teléfono.
+
+Validación: 118 pruebas unitarias aprobadas, TypeScript y compilación de producción correctos. Prueba de base de datos con rol authenticated y rollback: cuatro combinaciones en categoría sensible y expediente privado, conservación al editar título y expediente. Los seis documentos anteriores conservaron su huella de permisos. UI con backend simulado a 390, 768 y 1280 px: elección obligatoria, guardado, cambio de categoría, análisis/reemplazo de XML y ausencia de desbordamiento horizontal; inspección visual móvil. No se verificó un teléfono físico.

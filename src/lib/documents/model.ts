@@ -73,7 +73,10 @@ export const documentDraftSchema = z.object({
           new Date(s).toISOString().slice(0, 10) === s),
       "Fecha inválida",
     ),
-  amount: z.preprocess((v) => v === "" || v === undefined ? null : v, z.number().finite().nonnegative().nullable()),
+  amount: z.preprocess(
+    (v) => (v === "" || v === undefined ? null : v),
+    z.number().finite().nonnegative().nullable(),
+  ),
   client_id: z.string(),
   project_id: z.string(),
   supplier_id: z.string(),
@@ -117,7 +120,7 @@ export const blankDocument = (): DocumentDraft => ({
   person_name: "",
   dossier_id: "",
   privacy: "Normal",
-  use_in_ai: true,
+  use_in_ai: false,
   metadata: blankMetadata(),
 });
 export function isSensitive(d: Pick<DocumentDraft, "category" | "document_type">) {
@@ -128,8 +131,7 @@ export function isSensitive(d: Pick<DocumentDraft, "category" | "document_type">
   );
 }
 export function enforcePrivacy(d: DocumentDraft): DocumentDraft {
-  const privacy = isSensitive(d) ? "Privado" : d.privacy;
-  return { ...d, privacy, use_in_ai: privacy === "Privado" ? false : d.use_in_ai };
+  return { ...d }; // Privacy and AI consent are independent, explicit owner choices.
 }
 export const DOCUMENT_ACCEPT = ".pdf,.docx,.doc,.jpg,.jpeg,.png,.webp,.xml";
 export const MAX_DOCUMENT_BYTES = 20 * 1024 * 1024;
@@ -200,7 +202,7 @@ export function matchesDocumentSearch(
 }
 /** Reserved metadata for a future, explicitly enabled indexing job. Never performs network calls. */
 export function indexableAttributes(d: DocumentRecord) {
-  if (d.privacy === "Privado" || !d.use_in_ai || isSensitive(d)) return null;
+  if (!d.use_in_ai) return null;
   return {
     document_id: d.id,
     category: d.category,

@@ -36,8 +36,6 @@ import {
   blankDocument,
   blankMetadata,
   documentMime,
-  enforcePrivacy,
-  isSensitive,
   matchesDocumentSearch,
   type DocumentDraft,
   type DocumentRecord,
@@ -71,6 +69,7 @@ function Choice({
   return (
     <Field label={label}>
       <select
+        aria-label={label}
         disabled={disabled}
         className="h-10 w-full min-w-0 rounded-md border bg-background px-2"
         value={value}
@@ -106,6 +105,7 @@ export function DocumentWorkspace() {
     to: "",
   });
   const [draft, setDraft] = useState<DocumentDraft | null>(null);
+  const [permissionChoices, setPermissionChoices] = useState({ privacy: false, ai: false });
   const [existing, setExisting] = useState<DocumentRecord | undefined>();
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
@@ -185,10 +185,11 @@ export function DocumentWorkspace() {
       ),
   );
   function change(patch: Partial<DocumentDraft>) {
-    setDraft((d) => (d ? enforcePrivacy({ ...d, ...patch }) : null));
+    setDraft((d) => (d ? { ...d, ...patch } : null));
   }
   function start(invoice = false) {
     setExisting(undefined);
+    setPermissionChoices({ privacy: false, ai: false });
     setFile(null);
     setText("");
     setSuggestions(null);
@@ -212,7 +213,11 @@ export function DocumentWorkspace() {
       return;
     }
     setFile(selected);
-    setDraft(analyzeDocumentText("", selected.name, store).draft);
+    setDraft((current) => ({
+      ...analyzeDocumentText("", selected.name, store).draft,
+      privacy: current?.privacy ?? "Normal",
+      use_in_ai: current?.use_in_ai ?? false,
+    }));
     setText("");
     setWarnings([]);
     setSuggestions(null);
@@ -226,12 +231,20 @@ export function DocumentWorkspace() {
       const result = analyzeDocumentText(extraction.text, selected.name, store);
       setText(extraction.text);
       setSuggestions(result);
-      setDraft(result.draft);
+      setDraft((current) => ({
+        ...result.draft,
+        privacy: current?.privacy ?? "Normal",
+        use_in_ai: current?.use_in_ai ?? false,
+      }));
       setWarnings([...extraction.warnings, ...result.warnings]);
     } catch (e) {
       setText("");
       setSuggestions(null);
-      setDraft(analyzeDocumentText("", selected.name, store).draft);
+      setDraft((current) => ({
+        ...analyzeDocumentText("", selected.name, store).draft,
+        privacy: current?.privacy ?? "Normal",
+        use_in_ai: current?.use_in_ai ?? false,
+      }));
       setWarnings([
         `No se pudo completar la lectura: ${e instanceof Error ? e.message : String(e)}. Puede revisar y completar los campos manualmente.`,
       ]);
@@ -243,7 +256,12 @@ export function DocumentWorkspace() {
     }
   }
   async function save() {
-    if (!draft || !draft.title.trim()) return;
+    if (
+      !draft ||
+      !draft.title.trim() ||
+      (!existing && (!permissionChoices.privacy || !permissionChoices.ai))
+    )
+      return;
     setBusy(true);
     try {
       await saveDocument(draft, file, existing);
@@ -274,7 +292,7 @@ export function DocumentWorkspace() {
         privacy: dossierCategory === "Personal / Trabajadores" ? "Privado" : "Normal",
       });
       await refresh();
-      if (draft) change({ dossier_id: d.id, privacy: d.privacy });
+      if (draft) change({ dossier_id: d.id });
       setNewDossier(false);
       toast.success("Expediente creado");
     } catch (e) {
@@ -284,11 +302,7 @@ export function DocumentWorkspace() {
     }
   }
   function selectDossier(id: string) {
-    const selected = dossiers.find((d) => d.id === id);
-    change({
-      dossier_id: id,
-      ...(selected?.privacy === "Privado" ? { privacy: "Privado" as const, use_in_ai: false } : {}),
-    });
+    change({ dossier_id: id });
   }
   return (
     <div className="space-y-5">
@@ -317,7 +331,7 @@ export function DocumentWorkspace() {
       </div>
       <p className="text-sm text-muted-foreground">
         Seleccione un archivo, revise las sugerencias y confirme para guardarlo. La lectura se
-        realiza en este dispositivo. Biblioteca IA aún no está conectada.
+        realiza en este dispositivo. Elige la privacidad y el acceso de IA antes de guardar.
       </p>
       {error && (
         <p role="alert" className="rounded-md border p-3 text-sm">
@@ -526,6 +540,38 @@ export function DocumentWorkspace() {
           </DialogHeader>
           {draft && (
             <div className="space-y-4">
+              <fieldset
+                disabled={busy}
+                className="grid min-w-0 gap-3 rounded-lg border p-3 sm:grid-cols-2"
+              >
+                <legend className="px-1 text-sm font-medium">Privacidad y acceso de IA</legend>
+                <Choice
+                  label="Privacidad del documento"
+                  value={existing || permissionChoices.privacy ? draft.privacy : ""}
+                  onChange={(v) => {
+                    setPermissionChoices((c) => ({ ...c, privacy: !!v }));
+                    if (v) change({ privacy: v as DocumentDraft["privacy"] });
+                  }}
+                  items={options(["Normal", "Privado"])}
+                  empty="Elige la privacidad"
+                />
+                <Choice
+                  label="¿Permitir acceso a Valverde IA?"
+                  value={existing || permissionChoices.ai ? (draft.use_in_ai ? "Sí" : "No") : ""}
+                  onChange={(v) => {
+                    setPermissionChoices((c) => ({ ...c, ai: !!v }));
+                    if (v) change({ use_in_ai: v === "Sí" });
+                  }}
+                  items={options(["No", "Sí"])}
+                  empty="Elige el acceso de IA"
+                />
+                <p className="text-xs text-muted-foreground sm:col-span-2">
+                  Normal y Privado conservan el archivo protegido dentro de tu cuenta. Privado lo
+                  identifica como confidencial. Tú decides por separado si Valverde IA puede
+                  consultarlo: Sí permite usar su contenido y metadatos, incluso si es privado; No
+                  lo excluye. La categoría y el expediente no cambian estas elecciones.
+                </p>
+              </fieldset>
               {!existing && (
                 <>
                   <input
@@ -748,26 +794,6 @@ export function DocumentWorkspace() {
                   <Button type="button" variant="outline" onClick={() => setNewDossier(true)}>
                     Crear expediente
                   </Button>
-                  <Choice
-                    label="Privacidad"
-                    value={draft.privacy}
-                    disabled={
-                      isSensitive(draft) ||
-                      dossiers.find((d) => d.id === draft.dossier_id)?.privacy === "Privado"
-                    }
-                    onChange={(v) => change({ privacy: v as DocumentDraft["privacy"] })}
-                    items={options(["Normal", "Privado"])}
-                    empty="Seleccione"
-                  />
-                  <Choice
-                    label="Usar en Valverde IA"
-                    value={draft.use_in_ai ? "Sí" : "No"}
-                    disabled={draft.privacy === "Privado"}
-                    onChange={(v) => change({ use_in_ai: v === "Sí" })}
-                    items={options(["No", "Sí"])}
-                    empty="Seleccione"
-                  />
-
                   {Object.entries(DETAIL_FIELDS).map(([key, label]) => (
                     <Field key={key} label={label}>
                       <Textarea
@@ -791,11 +817,6 @@ export function DocumentWorkspace() {
                     <Textarea readOnly rows={8} value={text} />
                   </details>
                 )}
-                <p className="text-xs text-muted-foreground">
-                  Los archivos se guardarán en almacenamiento privado. Marcar “Sí” solo autoriza una
-                  conexión futura; no envía ni incorpora el documento a Cerebro Valverde. Los
-                  documentos privados quedan excluidos.
-                </p>
               </details>
             </div>
           )}
@@ -814,6 +835,7 @@ export function DocumentWorkspace() {
               disabled={
                 busy ||
                 !draft?.title.trim() ||
+                (!existing && (!permissionChoices.privacy || !permissionChoices.ai)) ||
                 (!existing && !file && draft?.document_type !== "Factura (referencia)")
               }
               onClick={() => void save()}

@@ -1,7 +1,7 @@
 import { blankDocument, blankMetadata } from "../documents/model";
 import { quoteSummary } from "../quote-summary";
 import type { DocumentRecord } from "../documents/model";
-import { isSensitive, normalizeDocumentText as n } from "../documents/model";
+import { normalizeDocumentText as n } from "../documents/model";
 import type { StoreData } from "../supabase-repo";
 
 export interface DocumentContext {
@@ -81,8 +81,7 @@ export function searchableDocument(
     .filter(Boolean)
     .join(" ");
 }
-export const canConsultDocument = (d: DocumentRecord) =>
-  d.use_in_ai && d.privacy !== "Privado" && !isSensitive(d);
+export const canConsultDocument = (d: DocumentRecord) => d.use_in_ai;
 export function isDocumentQuestion(q: string, context?: DocumentContext) {
   const s = n(q);
   return (
@@ -246,6 +245,7 @@ export function documentConversation(
 export function quoteDocuments(data: Pick<StoreData, "quotes" | "clients">): DocumentRecord[] {
   return data.quotes.map((q) => ({
     ...blankDocument(),
+    use_in_ai: true, // Existing operational quotes retain their current assistant access.
     id: `quote:${q.id}`,
     title: `${q.code} · ${q.workName}`,
     document_type: "Cotización",

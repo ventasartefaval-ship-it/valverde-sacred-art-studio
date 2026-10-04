@@ -148,7 +148,7 @@ export async function archiveDocument(d: DocumentRecord) {
 
 /** Reads the original for this conversation only. Never indexes extracted text. */
 export async function readDocumentAuxiliary(d: DocumentRecord, signal: AbortSignal) {
-  if (!d.path || d.privacy === "Privado" || !d.use_in_ai) return "";
+  if (!d.path || !d.use_in_ai) return "";
   const { data, error } = await bucket().download(d.path);
   if (error || !data) throw new Error("No se pudo leer el original.");
   if (signal.aborted) return "";
