@@ -2,7 +2,7 @@
 
 ## Estado de entrega
 
-Pantalla `/documentos` integrada en el menú. Lectura local de PDF, DOCX e imágenes (OCR), clasificación por reglas, vínculos sugeridos, revisión editable y confirmación antes de subir. Buscador de nombre/archivo/metadatos y filtros por categoría, cliente, proyecto, persona, proveedor, fecha, tipo y expediente. Formularios de expediente de contratación pública/persona. Referencias de factura con adjunto opcional. Sin altas automáticas en clientes, proyectos, proveedores o personal.
+Pantalla `/documentos` integrada en el menú. Lectura local de PDF, DOCX e imágenes (OCR), clasificación por reglas, vínculos únicos detectados automáticamente, revisión editable y guardado con archivo y título. Buscador de nombre/archivo/metadatos y filtros por categoría, cliente, proyecto, persona, proveedor, fecha, tipo y expediente. Formularios de expediente de contratación pública/persona. Referencias de factura con adjunto opcional. Sin altas automáticas en clientes, proyectos, proveedores o personal.
 
 **Migración 0015 pendiente de autorización. No ejecutada.** El guardado, las descargas, los expedientes persistentes y la búsqueda de registros guardados solo se podrán verificar contra la base después de aplicarla. La vista previa indica esto y permite probar la lectura sin guardar archivos.
 
@@ -12,7 +12,7 @@ Pantalla `/documentos` integrada en el menú. Lectura local de PDF, DOCX e imág
 - `public.documents`: título, nombre/path/MIME/tamaño, categoría, tipo, fecha, valor, vínculos a clientes/proyectos/proveedores, persona por nombre (la app no tiene tabla independiente de trabajadores), expediente, privacidad, consentimiento IA, metadatos confirmados y marcas temporales.
 - `public.document_dossiers`: expediente, categoría, persona, vínculos y ficha de contrato (institución, proceso, número, monto, fecha, objeto, plazo, estado, responsable).
 - RLS por propietario, verificación de propiedad de vínculos y bucket privado. Normal y Privado son ambos privados respecto a otras cuentas; Normal solo permite autorizar una futura incorporación a IA.
-- Los documentos de identidad, laborales, bancarios y categorías oficiales sensibles se fuerzan a Privado / IA No. Todos los nuevos documentos empiezan privados por precaución. La privacidad del expediente se propaga a sus documentos.
+- Los documentos de identidad, laborales, bancarios y categorías oficiales sensibles se fuerzan a Privado / IA No. Los nuevos documentos no sensibles empiezan en Normal / IA Sí. Los sensibles permanecen Privado / IA No. La privacidad del expediente se propaga a sus documentos.
 - Archivar quita del listado y bloquea nuevas descargas; conserva el objeto físico. Los enlaces firmados ya emitidos duran hasta cinco minutos.
 - Si falla la creación de metadatos tras subir el archivo se intenta limpiar el objeto. Un fallo simultáneo de red puede dejar un objeto huérfano privado; requerirá limpieza administrativa futura.
 
@@ -43,4 +43,6 @@ Referencia oficial: https://developers.openai.com/api/docs/guides/tools-file-sea
 - `src/components/AppShell.tsx`, `src/routeTree.gen.ts`: enlace y ruta.
 - `tests/documents.test.mjs`: extracción, privacidad, archivos, búsqueda y fallo de persistencia simulado.
 
-Verificación: lectura en navegador de PDF/DOCX/PNG de prueba (fecha 02/10/2026, valor 1950), sin guardarlos. TypeScript y build correctos. Pruebas de persistencia simuladas; verificación real de guardado/RLS pendiente de autorizar migración. No publicado.
+Actualización del formulario: campos principales reducidos a título, tipo, fecha y cliente; resto colapsado en Información adicional. Sin casilla obligatoria de revisión ni bloqueo por errores del listado. El OCR es auxiliar, no se persiste como conocimiento.
+
+Verificación previa: lectura en navegador de PDF/DOCX/PNG de prueba (fecha 02/10/2026, valor 1950), sin guardarlos. TypeScript y build correctos. Pruebas de persistencia simuladas; verificación real de guardado/RLS pendiente de autorizar migración. No publicado.

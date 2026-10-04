@@ -129,6 +129,10 @@ export function analyzeDocumentText(
     .filter((s) => includes(s.name) || (s.company && includes(s.company)))
     .map((s) => s.id);
   const people = [...new Set(data.laborEntries.map((l) => l.person).filter((p) => includes(p)))];
+  if (clientIds.length === 1) d.client_id = clientIds[0]!;
+  if (projectIds.length === 1) d.project_id = projectIds[0]!;
+  if (supplierIds.length === 1) d.supplier_id = supplierIds[0]!;
+  if (people.length === 1) d.person_name = people[0]!;
   if (!text.trim())
     warnings.push(
       "No se obtuvo texto. Complete la ficha manualmente; el archivo puede archivarse igualmente.",

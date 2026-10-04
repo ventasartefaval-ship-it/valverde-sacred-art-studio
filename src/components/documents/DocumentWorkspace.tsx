@@ -114,7 +114,6 @@ export function DocumentWorkspace() {
   const [warnings, setWarnings] = useState<string[]>([]);
   const [progress, setProgress] = useState("");
   const [busy, setBusy] = useState(false);
-  const [reviewed, setReviewed] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [newDossier, setNewDossier] = useState(false);
@@ -187,7 +186,6 @@ export function DocumentWorkspace() {
   );
   function change(patch: Partial<DocumentDraft>) {
     setDraft((d) => (d ? enforcePrivacy({ ...d, ...patch }) : null));
-    setReviewed(false);
   }
   function start(invoice = false) {
     setExisting(undefined);
@@ -195,7 +193,6 @@ export function DocumentWorkspace() {
     setText("");
     setSuggestions(null);
     setWarnings([]);
-    setReviewed(false);
     setDraft({
       ...blankDocument(),
       ...(invoice
@@ -215,8 +212,11 @@ export function DocumentWorkspace() {
       return;
     }
     setFile(selected);
+    setDraft(analyzeDocumentText("", selected.name, store).draft);
+    setText("");
+    setWarnings([]);
+    setSuggestions(null);
     setBusy(true);
-    setReviewed(false);
     const controller = new AbortController();
     abortRef.current = controller;
     const timer = setTimeout(() => controller.abort(), 120000);
@@ -243,11 +243,13 @@ export function DocumentWorkspace() {
     }
   }
   async function save() {
-    if (!draft || !reviewed) return;
+    if (!draft || !draft.title.trim()) return;
     setBusy(true);
     try {
       await saveDocument(draft, file, existing);
-      toast.success("Documento guardado");
+      toast.success("Documento guardado correctamente", {
+        description: `Archivado en Documentos → ${draft.category}${draft.dossier_id ? " → " + (dossiers.find((d) => d.id === draft.dossier_id)?.title || "Expediente") : ""}`,
+      });
       setDraft(null);
       setFile(null);
       await refresh();
@@ -447,7 +449,6 @@ export function DocumentWorkspace() {
                         setText("");
                         setSuggestions(null);
                         setWarnings([]);
-                        setReviewed(false);
                       }}
                     >
                       Editar
@@ -565,6 +566,35 @@ export function DocumentWorkspace() {
                   )}
                 </p>
               )}
+              {preview && file?.name.toLowerCase().endsWith(".pdf") && (
+                <div className="space-y-2">
+                  <object
+                    data={preview}
+                    type="application/pdf"
+                    className="h-64 w-full rounded-md border"
+                  >
+                    <p>Vista previa disponible al abrir el archivo.</p>
+                  </object>
+                  <a
+                    href={preview}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-sm underline"
+                  >
+                    Abrir vista previa del PDF
+                  </a>
+                </div>
+              )}
+              {preview && file && !/\.(pdf|png|jpe?g|webp)$/i.test(file.name) && (
+                <div className="rounded-md border p-3 text-sm">
+                  <FileText className="size-6" />
+                  {file.name}
+                  <p>
+                    Vista previa visual no disponible para este formato. El original se conservará
+                    completo.
+                  </p>
+                </div>
+              )}
               {preview && file?.type.startsWith("image/") && (
                 <img
                   src={preview}
@@ -572,79 +602,19 @@ export function DocumentWorkspace() {
                   className="max-h-60 max-w-full object-contain"
                 />
               )}
-              {warnings.map((w, i) => (
-                <p key={i} className="text-sm text-muted-foreground">
-                  {w}
-                </p>
-              ))}
-              {suggestions && (
-                <div className="rounded-md border p-3">
-                  <p className="text-sm font-medium">
-                    Vínculos sugeridos · selecciona para confirmar
-                  </p>
-                  <div className="flex flex-wrap gap-2 mt-2">
-                    {suggestions.clientIds.map((id) => (
-                      <Button
-                        key={id}
-                        size="sm"
-                        variant="outline"
-                        onClick={() => change({ client_id: id })}
-                      >
-                        Cliente: {store.clients.find((c) => c.id === id)?.name}
-                      </Button>
-                    ))}
-                    {suggestions.projectIds.map((id) => (
-                      <Button
-                        key={id}
-                        size="sm"
-                        variant="outline"
-                        onClick={() => change({ project_id: id })}
-                      >
-                        Proyecto: {store.projects.find((p) => p.id === id)?.name}
-                      </Button>
-                    ))}
-                    {suggestions.supplierIds.map((id) => (
-                      <Button
-                        key={id}
-                        size="sm"
-                        variant="outline"
-                        onClick={() => change({ supplier_id: id })}
-                      >
-                        Proveedor: {store.suppliers.find((s) => s.id === id)?.name}
-                      </Button>
-                    ))}
-                    {suggestions.people.map((name) => (
-                      <Button
-                        key={name}
-                        size="sm"
-                        variant="outline"
-                        onClick={() => change({ person_name: name })}
-                      >
-                        Persona: {name}
-                      </Button>
-                    ))}
-                  </div>
-                  <p className="text-xs mt-2">
-                    No se crean clientes, proyectos ni personas nuevos.
-                  </p>
-                </div>
-              )}
               <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">
                 <Field label="Título">
                   <Input value={draft.title} onChange={(e) => change({ title: e.target.value })} />
                 </Field>
                 <Choice
-                  label="Documento identificado"
+                  label="Tipo de documento"
                   value={draft.document_type}
-                  onChange={(v) => change({ document_type: v as DocumentDraft["document_type"] })}
+                  onChange={(v) =>
+                    change({
+                      document_type: (v || "Sin clasificar") as DocumentDraft["document_type"],
+                    })
+                  }
                   items={options(DOCUMENT_TYPES)}
-                  empty="Seleccione"
-                />
-                <Choice
-                  label="Carpeta / categoría"
-                  value={draft.category}
-                  onChange={(v) => change({ category: v as DocumentDraft["category"] })}
-                  items={options(DOCUMENT_CATEGORIES)}
                   empty="Seleccione"
                 />
                 <Field label="Fecha del documento">
@@ -654,17 +624,6 @@ export function DocumentWorkspace() {
                     onChange={(e) => change({ document_date: e.target.value })}
                   />
                 </Field>
-                <Field label="Valor (USD, opcional)">
-                  <Input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={draft.amount ?? ""}
-                    onChange={(e) =>
-                      change({ amount: e.target.value === "" ? null : Number(e.target.value) })
-                    }
-                  />
-                </Field>
                 <Choice
                   label="Cliente relacionado"
                   value={draft.client_id}
@@ -672,67 +631,143 @@ export function DocumentWorkspace() {
                   items={clientNames}
                   empty="Sin vincular"
                 />
-                <Choice
-                  label="Proyecto relacionado"
-                  value={draft.project_id}
-                  onChange={(v) => change({ project_id: v })}
-                  items={projectNames}
-                  empty="Sin vincular"
-                />
-                <Choice
-                  label="Proveedor relacionado"
-                  value={draft.supplier_id}
-                  onChange={(v) => change({ supplier_id: v })}
-                  items={supplierNames}
-                  empty="Sin vincular"
-                />
-                <Field label="Persona relacionada">
-                  <Input
-                    list="document-people"
-                    value={draft.person_name}
-                    onChange={(e) => change({ person_name: e.target.value })}
-                  />
-                  <datalist id="document-people">
-                    {people.map((p) => (
-                      <option key={p} value={p} />
-                    ))}
-                  </datalist>
-                </Field>
-                <Choice
-                  label="Expediente"
-                  value={draft.dossier_id}
-                  onChange={selectDossier}
-                  items={dossiers.map((d) => ({ id: d.id, name: d.title }))}
-                  empty="Sin expediente"
-                />
-                <Button type="button" variant="outline" onClick={() => setNewDossier(true)}>
-                  Crear expediente
-                </Button>
-                <Choice
-                  label="Privacidad"
-                  value={draft.privacy}
-                  disabled={
-                    isSensitive(draft) ||
-                    dossiers.find((d) => d.id === draft.dossier_id)?.privacy === "Privado"
-                  }
-                  onChange={(v) => change({ privacy: v as DocumentDraft["privacy"] })}
-                  items={options(["Normal", "Privado"])}
-                  empty="Seleccione"
-                />
-                <Choice
-                  label="Usar en Valverde IA"
-                  value={draft.use_in_ai ? "Sí" : "No"}
-                  disabled={draft.privacy === "Privado"}
-                  onChange={(v) => change({ use_in_ai: v === "Sí" })}
-                  items={options(["No", "Sí"])}
-                  empty="Seleccione"
-                />
               </fieldset>
               <details>
                 <summary className="cursor-pointer text-sm font-medium">
-                  Editar información adicional
+                  Información adicional
                 </summary>
-                <div className="grid gap-3 mt-3 sm:grid-cols-2">
+                {warnings.map((w, i) => (
+                  <p key={i} className="text-sm text-muted-foreground">
+                    {w}
+                  </p>
+                ))}
+                {suggestions && (
+                  <div className="rounded-md border p-3">
+                    <p className="text-sm font-medium">Vínculos sugeridos · opcionales</p>
+                    <div className="flex flex-wrap gap-2 mt-2">
+                      {suggestions.clientIds.map((id) => (
+                        <Button
+                          key={id}
+                          size="sm"
+                          variant="outline"
+                          onClick={() => change({ client_id: id })}
+                        >
+                          Cliente: {store.clients.find((c) => c.id === id)?.name}
+                        </Button>
+                      ))}
+                      {suggestions.projectIds.map((id) => (
+                        <Button
+                          key={id}
+                          size="sm"
+                          variant="outline"
+                          onClick={() => change({ project_id: id })}
+                        >
+                          Proyecto: {store.projects.find((p) => p.id === id)?.name}
+                        </Button>
+                      ))}
+                      {suggestions.supplierIds.map((id) => (
+                        <Button
+                          key={id}
+                          size="sm"
+                          variant="outline"
+                          onClick={() => change({ supplier_id: id })}
+                        >
+                          Proveedor: {store.suppliers.find((s) => s.id === id)?.name}
+                        </Button>
+                      ))}
+                      {suggestions.people.map((name) => (
+                        <Button
+                          key={name}
+                          size="sm"
+                          variant="outline"
+                          onClick={() => change({ person_name: name })}
+                        >
+                          Persona: {name}
+                        </Button>
+                      ))}
+                    </div>
+                    <p className="text-xs mt-2">
+                      No se crean clientes, proyectos ni personas nuevos.
+                    </p>
+                  </div>
+                )}
+                <fieldset disabled={busy} className="grid gap-3 mt-3 sm:grid-cols-2">
+                  <Choice
+                    label="Carpeta / categoría"
+                    value={draft.category}
+                    onChange={(v) =>
+                      change({ category: (v || "Otros") as DocumentDraft["category"] })
+                    }
+                    items={options(DOCUMENT_CATEGORIES)}
+                    empty="Seleccione"
+                  />
+                  <Field label="Valor (USD, opcional)">
+                    <Input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={draft.amount ?? ""}
+                      onChange={(e) =>
+                        change({ amount: e.target.value === "" ? null : Number(e.target.value) })
+                      }
+                    />
+                  </Field>
+                  <Choice
+                    label="Proyecto relacionado"
+                    value={draft.project_id}
+                    onChange={(v) => change({ project_id: v })}
+                    items={projectNames}
+                    empty="Sin vincular"
+                  />
+                  <Choice
+                    label="Proveedor relacionado"
+                    value={draft.supplier_id}
+                    onChange={(v) => change({ supplier_id: v })}
+                    items={supplierNames}
+                    empty="Sin vincular"
+                  />
+                  <Field label="Persona relacionada">
+                    <Input
+                      list="document-people"
+                      value={draft.person_name}
+                      onChange={(e) => change({ person_name: e.target.value })}
+                    />
+                    <datalist id="document-people">
+                      {people.map((p) => (
+                        <option key={p} value={p} />
+                      ))}
+                    </datalist>
+                  </Field>
+                  <Choice
+                    label="Expediente"
+                    value={draft.dossier_id}
+                    onChange={selectDossier}
+                    items={dossiers.map((d) => ({ id: d.id, name: d.title }))}
+                    empty="Sin expediente"
+                  />
+                  <Button type="button" variant="outline" onClick={() => setNewDossier(true)}>
+                    Crear expediente
+                  </Button>
+                  <Choice
+                    label="Privacidad"
+                    value={draft.privacy}
+                    disabled={
+                      isSensitive(draft) ||
+                      dossiers.find((d) => d.id === draft.dossier_id)?.privacy === "Privado"
+                    }
+                    onChange={(v) => change({ privacy: v as DocumentDraft["privacy"] })}
+                    items={options(["Normal", "Privado"])}
+                    empty="Seleccione"
+                  />
+                  <Choice
+                    label="Usar en Valverde IA"
+                    value={draft.use_in_ai ? "Sí" : "No"}
+                    disabled={draft.privacy === "Privado"}
+                    onChange={(v) => change({ use_in_ai: v === "Sí" })}
+                    items={options(["No", "Sí"])}
+                    empty="Seleccione"
+                  />
+
                   {Object.entries(DETAIL_FIELDS).map(([key, label]) => (
                     <Field key={key} label={label}>
                       <Textarea
@@ -745,28 +780,23 @@ export function DocumentWorkspace() {
                       />
                     </Field>
                   ))}
-                </div>
+                </fieldset>
+                {text && (
+                  <details>
+                    <summary className="cursor-pointer text-sm">Revisar texto leído</summary>
+                    <p className="text-xs text-muted-foreground">
+                      Lectura auxiliar: puede contener errores, especialmente en firmas. No se
+                      incorpora al Cerebro Valverde. Se conserva el archivo original.
+                    </p>
+                    <Textarea readOnly rows={8} value={text} />
+                  </details>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  Los archivos se guardarán en almacenamiento privado. Marcar “Sí” solo autoriza una
+                  conexión futura; no envía ni incorpora el documento a Cerebro Valverde. Los
+                  documentos privados quedan excluidos.
+                </p>
               </details>
-              {text && (
-                <details>
-                  <summary className="cursor-pointer text-sm">Revisar texto leído</summary>
-                  <Textarea readOnly rows={8} value={text} />
-                </details>
-              )}
-              <p className="text-xs text-muted-foreground">
-                Los archivos se guardarán en almacenamiento privado. Marcar “Sí” solo autoriza una
-                conexión futura; no envía ni incorpora el documento a Cerebro Valverde. Los
-                documentos privados quedan excluidos.
-              </p>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={reviewed}
-                  disabled={busy}
-                  onChange={(e) => setReviewed(e.target.checked)}
-                />
-                He revisado la información y los vínculos.
-              </label>
             </div>
           )}
           <DialogFooter>
@@ -780,8 +810,15 @@ export function DocumentWorkspace() {
             >
               Cancelar
             </Button>
-            <Button disabled={busy || !reviewed || !!error || loading} onClick={() => void save()}>
-              Guardar
+            <Button
+              disabled={
+                busy ||
+                !draft?.title.trim() ||
+                (!existing && !file && draft?.document_type !== "Factura (referencia)")
+              }
+              onClick={() => void save()}
+            >
+              Guardar documento
             </Button>
           </DialogFooter>
         </DialogContent>

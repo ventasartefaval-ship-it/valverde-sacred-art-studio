@@ -15,6 +15,7 @@ export const DOCUMENT_CATEGORIES = [
   "Otros",
 ] as const;
 export const DOCUMENT_TYPES = [
+  "Sin clasificar",
   "Cotización",
   "Contrato",
   "Adjudicación",
@@ -72,7 +73,7 @@ export const documentDraftSchema = z.object({
           new Date(s).toISOString().slice(0, 10) === s),
       "Fecha inválida",
     ),
-  amount: z.number().finite().nonnegative().nullable(),
+  amount: z.preprocess((v) => v === "" || v === undefined ? null : v, z.number().finite().nonnegative().nullable()),
   client_id: z.string(),
   project_id: z.string(),
   supplier_id: z.string(),
@@ -107,7 +108,7 @@ export const blankMetadata = () => metadataSchema.parse({});
 export const blankDocument = (): DocumentDraft => ({
   title: "",
   category: "Otros",
-  document_type: "Otro",
+  document_type: "Sin clasificar",
   document_date: "",
   amount: null,
   client_id: "",
@@ -115,8 +116,8 @@ export const blankDocument = (): DocumentDraft => ({
   supplier_id: "",
   person_name: "",
   dossier_id: "",
-  privacy: "Privado",
-  use_in_ai: false,
+  privacy: "Normal",
+  use_in_ai: true,
   metadata: blankMetadata(),
 });
 export function isSensitive(d: Pick<DocumentDraft, "category" | "document_type">) {
