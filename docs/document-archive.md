@@ -62,3 +62,7 @@ Validación: 118 pruebas unitarias aprobadas, TypeScript y compilación de produ
 ## Aclaración de estado de indexación — 2026-10-04
 
 El documento posterior a la publicación tiene `use_in_ai=true` y `indexing_status=not_indexed`. No es una pérdida de consentimiento ni una cola fallida: no existe proceso de indexación y la base solo admite `not_indexed`. Se reemplaza la etiqueta ambigua por IA autorizada / índice automático no configurado, con explicación para archivos nuevos, acceso al asistente y pasos para consultar por título/cliente. IA No muestra exclusión explícita. Configurar búsqueda completa requiere conectar un servicio de indexación; no se simula éxito ni se altera estado/permisos.
+
+## Eliminar del listado — 2026-10-04
+
+Acción visible «Eliminar» en lista (también en primera columna móvil) y edición. Confirmación con título y alcance explícito: borrado lógico, archivo conservado privado, bloqueo de nuevas descargas y revocación de IA. Los enlaces previos pueden durar cinco minutos. No borra clientes, proyectos o expedientes. Reutiliza `archiveDocument` y RLS por propietario; verifica `updated_at` y registro no eliminado para concurrencia. Cancelar no escribe; un fallo mantiene confirmación y muestra error; éxito retira la fila y refresca el listado. No se eliminan datos reales en la verificación.

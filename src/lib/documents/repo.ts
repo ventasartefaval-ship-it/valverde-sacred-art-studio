@@ -139,6 +139,7 @@ export async function archiveDocument(d: DocumentRecord) {
   const { data, error } = await db
     .from("documents")
     .update({ deleted_at: new Date().toISOString(), use_in_ai: false })
+    .is("deleted_at", null)
     .eq("id", d.id)
     .eq("updated_at", d.updated_at)
     .select("id")

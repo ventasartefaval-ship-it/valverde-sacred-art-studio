@@ -20,3 +20,17 @@ test('persistencia prepara solo metadatos revisados, respeta permisos independie
 
 test('guardar sin valor, vínculos, expediente ni texto OCR; defaults normales',()=>{const d=m.documentDraftSchema.parse({...m.blankDocument(),title:'Original escaneado'});assert.equal(d.amount,null);assert.equal(d.dossier_id,'');assert.equal(d.document_type,'Sin clasificar');assert.equal(d.privacy,'Normal');assert.equal(d.use_in_ai,false);});
 test('coincidencias ambiguas no vinculan un cliente arbitrario',()=>{const r=a.analyzeDocumentText('Richard Vázquez y María Pérez','archivo.pdf',{...data,clients:[...data.clients,{id:'c2',name:'María Pérez'}]});assert.equal(r.draft.client_id,'');assert.equal(r.clientIds.length,2);});
+
+test('eliminación lógica revoca IA, conserva vínculos y usa control de concurrencia',async()=>{
+ const calls=[];let fail=false;
+ const query={update:patch=>{calls.push(['update',patch]);return query;},is:(...args)=>{calls.push(['is',...args]);return query;},eq:(...args)=>{calls.push(['eq',...args]);return query;},select:()=>query,single:async()=>fail?{error:new Error('conflict'),data:null}:{error:null,data:{id:'d'}}};
+ const module={exports:{}};
+ vm.runInNewContext(ts.transpileModule(readFileSync('src/lib/documents/repo.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module,exports:module.exports,require:id=>id==='@/integrations/supabase/client'?{supabase:{from:()=>query}}:load(resolve('src/lib/documents/model.ts'))});
+ const d={id:'d',updated_at:'version'};
+ await module.exports.archiveDocument(d);
+ assert.equal(calls[0][1].use_in_ai,false);assert.ok(Date.parse(calls[0][1].deleted_at));
+ assert.deepEqual(Object.keys(calls[0][1]).sort(),['deleted_at','use_in_ai']);
+ assert.ok(calls.some(c=>c[0]==='is'&&c[1]==='deleted_at'&&c[2]===null));
+ assert.ok(calls.some(c=>c[0]==='eq'&&c[1]==='updated_at'&&c[2]==='version'));
+ fail=true;await assert.rejects(module.exports.archiveDocument(d));
+});

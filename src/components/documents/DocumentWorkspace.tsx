@@ -3,6 +3,15 @@ import { Link } from "@tanstack/react-router";
 import { Plus, FileText, FolderOpen, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogCancel,
+} from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -107,6 +116,9 @@ export function DocumentWorkspace() {
   });
   const [draft, setDraft] = useState<DocumentDraft | null>(null);
   const [permissionChoices, setPermissionChoices] = useState({ privacy: false, ai: false });
+  const [deleteTarget, setDeleteTarget] = useState<DocumentRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const [existing, setExisting] = useState<DocumentRecord | undefined>();
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
@@ -302,6 +314,31 @@ export function DocumentWorkspace() {
       setBusy(false);
     }
   }
+  function requestDelete(d: DocumentRecord) {
+    setDeleteError("");
+    setDeleteTarget(d);
+  }
+  async function removeDocument() {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    try {
+      await archiveDocument(deleteTarget);
+      setDocs((current) => current.filter((d) => d.id !== deleteTarget.id));
+      if (existing?.id === deleteTarget.id) {
+        setDraft(null);
+        setExisting(undefined);
+      }
+      setDeleteTarget(null);
+      toast.success("Documento eliminado del listado y excluido de IA");
+      await refresh();
+    } catch {
+      setDeleteError(
+        "No se pudo eliminar. Puede haber cambiado el documento o la conexión. Actualiza el listado y vuelve a intentarlo.",
+      );
+    } finally {
+      setDeleting(false);
+    }
+  }
   function selectDossier(id: string) {
     change({ dossier_id: id });
   }
@@ -465,6 +502,14 @@ export function DocumentWorkspace() {
                   <p className="text-xs text-muted-foreground">
                     {d.original_name || "Sin adjunto"} · {d.document_type}
                   </p>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="mt-2 text-destructive md:hidden"
+                    onClick={() => requestDelete(d)}
+                  >
+                    Eliminar
+                  </Button>
                 </TableCell>
                 <TableCell>{d.category}</TableCell>
                 <TableCell>{d.document_date || "Sin fecha"}</TableCell>
@@ -524,18 +569,10 @@ export function DocumentWorkspace() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      onClick={async () => {
-                        if (!window.confirm(`¿Archivar «${d.title}» y quitarlo de este listado?`))
-                          return;
-                        try {
-                          await archiveDocument(d);
-                          await refresh();
-                        } catch (e) {
-                          toast.error(String(e));
-                        }
-                      }}
+                      className="hidden text-destructive md:inline-flex"
+                      onClick={() => requestDelete(d)}
                     >
-                      Archivar
+                      Eliminar
                     </Button>
                   </div>
                 </TableCell>
@@ -555,6 +592,36 @@ export function DocumentWorkspace() {
           </TableBody>
         </Table>
       </div>
+      <AlertDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setDeleteTarget(null);
+        }}
+      >
+        <AlertDialogContent className="max-h-[90dvh] overflow-y-auto">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="break-words">
+              ¿Eliminar «{deleteTarget?.title}»?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Se retirará del listado y de las consultas de IA. No elimina clientes, proyectos ni
+              expedientes relacionados. El archivo se conserva en almacenamiento privado y se
+              bloquean nuevas descargas; los enlaces ya emitidos pueden durar hasta cinco minutos.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {deleteError && (
+            <p role="alert" className="text-sm text-destructive">
+              {deleteError}
+            </p>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancelar</AlertDialogCancel>
+            <Button variant="destructive" disabled={deleting} onClick={() => void removeDocument()}>
+              {deleting ? "Eliminando…" : "Eliminar del listado"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <Dialog
         open={!!draft}
         onOpenChange={(v) => {
@@ -602,7 +669,7 @@ export function DocumentWorkspace() {
                 <p className="text-xs text-muted-foreground sm:col-span-2">
                   Normal y Privado conservan el archivo protegido dentro de tu cuenta. Privado lo
                   identifica como confidencial. Tú decides por separado si Valverde IA puede
-                  consultarlo: Sí permite usar su contenido y metadatos, incluso si es privado; No
+                  consultarlo: “Sí” permite usar su contenido y metadatos, incluso si es privado; “No”
                   lo excluye. La indexación automática aún no está configurada. La categoría y el
                   expediente no cambian estas elecciones.
                 </p>
@@ -856,6 +923,15 @@ export function DocumentWorkspace() {
             </div>
           )}
           <DialogFooter>
+            {existing && (
+              <Button
+                variant="destructive"
+                disabled={busy || deleting}
+                onClick={() => requestDelete(existing)}
+              >
+                Eliminar
+              </Button>
+            )}
             <Button
               variant="ghost"
               disabled={busy}
