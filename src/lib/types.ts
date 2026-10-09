@@ -586,11 +586,13 @@ export interface Supplier {
   notes: string;
 }
 
-export type PurchaseStatus = "Pendiente" | "Pago parcial" | "Pagado";
+export type PurchaseStatus = "Pendiente" | "Pago parcial" | "Pagado" | "Anulada";
 
 export const PURCHASE_STATUSES: PurchaseStatus[] = ["Pendiente", "Pago parcial", "Pagado"];
 
 export interface Purchase {
+  cancelledAt?: string;
+  cancellationReason?: string;
   sourceCostId?: string;
   sourceLaborId?: string;
   id: string;

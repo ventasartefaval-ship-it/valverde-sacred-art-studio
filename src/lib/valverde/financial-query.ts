@@ -1,3 +1,4 @@
+import { supplierBalance } from "../supplier-account";
 import type { StoreData } from "../supabase-repo";
 import type { WorkType } from "../types";
 import { normalize } from "./knowledge";
@@ -132,9 +133,9 @@ export function queryFinancial(d: StoreData, q: FinancialQuery): FinancialResult
     return {
       rows,
       total: rows.reduce((sum, r) => sum + Math.round(r.amount * 100), 0) / 100,
-      ...(undated !== 0
+      ...(undated !== 0 || entries.some((e) => !e.date && e.amount < 0)
         ? {
-            warning: `Hay $${undated.toFixed(2)} de abonos acumulados sin fecha individual${q.from || q.to ? "; no se incluyen en este período" : ""}. No se usó la fecha de compra ni de modificación como fecha de pago.`,
+            warning: `Hay $${undated.toFixed(2)} de históricos y ajustes netos sin fecha individual${q.from || q.to ? "; no se incluyen en este período" : ""}. No se usó la fecha de compra ni de modificación como fecha de pago.${entries.some((e) => !e.date && e.amount < 0) ? " Hay correcciones sin fecha: el total fechado no confirma el pago neto del período; requiere conciliar los movimientos afectados." : ""}`,
           }
         : {}),
     };
@@ -154,6 +155,8 @@ export function queryFinancial(d: StoreData, q: FinancialQuery): FinancialResult
       .filter(
         (p) =>
           matchProject(p.projectId) &&
+          (!q.supplierId || p.supplierId === q.supplierId) &&
+          (q.metric !== "pending" || supplierBalance(p) > 0) &&
           (!q.person || supplierIds.includes(p.supplierId)) &&
           (!q.category ||
             new RegExp(`\\b${n(q.category).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(
@@ -173,11 +176,7 @@ export function queryFinancial(d: StoreData, q: FinancialQuery): FinancialResult
         project: projects.get(p.projectId)?.name || "Sin proyecto",
         date: "",
         amount:
-          q.metric === "paid"
-            ? p.paid
-            : q.metric === "pending"
-              ? Math.max(0, p.total - p.paid)
-              : p.total,
+          q.metric === "paid" ? p.paid : q.metric === "pending" ? supplierBalance(p) : p.total,
       }));
   } else {
     rows = d.expenses
@@ -239,6 +238,49 @@ export function financialPeriod(
   today: string,
 ): { rest: string; from?: string; to?: string; error?: string } {
   let rest = text;
+  const numbers = [
+    "cero",
+    "uno",
+    "dos",
+    "tres",
+    "cuatro",
+    "cinco",
+    "seis",
+    "siete",
+    "ocho",
+    "nueve",
+    "diez",
+    "once",
+    "doce",
+    "trece",
+    "catorce",
+    "quince",
+    "dieciseis",
+    "diecisiete",
+    "dieciocho",
+    "diecinueve",
+    "veinte",
+    "veintiuno",
+    "veintidos",
+    "veintitres",
+    "veinticuatro",
+    "veinticinco",
+    "veintiseis",
+    "veintisiete",
+    "veintiocho",
+    "veintinueve",
+    "treinta",
+    "treinta y uno",
+  ];
+  rest = rest.replace(
+    new RegExp(
+      `\\b(del? |desde |entre |al |hasta |y el |y )(${[...numbers].reverse().join("|")})\\b`,
+      "g",
+    ),
+    (_, prefix, word) => prefix + numbers.indexOf(word),
+  );
+  rest = rest.replace(/\bla semana (del?|desde|entre)\b/g, "$1");
+
   const day = new Date(`${today}T12:00:00Z`);
   const iso = (d: Date) => d.toISOString().slice(0, 10);
   const monthRange = (year: number, month: number) => ({
@@ -284,6 +326,22 @@ export function financialPeriod(
       date(natural[1]!, natural[2] || natural[4]!),
       date(natural[3]!, natural[4]!),
     );
+  }
+  const shortRange = rest.match(
+    /\b(?:del?|desde|entre) (\d{1,2}) (?:al|hasta|y) (?:el )?(\d{1,2})\b/,
+  );
+  if (shortRange)
+    return checked(
+      shortRange[0],
+      `${today.slice(0, 7)}-${shortRange[1]!.padStart(2, "0")}`,
+      `${today.slice(0, 7)}-${shortRange[2]!.padStart(2, "0")}`,
+    );
+  const single = rest.match(
+    new RegExp(`\\b(\\d{1,2}) de (${monthsEs.join("|")})(?: de (20\\d{2}))?\\b`),
+  );
+  if (single) {
+    const date = `${single[3] || today.slice(0, 4)}-${String(monthsEs.indexOf(single[2]!) + 1).padStart(2, "0")}-${single[1]!.padStart(2, "0")}`;
+    return checked(single[0], date, date);
   }
   const numeric = [...rest.matchAll(/\b(\d{1,2})[/-](\d{1,2})[/-](20\d{2})\b/g)];
   if (numeric.length) {
@@ -338,10 +396,30 @@ export function financialPeriod(
     "noviembre",
     "diciembre",
   ];
-  const match = rest.match(new RegExp(`\\b(${months.join("|")})(?: de)? (20\\d{2})\\b`));
+  const match = rest.match(new RegExp(`\\b(${months.join("|")})(?:(?: de)? (20\\d{2}))?\\b`));
   if (match) {
-    const range = monthRange(Number(match[2]), months.indexOf(match[1]!));
+    const range = monthRange(Number(match[2] || today.slice(0, 4)), months.indexOf(match[1]!));
     return consume(match[0], range.from, range.to);
   }
   return { rest };
+}
+
+export function supplierPaymentSummary(d: StoreData, rows: FinancialRow[]) {
+  const ids = new Set(rows.map((r) => r.id));
+  const entries = (d.supplierPayments || []).filter((e) => ids.has(e.id));
+  const accountIds = new Set(entries.map((e) => e.purchaseId));
+  const accounts = d.purchases.filter((p) => accountIds.has(p.id));
+  return [...new Set(accounts.map((p) => p.supplierId))].map((id) => {
+    const selected = accounts.filter((p) => p.supplierId === id);
+    const selectedIds = new Set(selected.map((p) => p.id));
+    const sum = (values: number[]) => values.reduce((n, v) => n + Math.round(v * 100), 0) / 100;
+    return {
+      id,
+      name: d.suppliers.find((s) => s.id === id)?.name || "Sin proveedor",
+      agreed: sum(selected.map((p) => p.total)),
+      accruedPaid: sum(selected.map((p) => p.paid)),
+      paid: sum(entries.filter((e) => selectedIds.has(e.purchaseId)).map((e) => e.amount)),
+      pending: sum(d.purchases.filter((p) => p.supplierId === id).map(supplierBalance)),
+    };
+  });
 }

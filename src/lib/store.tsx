@@ -1,3 +1,4 @@
+import { supplierBalance } from "./supplier-account";
 import {
   createContext,
   useCallback,
@@ -592,10 +593,11 @@ export function stepsProgress(steps: ProductionStep[], projectId: string) {
 /* ---------- compras y cuentas por pagar ---------- */
 
 export function purchaseBalance(c: Purchase) {
-  return Math.max(c.total - c.paid, 0);
+  return supplierBalance(c);
 }
 
 export function purchaseStatus(c: Purchase): PurchaseStatus {
+  if (c.cancelledAt) return "Anulada";
   if (c.paid <= 0) return "Pendiente";
   if (c.paid >= c.total) return "Pagado";
   return "Pago parcial";

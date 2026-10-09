@@ -4,6 +4,7 @@ import { costStages } from "../cost-config";
 import type { Answer } from "./assistant";
 import { normalize } from "./knowledge";
 import {
+  supplierPaymentSummary,
   financialPeriod,
   localToday,
   queryFinancial,
@@ -22,7 +23,7 @@ const clean = (s: string) =>
     .trim();
 const tokens = (s: string) => clean(s).match(/[a-z0-9]+/g) ?? [];
 const filler = new Set(
-  "abonado abonos abone quienes consulta consultar realizados realizados proveedores hola por favor cuanto cuanta cuantos cuantas cual cuales se le les he hemos han ha a al de del el la los las en y me mi mis que es son un una dame dime saber quiero necesito puedes podria pagado pagados pagada pagadas pague pagamos pagaron pago pagos pagando dado debo debemos deuda deudas pendiente pendientes costo costos costo costado gasto gastos gaste gastado llevo llevamos mano obra acordado acordados total totales todos todas general produccion proyecto proyectos este ese esta esa desglosamelo desglosalo detalle lista listado muestra muestrame cuando fecha fechas desde hasta entre durante categoria etapa estado registrado registrados realizado realizados acumulado suma suman sale donde proveedores proveedor persona personas efectuado efectuados realizadas efectuadas los sin especificar nombre".split(
+  "pagar con nombres saldos saldo cuentas hazme abonado abonos abone quienes consulta consultar realizados realizados proveedores hola por favor cuanto cuanta cuantos cuantas cual cuales se le les he hemos han ha a al de del el la los las en y me mi mis que es son un una dame dime saber quiero necesito puedes podria pagado pagados pagada pagadas pague pagamos pagaron pago pagos pagando dado debo debemos deuda deudas pendiente pendientes costo costos costo costado gasto gastos gaste gastado llevo llevamos mano obra acordado acordados total totales todos todas general produccion proyecto proyectos este ese esta esa desglosamelo desglosalo detalle lista listado muestra muestrame cuando fecha fechas desde hasta entre durante categoria etapa estado registrado registrados realizado realizados acumulado suma suman sale donde proveedores proveedor persona personas efectuado efectuados realizadas efectuadas los sin especificar nombre".split(
     " ",
   ),
 );
@@ -54,12 +55,12 @@ export function financialAnswer(
   const original = clean(question);
   if (
     /\b(comisiones?|cobrar|cotizacion|presupuesto)\b/.test(original) ||
-    /\bresumen\b|cuentas por/.test(original)
+    /\bresumen\b/.test(original)
   )
     return null;
   const combined =
-    /\b(debo|debemos|pendiente|pendientes)\b/.test(original) &&
-    /\b(pague|pagado|pagos|abonado|abone)\b/.test(original);
+    /\b(debo|debemos|saldo|saldos|pendiente|pendientes)\b/.test(original) &&
+    /\b(pague|pagado|pagos|abonos|abonado|abone)\b/.test(original);
   const followup = isFinancialFollowup(original);
   if (!isFinancialQuestion(original) && !followup) return null;
   if (followup && !options.previous)
@@ -71,7 +72,8 @@ export function financialAnswer(
     if (original === "cuanto me ha costado") filters.metric = "cost";
     if (original === "muestrame los pagos") filters.metric = "paid";
   } else {
-    const pending = /\b(debo|debemos|deuda|deudas|pendiente|pendientes)\b/.test(q);
+    const pending =
+      /\b(debo|debemos|deuda|deudas|saldo|saldos|pendiente|pendientes)\b|cuentas por pagar/.test(q);
     const agreed = /\bacordad[oa]s?\b/.test(q);
     const paid =
       /\b(pagado|pagados|pague|pagamos|pagaron|pago|pagos|pagando|dado|abonado|abonos|abone)\b/.test(
@@ -215,7 +217,7 @@ export function financialAnswer(
     const unknown = tokens(q).filter((w) => !filler.has(w));
     if (unknown.length)
       return missing(
-        `No identifiqué este dato de la consulta: «${unknown.join(" ")}». Puedes indicar el nombre registrado o las fechas del período.`,
+        `Para aplicar «${unknown.join(" ")}», necesito aclarar si se refiere a un proveedor, proyecto o período. Especifica ese dato; no he omitido ese filtro.`,
       );
     if (/\b(este|ese) proyecto\b/.test(original) && !filters.projectId)
       return missing("Indique el nombre o código del proyecto.");
@@ -227,7 +229,7 @@ export function financialAnswer(
       !filters.category &&
       !filters.from &&
       !filters.scope &&
-      !/\b(total|totales|todos|general)\b/.test(original)
+      !/\b(total|totales|todos|general|proveedores|cuentas)\b/.test(original)
     )
       return missing(
         "Indique la persona, el proyecto, el tipo de obra o si desea el total general.",
@@ -274,7 +276,7 @@ export function financialAnswer(
     financialQuery: filters,
     text: `${label}${parts.length ? " · " + parts.join(" · ") : ""}: ${money(result.total)}.${result.warning ? " " + result.warning : ""}${balanceText}`,
     sources:
-      isDetail(original) || filters.metric === "paid"
+      isDetail(original) || filters.metric === "paid" || filters.metric === "pending"
         ? [
             {
               id: "financial:detail",
@@ -284,6 +286,42 @@ export function financialAnswer(
               text: "",
               searchText: "",
               tables: [
+                ...(combined && d.supplierPayments
+                  ? [
+                      {
+                        columns: [
+                          "Proveedor",
+                          "Deuda original de cuentas incluidas",
+                          "Abonado acumulado en esas cuentas",
+                          "Abonos del período",
+                          "Saldo actual por proveedor",
+                        ],
+                        rows: (() => {
+                          const report = supplierPaymentSummary(d, result.rows);
+                          const sum = (key: "agreed" | "accruedPaid" | "paid" | "pending") =>
+                            money(
+                              report.reduce((sum, r) => sum + Math.round(r[key] * 100), 0) / 100,
+                            );
+                          return [
+                            ...report.map((r) => [
+                              r.name,
+                              money(r.agreed),
+                              money(r.accruedPaid),
+                              money(r.paid),
+                              money(r.pending),
+                            ]),
+                            [
+                              "TOTAL",
+                              sum("agreed"),
+                              sum("accruedPaid"),
+                              sum("paid"),
+                              sum("pending"),
+                            ],
+                          ];
+                        })(),
+                      },
+                    ]
+                  : []),
                 {
                   columns: [
                     "Persona / proveedor",

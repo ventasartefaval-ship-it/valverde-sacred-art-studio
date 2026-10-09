@@ -6,6 +6,7 @@ export interface SupplierPayment {
   amount: number;
   kind: string;
   note: string;
+  correctedAmount?: number;
 }
 export function paymentReadError(error: { code?: string; message?: string }) {
   if (["42P01", "PGRST205"].includes(error.code || ""))
@@ -32,6 +33,7 @@ export async function loadSupplierPayments(): Promise<SupplierPayment[]> {
         amount: Number(r.amount),
         kind: r.kind,
         note: r.note,
+        ...(r.corrected_amount != null ? { correctedAmount: Number(r.corrected_amount) } : {}),
       })),
     );
     if (data.length < 500) return rows;
@@ -52,4 +54,33 @@ export async function recordSupplierPayment(
     p_expected_paid: expectedPaid,
   });
   if (error) throw new Error(error.code === "P0001" ? error.message : paymentReadError(error));
+}
+
+export async function correctSupplierEntry(
+  id: string,
+  amount: number,
+  expected: number,
+  reason: string,
+) {
+  const { error } = await (supabase as any).rpc("correct_supplier_entry", {
+    p_id: id,
+    p_amount: amount,
+    p_expected: expected,
+    p_reason: reason,
+  });
+  if (error) throw new Error(error.message);
+}
+export async function cancelSupplierAccount(
+  id: string,
+  paid: number,
+  total: number,
+  reason: string,
+) {
+  const { error } = await (supabase as any).rpc("cancel_supplier_account", {
+    p_id: id,
+    p_expected_paid: paid,
+    p_expected_total: total,
+    p_reason: reason,
+  });
+  if (error) throw new Error(error.message);
 }

@@ -211,7 +211,7 @@ test("fechas filtran costos, incluyen operativos sin filtro de producción y no 
   assert.equal(ask("Cuánto pagué a Tulio este mes").kind, "missing");
   assert.equal(ask("Cuánto gasté desde 2026-10-05 hasta 2026-10-01").kind, "missing");
   assert.equal(ask("Cuánto gasté el 2026-02-30").kind, "missing");
-  assert.equal(ask("Cuánto gasté en esculturas en febrero").kind, "missing");
+  assert.match(ask("Cuánto gasté en esculturas en febrero").text, /No se encontraron/);
 });
 test("etapas, estados y filtros desconocidos nunca se ignoran", () => {
   assert.match(ask("Cuánto gasté en esculturas etapa A. Molde").text, /100[.,]15/);
@@ -325,4 +325,39 @@ test("historial comparte total con IA, saldos no se duplican y conserva históri
   assert.ok(paymentPeriod("Personalizado", "2026-10-09", "2026-10-05").error);
   assert.ok(paymentPeriod("Personalizado", "2026-02-30", "2026-03-01").error);
   assert.equal(paymentPeriod("Personalizado", "2026-10-05", "2026-10-08").to, "2026-10-08");
+});
+test("frases equivalentes de pagos y saldos mantienen filtro y total", () => {
+  const phrases = [
+    "Dame los pagos de la semana del 5 al 8 de octubre, con nombres de proveedores y saldos",
+    "Dame los pagos del 5 al 8 de octubre de 2026 con nombres y saldos",
+    "Dame los pagos de esta semana",
+    "Pagos del 5 al 8 de octubre",
+    "¿Cuánto pagué del cinco al ocho?",
+  ];
+  for (const q of phrases) {
+    const a = financialAnswer(q, ledgerData, { today: "2026-10-08" });
+    assert.equal(a.kind, "records", a?.text);
+    assert.match(a.text, /39[.,]30/);
+    assert.equal(a.financialQuery.from, "2026-10-05");
+    assert.equal(a.financialQuery.to, "2026-10-08");
+  }
+  for (const q of [
+    "Dame los abonos realizados a Tulio",
+    "Dame los pagos con nombres y saldos",
+    "Muéstrame las cuentas por pagar",
+    "Cuánto debo a mis proveedores",
+  ])
+    assert.equal(financialAnswer(q, ledgerData, { today: "2026-10-08" }).kind, "records", q);
+});
+test("anular libera deuda pero conserva pagos y original", () => {
+  const d = {
+    ...ledgerData,
+    purchases: ledgerData.purchases.map((p) => ({ ...p, cancelledAt: "2026-10-08" })),
+  };
+  assert.equal(queryFinancial(d, { metric: "pending" }).total, 0);
+  assert.equal(
+    queryFinancial(d, { metric: "paid", from: "2026-10-05", to: "2026-10-08" }).total,
+    39.3,
+  );
+  assert.equal(paymentHistory(d, "2026-10-05", "2026-10-08").pendingTotal, 0);
 });

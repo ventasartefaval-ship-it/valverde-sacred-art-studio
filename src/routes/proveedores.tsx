@@ -1,3 +1,4 @@
+import { SupplierCorrection } from "@/components/SupplierCorrection";
 import { SupplierPaymentHistory } from "@/components/SupplierPaymentHistory";
 import { recordSupplierPayment } from "@/lib/supplier-payments";
 import { localToday } from "@/lib/valverde/financial-query";
@@ -70,6 +71,7 @@ export const Route = createFileRoute("/proveedores")({
 });
 
 const statusTone: Record<PurchaseStatus, string> = {
+  Anulada: "border-muted bg-muted text-muted-foreground",
   Pendiente: "border-destructive/40 bg-destructive/10 text-destructive",
   "Pago parcial": "border-accent/60 bg-accent/10 text-accent-foreground",
   Pagado: "border-emerald-700/40 bg-emerald-700/10 text-emerald-800",
@@ -235,6 +237,7 @@ function ProveedoresPage() {
                   <SelectItem value="Pendiente">Pendiente</SelectItem>
                   <SelectItem value="Pago parcial">Pago parcial</SelectItem>
                   <SelectItem value="Pagado">Pagado</SelectItem>
+                  <SelectItem value="Anulada">Anulada</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -289,7 +292,7 @@ function ProveedoresPage() {
                         <Button
                           size="sm"
                           variant="outline"
-                          disabled={c.paid >= c.total || !c.supplierId}
+                          disabled={!!c.cancelledAt || c.paid >= c.total || !c.supplierId}
                           onClick={() => {
                             setPaymentAccount(c);
                             setPaymentAmount("");
@@ -299,25 +302,15 @@ function ProveedoresPage() {
                         >
                           Registrar abono
                         </Button>
-                        <Button size="icon" variant="ghost" onClick={() => setPurchase(c)}>
-                          <Pencil className="h-4 w-4" />
-                        </Button>
                         <Button
                           size="icon"
                           variant="ghost"
-                          disabled={!!(c.sourceCostId || c.sourceLaborId)}
-                          title={
-                            c.sourceCostId || c.sourceLaborId
-                              ? "Cuenta vinculada: gestione el costo de origen"
-                              : undefined
-                          }
-                          onClick={() => {
-                            deletePurchase(c.id);
-                            toast.success("Compra eliminada");
-                          }}
+                          disabled={!!c.cancelledAt}
+                          onClick={() => setPurchase(c)}
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <Pencil className="h-4 w-4" />
                         </Button>
+                        <SupplierCorrection account={c} />
                       </div>
                     </TableCell>
                   </TableRow>

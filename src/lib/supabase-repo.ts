@@ -364,6 +364,8 @@ export async function loadAll(): Promise<StoreData> {
       notes: s(r.notes),
     })),
     purchases: purchases.map<Purchase>((r) => ({
+      cancelledAt: s(r.cancelled_at),
+      cancellationReason: s(r.cancellation_reason),
       sourceCostId: s(r.source_cost_id),
       sourceLaborId: s(r.source_labor_id),
       id: r.id,

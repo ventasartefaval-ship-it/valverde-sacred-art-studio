@@ -1,5 +1,10 @@
 import type { StoreData } from "./supabase-repo";
-import { financialPeriod, localToday, queryFinancial } from "./valverde/financial-query";
+import {
+  financialPeriod,
+  localToday,
+  queryFinancial,
+  supplierPaymentSummary,
+} from "./valverde/financial-query";
 export type PaymentPeriod = "Hoy" | "Esta semana" | "Este mes" | "Personalizado";
 export function paymentPeriod(
   period: PaymentPeriod,
@@ -15,28 +20,7 @@ export function paymentPeriod(
 export function paymentHistory(data: StoreData, from: string, to: string) {
   const result = queryFinancial(data, { metric: "paid", from, to });
   const accounts = new Map(data.purchases.map((p) => [p.id, p]));
-  const entries = new Map((data.supplierPayments || []).map((e) => [e.id, e]));
-  const supplierIds = new Set(
-    result.rows
-      .map((r) => accounts.get(entries.get(r.id)?.purchaseId || "")?.supplierId)
-      .filter((id): id is string => !!id),
-  );
-  const suppliers = [...supplierIds].map((id) => {
-    const paid = queryFinancial(data, { metric: "paid", supplierId: id, from, to });
-    const pending =
-      data.purchases
-        .filter((p) => p.supplierId === id)
-        .reduce(
-          (sum, p) => sum + Math.max(0, Math.round(p.total * 100) - Math.round(p.paid * 100)),
-          0,
-        ) / 100;
-    return {
-      id,
-      name: data.suppliers.find((s) => s.id === id)?.name || "Sin proveedor",
-      paid: paid.total,
-      pending,
-    };
-  });
+  const suppliers = supplierPaymentSummary(data, result.rows);
   const historical = (data.supplierPayments || []).filter((e) => !e.date);
   return {
     ...result,
@@ -50,6 +34,7 @@ export function paymentHistory(data: StoreData, from: string, to: string) {
       amount: e.amount,
       concept: accounts.get(e.purchaseId)?.concept || "",
       kind: e.kind,
+      correctedAmount: e.correctedAmount,
     })),
     historicalOriginalTotal:
       historical

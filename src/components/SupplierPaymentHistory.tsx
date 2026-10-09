@@ -1,3 +1,4 @@
+import { SupplierCorrection } from "./SupplierCorrection";
 import { useEffect, useState } from "react";
 import { loadAll, type StoreData } from "@/lib/supabase-repo";
 import { loadSupplierPayments } from "@/lib/supplier-payments";
@@ -96,9 +97,10 @@ export function SupplierPaymentHistory({ revision }: { revision: unknown }) {
           report && (
             <>
               <p className="font-semibold">
-                Total pagado: {currency(report.total)} · {report.suppliers.length} proveedores ·{" "}
-                {range.from} al {range.to}
+                Total abonos fechados: {currency(report.total)} · {report.suppliers.length}{" "}
+                proveedores · {range.from} al {range.to}
               </p>
+              {report.warning && <p className="text-sm text-muted-foreground">{report.warning}</p>}
               {!report.rows.length ? (
                 <p>No se encontraron pagos con fecha registrada para este período.</p>
               ) : (
@@ -137,6 +139,7 @@ export function SupplierPaymentHistory({ revision }: { revision: unknown }) {
                           <TableHead>Proveedor</TableHead>
                           <TableHead>Concepto / proyecto</TableHead>
                           <TableHead>Abono</TableHead>
+                          <TableHead>Correcciones</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -149,6 +152,14 @@ export function SupplierPaymentHistory({ revision }: { revision: unknown }) {
                               <p className="text-xs text-muted-foreground">{r.project}</p>
                             </TableCell>
                             <TableCell>{currency(r.amount)}</TableCell>
+                            <TableCell>
+                              {data?.supplierPayments?.find((e) => e.id === r.id) && (
+                                <SupplierCorrection
+                                  entry={data.supplierPayments.find((e) => e.id === r.id)!}
+                                  onDone={() => setRetry((r) => r + 1)}
+                                />
+                              )}
+                            </TableCell>
                           </TableRow>
                         ))}
                         <TableRow className="font-semibold">
@@ -180,6 +191,7 @@ export function SupplierPaymentHistory({ revision }: { revision: unknown }) {
                         <TableHead>Proveedor</TableHead>
                         <TableHead>Concepto</TableHead>
                         <TableHead>Importe sin fecha</TableHead>
+                        <TableHead>Correcciones</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -191,6 +203,14 @@ export function SupplierPaymentHistory({ revision }: { revision: unknown }) {
                             {r.kind === "adjustment" ? " · Ajuste" : ""}
                           </TableCell>
                           <TableCell>{currency(r.amount)}</TableCell>
+                          <TableCell>
+                            {data?.supplierPayments?.find((e) => e.id === r.id) && (
+                              <SupplierCorrection
+                                entry={data.supplierPayments.find((e) => e.id === r.id)!}
+                                onDone={() => setRetry((r) => r + 1)}
+                              />
+                            )}
+                          </TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
