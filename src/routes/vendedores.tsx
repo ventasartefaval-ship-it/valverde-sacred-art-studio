@@ -1,3 +1,5 @@
+import { useCommissionAdmin } from "@/lib/commission-access";
+import { CommissionHistory } from "@/components/CommissionHistory";
 import { RecordTable } from "@/components/RecordTable";
 import { createFileRoute } from "@tanstack/react-router";
 import { HandCoins, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
@@ -114,6 +116,7 @@ function VendedoresPage() {
     deleteCommissionPayment,
   } = useStore();
 
+  const commissionAdmin = useCommissionAdmin();
   const [historicalOpen, setHistoricalOpen] = useState(false);
   const [paymentBusy, setPaymentBusy] = useState(false);
   const [paymentError, setPaymentError] = useState("");
@@ -258,11 +261,12 @@ function VendedoresPage() {
         </CardContent>
       </Card>
 
+      <CommissionHistory onPayment={openPayment} />
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-xl">Comisiones pendientes por vendedor</h2>
         <Button
           variant="outline"
-          disabled={loading || !!loadError || !sellers.length || paymentBusy}
+          disabled={!commissionAdmin || loading || !!loadError || !sellers.length || paymentBusy}
           onClick={() => setHistoricalOpen(true)}
         >
           <Plus className="size-4" />
@@ -367,6 +371,9 @@ function VendedoresPage() {
                         >
                           <div className="min-w-0">
                             <p className="truncate">{p.name}</p>
+                            <p>
+                              Comisión del proyecto: {p.commissionRate ?? r.seller.commissionRate}%
+                            </p>
                             <p className="text-muted-foreground">
                               {p.commissionBasis === "profit"
                                 ? costBasis.pendingCosts
@@ -409,6 +416,7 @@ function VendedoresPage() {
                     size="sm"
                     variant="ghost"
                     className="text-destructive hover:text-destructive"
+                    disabled={!commissionAdmin}
                     onClick={() => {
                       if (historicalCommissions.some((h) => h.sellerId === r.seller.id)) {
                         toast.error(
@@ -551,7 +559,7 @@ function VendedoresPage() {
                         variant="ghost"
                         aria-label="Eliminar pago de comisión"
                         className="text-destructive hover:text-destructive"
-                        disabled={paymentBusy}
+                        disabled={!commissionAdmin || paymentBusy}
                         onClick={async () => {
                           setPaymentBusy(true);
                           try {
@@ -616,6 +624,7 @@ function VendedoresPage() {
                   min={0}
                   max={60}
                   step="0.5"
+                  disabled={!commissionAdmin}
                   value={editing.commissionRate}
                   onChange={(e) =>
                     setEditing({ ...editing, commissionRate: Number(e.target.value) })

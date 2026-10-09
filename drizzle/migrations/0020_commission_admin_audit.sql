@@ -1,0 +1,36 @@
+BEGIN;
+CREATE TABLE public.commission_administrators(user_id uuid PRIMARY KEY,created_at timestamptz NOT NULL DEFAULT now());
+ALTER TABLE public.commission_administrators ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON public.commission_administrators TO authenticated;
+CREATE POLICY commission_admin_self ON public.commission_administrators FOR SELECT TO authenticated USING(user_id=auth.uid());
+CREATE FUNCTION public.is_commission_admin() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$ SELECT auth.uid() IS NOT NULL AND EXISTS(SELECT 1 FROM public.commission_administrators WHERE user_id=auth.uid()); $$;
+REVOKE ALL ON FUNCTION public.is_commission_admin() FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.is_commission_admin() TO authenticated;
+CREATE TABLE public.commission_audit(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),owner_user_id uuid NOT NULL,actor_id uuid NOT NULL,actor_email text NOT NULL DEFAULT '',entity text NOT NULL,record_id uuid NOT NULL,action text NOT NULL,before_data jsonb,after_data jsonb,created_at timestamptz NOT NULL DEFAULT now());
+ALTER TABLE public.commission_audit ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON public.commission_audit TO authenticated;
+CREATE POLICY commission_audit_owner ON public.commission_audit FOR SELECT TO authenticated USING(owner_user_id=auth.uid());
+CREATE FUNCTION public.guard_commission_admin() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
+DECLARE restricted boolean:=false; oldrow jsonb; newrow jsonb; owner_id uuid; entity_id uuid;
+BEGIN
+ IF TG_OP<>'INSERT' THEN oldrow:=to_jsonb(OLD); END IF;
+ IF TG_OP<>'DELETE' THEN newrow:=to_jsonb(NEW); END IF;
+ restricted:=TG_OP='DELETE';
+ IF TG_TABLE_NAME='commission_payments' THEN restricted:=TG_OP IN ('UPDATE','DELETE');
+ ELSIF TG_TABLE_NAME='historical_commissions' THEN restricted:=TG_OP='INSERT' OR TG_OP='DELETE' OR (newrow->'total' IS DISTINCT FROM oldrow->'total') OR (newrow->'opening_paid' IS DISTINCT FROM oldrow->'opening_paid') OR (newrow->'seller_id' IS DISTINCT FROM oldrow->'seller_id');
+ ELSIF TG_TABLE_NAME IN ('projects','sellers') AND TG_OP='UPDATE' THEN restricted:=newrow->'commission_rate' IS DISTINCT FROM oldrow->'commission_rate' OR newrow->'seller_id' IS DISTINCT FROM oldrow->'seller_id' OR newrow->'commission_basis' IS DISTINCT FROM oldrow->'commission_basis';
+ END IF;
+ IF restricted AND NOT public.is_commission_admin() THEN RAISE EXCEPTION 'Se requiere autorización de administrador para cambiar porcentajes, importes aprobados o eliminar comisiones'; END IF;
+ owner_id:=coalesce((newrow->>'owner_user_id')::uuid,(oldrow->>'owner_user_id')::uuid);
+ entity_id:=coalesce((newrow->>'id')::uuid,(oldrow->>'id')::uuid);
+ IF auth.uid() IS NULL OR auth.uid()<>owner_id THEN RAISE EXCEPTION 'Sesión no autorizada para modificar comisiones'; END IF;
+ INSERT INTO public.commission_audit(owner_user_id,actor_id,actor_email,entity,record_id,action,before_data,after_data) VALUES(owner_id,auth.uid(),coalesce(auth.jwt()->>'email',''),TG_TABLE_NAME,entity_id,TG_OP,oldrow,newrow);
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.guard_commission_admin() FROM PUBLIC,anon,authenticated;
+CREATE TRIGGER commission_payment_admin_audit BEFORE INSERT OR UPDATE OR DELETE ON public.commission_payments FOR EACH ROW EXECUTE FUNCTION public.guard_commission_admin();
+CREATE TRIGGER historical_commission_admin_audit BEFORE INSERT OR UPDATE OR DELETE ON public.historical_commissions FOR EACH ROW EXECUTE FUNCTION public.guard_commission_admin();
+CREATE TRIGGER seller_commission_admin_audit BEFORE UPDATE OF commission_rate OR DELETE ON public.sellers FOR EACH ROW EXECUTE FUNCTION public.guard_commission_admin();
+CREATE TRIGGER project_commission_admin_audit BEFORE UPDATE OF commission_rate,seller_id,commission_basis OR DELETE ON public.projects FOR EACH ROW EXECUTE FUNCTION public.guard_commission_admin();
+INSERT INTO public.commission_administrators(user_id) SELECT id FROM auth.users WHERE lower(email)='ventasartefaval@gmail.com';
+COMMIT;

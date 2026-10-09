@@ -1,3 +1,4 @@
+import { commissionAnswer } from "./commission-query";
 import { financialAnswer, isFinancialQuestion, type FinancialQuery } from "./financial";
 import type { StoreData } from "../supabase-repo";
 import { normalize, searchKnowledge, type KnowledgeEntry } from "./knowledge";
@@ -116,6 +117,8 @@ export function answerQuestion(question: string, ctx: QueryContext): Answer {
   }
   const q = normalizeOperationalQuestion(question);
   if (ctx.financialData) {
+    const commissions = commissionAnswer(question, ctx.financialData, ctx.today);
+    if (commissions) return commissions;
     const financial = financialAnswer(question, ctx.financialData, {
       today: ctx.today,
       previous: ctx.previousFinancialQuery,
