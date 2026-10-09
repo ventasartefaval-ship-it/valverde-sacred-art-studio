@@ -1,3 +1,5 @@
+import { loadLoans } from "@/lib/loans-repo";
+import { isLoanQuestion, loanAnswer } from "@/lib/valverde/loan-query";
 import { loadSupplierPayments } from "@/lib/supplier-payments";
 import { loadArchive, documentUrl, readDocumentAuxiliary } from "@/lib/documents/repo";
 import { supabase } from "@/integrations/supabase/client";
@@ -58,6 +60,33 @@ export function ValverdeChat() {
     if (!question.trim() || inFlight.current || loading) return;
     inFlight.current = true;
     setQuerying(true);
+    if (isLoanQuestion(question)) {
+      let answer: Answer;
+      try {
+        answer = loanAnswer(question, await loadLoans(), today);
+      } catch (e) {
+        answer = {
+          kind: "missing",
+          sources: [],
+          text: `No pude consultar los préstamos: ${e instanceof Error ? e.message : "fallo de conexión"}. No es posible confirmar saldos.`,
+        };
+      }
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: crypto.randomUUID(),
+          question: question.trim(),
+          answer,
+          scope: "taller",
+          at: new Date().toLocaleString("es-EC"),
+        },
+      ]);
+      setInput("");
+      setDocumentContext({ ids: [] });
+      inFlight.current = false;
+      setQuerying(false);
+      return;
+    }
     const previousFinancialQuery = messages.at(-1)?.answer.financialQuery;
     let effectiveQuestion = previousFinancialQuery
       ? question
