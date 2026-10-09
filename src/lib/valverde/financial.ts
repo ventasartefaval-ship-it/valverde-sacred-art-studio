@@ -243,10 +243,11 @@ export function financialAnswer(
   if (result.error) return missing(result.error);
   const { from: _from, to: _to, ...currentFilters } = filters;
   const balance = combined ? queryFinancial(d, { ...currentFilters, metric: "pending" }) : null;
+  const reportedBalance = combined && result.rows.length && d.supplierPayments ? supplierPaymentSummary(d,result.rows).reduce((sum,r)=>sum+Math.round(r.pending*100),0)/100 : balance?.total;
   const balanceText = balance
     ? balance.error
       ? ` ${balance.error}`
-      : ` Saldo pendiente actual: ${money(balance.total)}. El saldo corresponde a todas las fechas.`
+      : ` Saldo pendiente actual: ${money(reportedBalance!)}. El saldo corresponde a todas las fechas de los proveedores consultados.`
     : "";
   if (!result.rows.length)
     return missing(
