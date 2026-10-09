@@ -12,3 +12,4 @@ test('nombres desconocidos no devuelven un documento arbitrario',()=>{assert.equ
 test('contexto no reutiliza documentos eliminados o con permiso revocado',()=>{const r=c.documentConversation('Sarmiento',docs,data);assert.equal(c.documentConversation('La última',[],data,r.context).documents.length,0);});
 
 test('revocar IA excluye también el contexto y texto auxiliar anterior',()=>{const r=c.documentConversation('Sarmiento',docs,data);const denied=docs.map(d=>({...d,use_in_ai:false}));assert.equal(c.documentConversation('La última',denied,data,r.context,[],{new:'información anterior'}).documents.length,0);});
+test('consultas explícitas de pagos salen del contexto documental',()=>{for(const q of ['Cuánto he pagado esta semana','Pagos del 5 al 8 de octubre de 2026','Cuánto pagué a Tulio'])assert.equal(c.isDocumentQuestion(q,{ids:['new']}),false);assert.equal(c.isDocumentQuestion('Cuál era la forma de pago',{ids:['new']}),true);});

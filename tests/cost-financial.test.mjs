@@ -52,7 +52,7 @@ test("pagado, pendiente, acordado y costo son importes diferentes", () => {
     financialAnswer("Cuánto ha costado la mano de obra del proyecto Obra Azul", data).text,
     /800/,
   );
-  assert.equal(financialAnswer("Cuánto le he pagado a Tulio", data).sources.length, 0);
+  assert.equal(financialAnswer("Cuánto le he pagado a Tulio", data).sources.length, 1);
   assert.equal(
     financialAnswer("Muéstrame los pagos a Tulio", data).sources[0].tables[0].rows.length,
     1,
@@ -232,4 +232,61 @@ test("detalle conserva filtros pero vuelve a sumar datos actuales", () => {
   assert.match(ask("Cuánto me ha costado", { previous: first.financialQuery }).text, /400[.,]15/);
   assert.equal(ask("Cuánto me ha costado").kind, "missing");
   assert.ok(ask("¿De dónde sale?", { previous: first.financialQuery }).sources.length);
+});
+
+const { financialPeriod, localToday, queryFinancial } = load(
+  resolve("src/lib/valverde/financial-query.ts"),
+);
+const ledgerData = {
+  ...data,
+  supplierPayments: [
+    { id: "old", purchaseId: "c", date: "", amount: 200, kind: "historical" },
+    { id: "before", purchaseId: "c", date: "2026-10-04", amount: 11, kind: "payment" },
+    { id: "monday", purchaseId: "c", date: "2026-10-05", amount: 25.1, kind: "payment" },
+    { id: "thursday", purchaseId: "c", date: "2026-10-08", amount: 14.2, kind: "payment" },
+    { id: "after", purchaseId: "c", date: "2026-10-09", amount: 9, kind: "payment" },
+  ],
+};
+test("pagos del 5 al 8 octubre sin proveedor suma solo abonos fechados y muestra tabla", () => {
+  for (const q of [
+    "Consultar todos los pagos realizados del 5 al 8 de octubre de 2026",
+    "¿Cuánto he pagado esta semana?",
+    "Pagos del 2026-10-05 al 2026-10-08",
+    "Pagos entre 05/10/2026 y 08/10/2026",
+  ]) {
+    const a = financialAnswer(q, ledgerData, { today: "2026-10-08" });
+    assert.equal(a.kind, "records", a.text);
+    assert.match(a.text, /39[.,]30/);
+    assert.equal(a.sources[0].tables[0].rows.length, 2);
+    assert.equal(a.sources[0].tables[0].columns[3], "Fecha del pago");
+    assert.match(a.text, /200.00.*sin fecha/);
+  }
+});
+test("pagos combinan persona, proyecto y categoría", () => {
+  const a = financialAnswer(
+    "Cuánto pagué a Tulio en mano de obra del proyecto Obra Azul del 5 al 8 de octubre de 2026",
+    ledgerData,
+  );
+  assert.equal(a.kind, "records", a.text);
+  assert.match(a.text, /39[.,]30/);
+});
+test("sin pagos no inventa cero confirmado y errores técnicos conservan causa", () => {
+  const a = financialAnswer(
+    "Pagos esta semana",
+    { ...data, supplierPayments: [] },
+    { today: "2026-10-08" },
+  );
+  assert.match(a.text, /No se encontraron pagos/);
+  const b = financialAnswer(
+    "Pagos esta semana",
+    { ...data, supplierPaymentsError: "Permiso denegado 42501" },
+    { today: "2026-10-08" },
+  );
+  assert.match(b.text, /Permiso denegado 42501/);
+});
+test("Guayaquil cambia día a las 05 UTC y semana empieza lunes", () => {
+  assert.equal(localToday(new Date("2026-10-09T01:00:00Z")), "2026-10-08");
+  assert.equal(financialPeriod("esta semana", "2026-10-08").from, "2026-10-05");
+  assert.equal(financialPeriod("semana pasada", "2026-10-08").from, "2026-09-28");
+  assert.ok(financialPeriod("del 31 al 32 de febrero de 2026", "2026-10-08").error);
 });

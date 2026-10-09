@@ -27,6 +27,7 @@ export interface FinancialResult {
   rows: FinancialRow[];
   total: number;
   error?: string;
+  warning?: string;
 }
 const n = (s: string) => normalize(s || "").trim();
 const materialCategories = new Set([
@@ -60,13 +61,14 @@ export function categoryMatches(actual: string, category?: string): boolean {
 export function queryFinancial(d: StoreData, q: FinancialQuery): FinancialResult {
   const empty = (error: string): FinancialResult => ({ rows: [], total: 0, error });
   const purchaseMetric = q.metric !== "cost";
-  if (purchaseMetric && (q.from || q.to))
+  if (q.metric === "paid" && d.supplierPaymentsError) return empty(d.supplierPaymentsError);
+  if (purchaseMetric && (q.from || q.to) && !(q.metric === "paid" && d.supplierPayments))
     return empty(
       q.metric === "paid"
         ? "La base guarda el total pagado acumulado, pero no las fechas de cada abono. No puedo calcular pagos de ese período sin inventar fechas."
         : "No hay un historial de saldos o acuerdos por fecha que permita responder ese período con certeza.",
     );
-  if (purchaseMetric && (q.stage || q.scope))
+  if (purchaseMetric && (q.stage || q.scope) && !(q.metric === "paid" && d.supplierPayments))
     return empty(
       "Las cuentas de proveedores no registran etapa ni clasificación operativa. No puedo aplicar ese filtro a los pagos o saldos.",
     );
@@ -87,6 +89,57 @@ export function queryFinancial(d: StoreData, q: FinancialQuery): FinancialResult
         (s) => s.id === q.supplierId && [s.name, s.company].some((alias) => n(alias) === n(person)),
       ));
   let rows: FinancialRow[];
+  if (q.metric === "paid" && d.supplierPayments) {
+    const accounts = d.purchases.filter((p) => {
+      const supplier = d.suppliers.find((s) => s.id === p.supplierId);
+      const cost = d.expenses.find((e) => e.id === p.sourceCostId);
+      const labor = d.laborEntries.find((e) => e.id === p.sourceLaborId);
+      const category = cost?.category || (labor ? "Mano de obra" : p.concept);
+      return (
+        matchProject(p.projectId) &&
+        (!q.supplierId || p.supplierId === q.supplierId) &&
+        (!q.person || matchPerson(supplier?.name || "") || matchPerson(supplier?.company || "")) &&
+        categoryMatches(category, q.category) &&
+        (!q.stage || n(cost?.stage || labor?.stage || "") === n(q.stage)) &&
+        (!q.scope || (cost?.scope || (labor ? "production" : "")) === q.scope) &&
+        (!q.status ||
+          (q.status === "paid"
+            ? p.paid >= p.total
+            : q.status === "partial"
+              ? p.paid > 0 && p.paid < p.total
+              : p.paid < p.total))
+      );
+    });
+    const ids = new Map(accounts.map((p) => [p.id, p]));
+    const entries = d.supplierPayments.filter((e) => ids.has(e.purchaseId));
+    const undated =
+      entries.filter((e) => !e.date).reduce((sum, e) => sum + Math.round(e.amount * 100), 0) / 100;
+    rows = entries
+      .filter((e) => !(q.from || q.to) || (!!e.date && matchDate(e.date)))
+      .map((e) => {
+        const p = ids.get(e.purchaseId)!;
+        return {
+          id: e.id,
+          person: d.suppliers.find((s) => s.id === p.supplierId)?.name || "Sin proveedor",
+          concept: p.concept + (e.amount < 0 ? " (ajuste)" : ""),
+          project: projects.get(p.projectId)?.name || "Sin proyecto",
+          date: e.date,
+          amount: e.amount,
+        };
+      });
+    if (rows.some((r) => !Number.isFinite(r.amount)))
+      return empty("Hay importes inválidos en los pagos.");
+    return {
+      rows,
+      total: rows.reduce((sum, r) => sum + Math.round(r.amount * 100), 0) / 100,
+      ...(undated !== 0
+        ? {
+            warning: `Hay $${undated.toFixed(2)} de abonos acumulados sin fecha individual${q.from || q.to ? "; no se incluyen en este período" : ""}. No se usó la fecha de compra ni de modificación como fecha de pago.`,
+          }
+        : {}),
+    };
+  }
+
   if (purchaseMetric) {
     const supplierIds = q.person
       ? d.suppliers
@@ -172,13 +225,13 @@ export function queryFinancial(d: StoreData, q: FinancialQuery): FinancialResult
   return { rows, total: rows.reduce((s, r) => s + Math.round(r.amount * 100), 0) / 100 };
 }
 
-export function localToday() {
+export function localToday(now: Date = new Date()) {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Guayaquil",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(new Date());
+  }).format(now);
 }
 /** Only supported, validated dates are consumed; unknown date words remain for clarification. */
 export function financialPeriod(
@@ -197,6 +250,54 @@ export function financialPeriod(
     from,
     to,
   });
+  const monthsEs = [
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre",
+  ];
+  const natural = rest.match(
+    new RegExp(
+      `\\b(?:del? |desde |entre )?(\\d{1,2})(?: de (${monthsEs.join("|")}))? (?:al|a|hasta|y) (\\d{1,2}) de (${monthsEs.join("|")})(?: de)? (20\\d{2})\\b`,
+    ),
+  );
+  const checked = (phrase: string, from: string, to: string) => {
+    const valid = (v: string) =>
+      !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
+    return valid(from) && valid(to) && from <= to
+      ? consume(phrase, from, to)
+      : { rest, error: "El rango de fechas no es válido. Revisa el día, mes y año." };
+  };
+  if (natural) {
+    const date = (d: string, m: string) =>
+      `${natural[5]}-${String(monthsEs.indexOf(m) + 1).padStart(2, "0")}-${d.padStart(2, "0")}`;
+    return checked(
+      natural[0],
+      date(natural[1]!, natural[2] || natural[4]!),
+      date(natural[3]!, natural[4]!),
+    );
+  }
+  const numeric = [...rest.matchAll(/\b(\d{1,2})[/-](\d{1,2})[/-](20\d{2})\b/g)];
+  if (numeric.length) {
+    if (numeric.length > 2) return { rest, error: "Indica un solo rango de fechas." };
+    const dates = numeric.map((m) => `${m[3]}-${m[2]!.padStart(2, "0")}-${m[1]!.padStart(2, "0")}`);
+    const result = checked(numeric.map((m) => m[0]).join(" "), dates[0]!, dates[1] || dates[0]!);
+    return { ...result, rest: numeric.reduce((v, m) => v.replace(m[0], " "), rest) };
+  }
+  if (/\bsemana pasada\b/.test(rest)) {
+    day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7) - 7);
+    const from = iso(day);
+    day.setUTCDate(day.getUTCDate() + 6);
+    return consume("semana pasada", from, iso(day));
+  }
   if (/\beste mes\b/.test(rest)) return consume("este mes", today.slice(0, 7) + "-01", today);
   if (/\bmes pasado\b/.test(rest)) {
     const range = monthRange(day.getUTCFullYear(), day.getUTCMonth() - 1);

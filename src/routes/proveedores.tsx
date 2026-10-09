@@ -1,3 +1,5 @@
+import { recordSupplierPayment } from "@/lib/supplier-payments";
+import { localToday } from "@/lib/valverde/financial-query";
 import { RecordTable } from "@/components/RecordTable";
 import { createFileRoute } from "@tanstack/react-router";
 import { Pencil, Plus, Trash2, Truck } from "lucide-react";
@@ -104,8 +106,14 @@ function ProveedoresPage() {
     deleteSupplier,
     savePurchase,
     deletePurchase,
+    refresh,
   } = useStore();
 
+  const [paymentAccount, setPaymentAccount] = useState<Purchase | null>(null);
+  const [paymentAmount, setPaymentAmount] = useState("");
+  const [paymentDate, setPaymentDate] = useState(localToday());
+  const [paymentNote, setPaymentNote] = useState("");
+  const [paying, setPaying] = useState(false);
   const [supplier, setSupplier] = useState<Supplier | null>(null);
   const [purchase, setPurchase] = useState<Purchase | null>(null);
   const [query, setQuery] = useState("");
@@ -248,7 +256,14 @@ function ProveedoresPage() {
                       {c.code}
                     </TableCell>
                     <TableCell>{supplierName(c.supplierId)}</TableCell>
-                    <TableCell className="max-w-[16rem]">{c.concept}{(c.sourceCostId || c.sourceLaborId) && <p className="text-xs text-muted-foreground">Vinculada a costo · automática</p>}</TableCell>
+                    <TableCell className="max-w-[16rem]">
+                      {c.concept}
+                      {(c.sourceCostId || c.sourceLaborId) && (
+                        <p className="text-xs text-muted-foreground">
+                          Vinculada a costo · automática
+                        </p>
+                      )}
+                    </TableCell>
                     <TableCell>{projectName(c.projectId)}</TableCell>
                     <TableCell className="text-right">{currency(c.total)}</TableCell>
                     <TableCell className="text-right">{currency(c.paid)}</TableCell>
@@ -265,6 +280,19 @@ function ProveedoresPage() {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={c.paid >= c.total}
+                          onClick={() => {
+                            setPaymentAccount(c);
+                            setPaymentAmount("");
+                            setPaymentDate(localToday());
+                            setPaymentNote("");
+                          }}
+                        >
+                          Registrar abono
+                        </Button>
                         <Button size="icon" variant="ghost" onClick={() => setPurchase(c)}>
                           <Pencil className="h-4 w-4" />
                         </Button>
@@ -272,7 +300,11 @@ function ProveedoresPage() {
                           size="icon"
                           variant="ghost"
                           disabled={!!(c.sourceCostId || c.sourceLaborId)}
-                          title={c.sourceCostId || c.sourceLaborId ? "Cuenta vinculada: gestione el costo de origen" : undefined}
+                          title={
+                            c.sourceCostId || c.sourceLaborId
+                              ? "Cuenta vinculada: gestione el costo de origen"
+                              : undefined
+                          }
                           onClick={() => {
                             deletePurchase(c.id);
                             toast.success("Compra eliminada");
@@ -360,6 +392,77 @@ function ProveedoresPage() {
         </Card>
       </div>
 
+      <Dialog
+        open={!!paymentAccount}
+        onOpenChange={(open) => {
+          if (!open && !paying) setPaymentAccount(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Registrar abono realizado</DialogTitle>
+            <DialogDescription>
+              Registra el monto y la fecha real del pago. El abono descuenta el saldo una sola vez.
+            </DialogDescription>
+          </DialogHeader>
+          <p>
+            {paymentAccount?.concept} · Saldo{" "}
+            {currency(paymentAccount ? purchaseBalance(paymentAccount) : 0)}
+          </p>
+          <Field label="Monto del abono">
+            <Input
+              type="number"
+              min="0.01"
+              step="0.01"
+              value={paymentAmount}
+              onChange={(e) => setPaymentAmount(e.target.value)}
+              disabled={paying}
+            />
+          </Field>
+          <Field label="Fecha real del pago">
+            <Input
+              type="date"
+              value={paymentDate}
+              onChange={(e) => setPaymentDate(e.target.value)}
+              disabled={paying}
+            />
+          </Field>
+          <Field label="Observaciones">
+            <Input
+              value={paymentNote}
+              onChange={(e) => setPaymentNote(e.target.value)}
+              disabled={paying}
+            />
+          </Field>
+          <DialogFooter>
+            <Button
+              disabled={paying || !paymentDate || !(Number(paymentAmount) > 0)}
+              onClick={async () => {
+                if (!paymentAccount || paying) return;
+                setPaying(true);
+                try {
+                  await recordSupplierPayment(
+                    paymentAccount.id,
+                    Number(paymentAmount),
+                    paymentDate,
+                    paymentNote,
+                    paymentAccount.paid,
+                  );
+                  setPaymentAccount(null);
+                  toast.success("Abono registrado correctamente");
+                  await refresh();
+                } catch (e) {
+                  toast.error(e instanceof Error ? e.message : "No se pudo registrar el abono");
+                } finally {
+                  setPaying(false);
+                }
+              }}
+            >
+              {paying ? "Guardando…" : "Guardar abono"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       {/* Proveedor */}
       <Dialog open={!!supplier} onOpenChange={(open) => !open && setSupplier(null)}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
@@ -509,7 +612,9 @@ function ProveedoresPage() {
                 />
               </Field>
               <p className="sm:col-span-2 text-sm text-muted-foreground">
-                Saldo pendiente: {currency(Math.max(purchase.total - purchase.paid, 0))} · estado{" "}
+                Para registrar pagos con fecha utiliza «Registrar abono». Editar el acumulado se
+                registra como ajuste sin fecha. Saldo pendiente:{" "}
+                {currency(Math.max(purchase.total - purchase.paid, 0))} · estado{" "}
                 {purchaseStatus(purchase)}
               </p>
             </div>

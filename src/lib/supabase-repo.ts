@@ -38,6 +38,8 @@ const s = (v: string | null | undefined) => v ?? "";
 const n = (v: number | null | undefined) => Number(v ?? 0);
 
 export interface StoreData {
+  supplierPayments?: import("./supplier-payments").SupplierPayment[];
+  supplierPaymentsError?: string;
   clients: Client[];
   projects: Project[];
   expenses: Expense[];

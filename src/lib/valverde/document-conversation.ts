@@ -84,6 +84,12 @@ export function searchableDocument(
 export const canConsultDocument = (d: DocumentRecord) => d.use_in_ai;
 export function isDocumentQuestion(q: string, context?: DocumentContext) {
   const s = n(q);
+  // Explicit ledger questions take precedence over a previous document context.
+  if (
+    /\b(pagos|pague|pagamos|pagando)\b|\bhe pagado\b/.test(s) &&
+    !/document|cotiz|contrato|presupuesto|forma de pago/.test(s)
+  )
+    return false;
   return (
     /document|cotiz|contrato|presupuesto|busca|encuentra/.test(s) ||
     !!(

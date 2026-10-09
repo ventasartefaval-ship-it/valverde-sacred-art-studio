@@ -22,7 +22,7 @@ const clean = (s: string) =>
     .trim();
 const tokens = (s: string) => clean(s).match(/[a-z0-9]+/g) ?? [];
 const filler = new Set(
-  "hola por favor cuanto cuanta cuantos cuantas cual cuales se le les he hemos han ha a al de del el la los las en y me mi mis que es son un una dame dime saber quiero necesito puedes podria pagado pagados pagada pagadas pague pagamos pagaron pago pagos pagando dado debo debemos deuda deudas pendiente pendientes costo costos costo costado gasto gastos gaste gastado llevo llevamos mano obra acordado acordados total totales todos todas general produccion proyecto proyectos este ese esta esa desglosamelo desglosalo detalle lista listado muestra muestrame cuando fecha fechas desde hasta entre durante categoria etapa estado registrado registrados realizado realizados acumulado suma suman sale donde".split(
+  "consulta consultar realizados realizados proveedores hola por favor cuanto cuanta cuantos cuantas cual cuales se le les he hemos han ha a al de del el la los las en y me mi mis que es son un una dame dime saber quiero necesito puedes podria pagado pagados pagada pagadas pague pagamos pagaron pago pagos pagando dado debo debemos deuda deudas pendiente pendientes costo costos costo costado gasto gastos gaste gastado llevo llevamos mano obra acordado acordados total totales todos todas general produccion proyecto proyectos este ese esta esa desglosamelo desglosalo detalle lista listado muestra muestrame cuando fecha fechas desde hasta entre durante categoria etapa estado registrado registrados realizado realizados acumulado suma suman sale donde proveedores proveedor persona personas efectuado efectuados realizadas efectuadas los sin especificar nombre".split(
     " ",
   ),
 );
@@ -204,13 +204,15 @@ export function financialAnswer(
       for (const name of candidates)
         for (const word of tokens(name)) q = q.replace(new RegExp(`\\b${word}\\b`, "g"), " ");
     }
-    if (tokens(q).some((w) => !filler.has(w)))
+    const unknown = tokens(q).filter((w) => !filler.has(w));
+    if (unknown.length)
       return missing(
-        "No pude identificar todos los nombres, fechas o filtros. Precise el nombre registrado o indique fechas como 2026-09-01 a 2026-09-30.",
+        `No identifiqué este dato de la consulta: «${unknown.join(" ")}». Puedes indicar el nombre registrado o las fechas del período.`,
       );
     if (/\b(este|ese) proyecto\b/.test(original) && !filters.projectId)
       return missing("Indique el nombre o código del proyecto.");
     if (
+      filters.metric !== "paid" &&
       !filters.projectId &&
       !filters.workType &&
       !filters.person &&
@@ -223,7 +225,7 @@ export function financialAnswer(
         "Indique la persona, el proyecto, el tipo de obra o si desea el total general.",
       );
   }
-  if (/\b(cuando|fechas)\b/.test(original) && filters.metric === "paid")
+  if (/\b(cuando|fechas)\b/.test(original) && filters.metric === "paid" && !d.supplierPayments)
     return missing(
       "Las cuentas guardan un importe pagado acumulado, pero no las fechas individuales de cada abono.",
     );
@@ -231,7 +233,7 @@ export function financialAnswer(
   if (result.error) return missing(result.error);
   if (!result.rows.length)
     return missing(
-      "No encontré registros suficientes para esa combinación de filtros. Un costo registrado no demuestra un pago.",
+      `No se encontraron ${filters.metric === "paid" ? "pagos con fecha registrada" : "registros"} para los filtros solicitados.${result.warning ? " " + result.warning : ""}`,
     );
   const project = d.projects.find((p) => p.id === filters.projectId);
   const label =
@@ -255,31 +257,38 @@ export function financialAnswer(
   return {
     kind: "records",
     financialQuery: filters,
-    text: `${label}${parts.length ? " · " + parts.join(" · ") : ""}: ${money(result.total)}.`,
-    sources: isDetail(original)
-      ? [
-          {
-            id: "financial:detail",
-            title: label,
-            module: filters.metric === "cost" ? "Costos y gastos" : "Proveedores",
-            href: filters.metric === "cost" ? "/gastos" : "/proveedores",
-            text: "",
-            searchText: "",
-            tables: [
-              {
-                columns: ["Persona / proveedor", "Concepto", "Proyecto", "Fecha del costo", label],
-                rows: result.rows.map((r) => [
-                  r.person,
-                  r.concept,
-                  r.project,
-                  r.date || "No disponible",
-                  money(r.amount),
-                ]),
-              },
-            ],
-          },
-        ]
-      : [],
+    text: `${label}${parts.length ? " · " + parts.join(" · ") : ""}: ${money(result.total)}.${result.warning ? " " + result.warning : ""}`,
+    sources:
+      isDetail(original) || filters.metric === "paid"
+        ? [
+            {
+              id: "financial:detail",
+              title: label,
+              module: filters.metric === "cost" ? "Costos y gastos" : "Proveedores",
+              href: filters.metric === "cost" ? "/gastos" : "/proveedores",
+              text: "",
+              searchText: "",
+              tables: [
+                {
+                  columns: [
+                    "Persona / proveedor",
+                    "Concepto",
+                    "Proyecto",
+                    filters.metric === "paid" ? "Fecha del pago" : "Fecha del costo",
+                    label,
+                  ],
+                  rows: result.rows.map((r) => [
+                    r.person,
+                    r.concept,
+                    r.project,
+                    r.date || "No disponible",
+                    money(r.amount),
+                  ]),
+                },
+              ],
+            },
+          ]
+        : [],
   };
 }
 

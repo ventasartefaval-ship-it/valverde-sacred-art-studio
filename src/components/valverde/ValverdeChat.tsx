@@ -1,3 +1,4 @@
+import { loadSupplierPayments } from "@/lib/supplier-payments";
 import { loadArchive, documentUrl, readDocumentAuxiliary } from "@/lib/documents/repo";
 import { supabase } from "@/integrations/supabase/client";
 import { semanticDocuments } from "@/lib/valverde/semantic-documents";
@@ -83,6 +84,12 @@ export function ValverdeChat() {
     if (queryScope === "taller") {
       try {
         financialData = await loadAll();
+        try {
+          financialData.supplierPayments = await loadSupplierPayments();
+        } catch (e) {
+          financialData.supplierPaymentsError =
+            e instanceof Error ? e.message : "No se pudo consultar el historial de pagos.";
+        }
         records = tallerEvidence(financialData, today);
         queryError = null;
       } catch {
