@@ -123,7 +123,7 @@ function ProveedoresPage() {
   const [statusFilter, setStatusFilter] = useState<"todas" | PurchaseStatus>("todas");
 
   const supplierName = (id: string) =>
-    suppliers.find((s) => s.id === id)?.company ?? suppliers.find((s) => s.id === id)?.name ?? "—";
+    suppliers.find((s) => s.id === id)?.company || suppliers.find((s) => s.id === id)?.name || "—";
   const projectName = (id: string) =>
     id ? (projects.find((p) => p.id === id)?.name ?? "Compra general") : "Compra general";
 

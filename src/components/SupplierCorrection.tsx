@@ -1,3 +1,4 @@
+import {currency} from "@/lib/format";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,7 +27,7 @@ export function SupplierCorrection({
   account?: Purchase;
   onDone?: () => void;
 }) {
-  const { refresh } = useStore();
+  const { refresh, suppliers } = useStore();
   const [mode, setMode] = useState("");
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
@@ -80,6 +81,8 @@ export function SupplierCorrection({
               y el costo de origen.
             </DialogDescription>
           </DialogHeader>
+          {account && <p>{suppliers.find(s=>s.id===account.supplierId)?.name} · {account.concept} · Total {currency(account.total)} · Abonado {currency(account.paid)}</p>}
+          {entry && <p>Movimiento {entry.date || "sin fecha"} · Importe actual {currency(entry.correctedAmount ?? entry.amount)}</p>}
           {mode === "Editar movimiento" && (
             <label>
               Importe correcto del movimiento
