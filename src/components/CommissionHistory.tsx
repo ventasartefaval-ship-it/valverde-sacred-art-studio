@@ -4,7 +4,8 @@ import { useStore } from "@/lib/store";
 import { commissionHistory } from "@/lib/commission-history";
 import { paymentPeriod, type PaymentPeriod } from "@/lib/payment-history";
 import { commissionToday, rateOf, type CommissionAccount } from "@/lib/commissions";
-import { currency, longDate } from "@/lib/format";
+import { longDate } from "@/lib/format";
+import { commissionCurrency as currency } from "@/lib/commissions";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -129,7 +130,7 @@ export function CommissionHistory({
                 return (
                   <details className="border rounded-md p-3" key={a.key}>
                     <summary className="cursor-pointer">
-                      {data.sellers.find((s) => s.id === a.sellerId)?.name} · {a.label} · Total{" "}
+                      {data.sellers.find((s) => s.id === a.sellerId)?.name} · {a.historicalCommissionId ? "Histórica" : "Proyecto"} · {a.label} · Total{" "}
                       {currency(a.generated)} · Abonado {currency(a.paid)} · Saldo{" "}
                       {currency(a.pending)}
                     </summary>
