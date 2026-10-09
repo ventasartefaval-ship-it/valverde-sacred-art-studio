@@ -92,8 +92,8 @@ export function ValverdeChat() {
         }
         records = tallerEvidence(financialData, today);
         queryError = null;
-      } catch {
-        queryError = "No se pudieron consultar los registros actuales.";
+      } catch (cause) {
+        queryError = `No se pudieron consultar los registros actuales: ${cause instanceof Error ? cause.message : "fallo de conexión con la base de datos"}`;
       }
     }
     if (queryScope === "cerebro") {
