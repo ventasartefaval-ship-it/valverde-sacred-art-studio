@@ -22,7 +22,7 @@ const clean = (s: string) =>
     .trim();
 const tokens = (s: string) => clean(s).match(/[a-z0-9]+/g) ?? [];
 const filler = new Set(
-  "consulta consultar realizados realizados proveedores hola por favor cuanto cuanta cuantos cuantas cual cuales se le les he hemos han ha a al de del el la los las en y me mi mis que es son un una dame dime saber quiero necesito puedes podria pagado pagados pagada pagadas pague pagamos pagaron pago pagos pagando dado debo debemos deuda deudas pendiente pendientes costo costos costo costado gasto gastos gaste gastado llevo llevamos mano obra acordado acordados total totales todos todas general produccion proyecto proyectos este ese esta esa desglosamelo desglosalo detalle lista listado muestra muestrame cuando fecha fechas desde hasta entre durante categoria etapa estado registrado registrados realizado realizados acumulado suma suman sale donde proveedores proveedor persona personas efectuado efectuados realizadas efectuadas los sin especificar nombre".split(
+  "abonado abonos abone quienes consulta consultar realizados realizados proveedores hola por favor cuanto cuanta cuantos cuantas cual cuales se le les he hemos han ha a al de del el la los las en y me mi mis que es son un una dame dime saber quiero necesito puedes podria pagado pagados pagada pagadas pague pagamos pagaron pago pagos pagando dado debo debemos deuda deudas pendiente pendientes costo costos costo costado gasto gastos gaste gastado llevo llevamos mano obra acordado acordados total totales todos todas general produccion proyecto proyectos este ese esta esa desglosamelo desglosalo detalle lista listado muestra muestrame cuando fecha fechas desde hasta entre durante categoria etapa estado registrado registrados realizado realizados acumulado suma suman sale donde proveedores proveedor persona personas efectuado efectuados realizadas efectuadas los sin especificar nombre".split(
     " ",
   ),
 );
@@ -42,7 +42,7 @@ export function isFinancialFollowup(question: string) {
   );
 }
 export function isFinancialQuestion(question: string) {
-  return /\b(gast\w*|costos?|costado|pag\w*|debo|debemos|deudas?|acordad\w*)\b|le he dado|mano de obra/.test(
+  return /\b(gast\w*|costos?|costado|pag\w*|debo|debemos|deudas?|acordad\w*)\b|le he dado|abonado|abonos|abone|mano de obra/.test(
     clean(question),
   );
 }
@@ -57,6 +57,9 @@ export function financialAnswer(
     /\bresumen\b|cuentas por/.test(original)
   )
     return null;
+  const combined =
+    /\b(debo|debemos|pendiente|pendientes)\b/.test(original) &&
+    /\b(pague|pagado|pagos|abonado|abone)\b/.test(original);
   const followup = isFinancialFollowup(original);
   if (!isFinancialQuestion(original) && !followup) return null;
   if (followup && !options.previous)
@@ -70,8 +73,13 @@ export function financialAnswer(
   } else {
     const pending = /\b(debo|debemos|deuda|deudas|pendiente|pendientes)\b/.test(q);
     const agreed = /\bacordad[oa]s?\b/.test(q);
-    const paid = /\b(pagado|pagados|pague|pagamos|pagaron|pago|pagos|pagando|dado)\b/.test(q);
-    filters = { metric: agreed ? "agreed" : pending ? "pending" : paid ? "paid" : "cost" };
+    const paid =
+      /\b(pagado|pagados|pague|pagamos|pagaron|pago|pagos|pagando|dado|abonado|abonos|abone)\b/.test(
+        q,
+      );
+    filters = {
+      metric: combined ? "paid" : agreed ? "agreed" : pending ? "pending" : paid ? "paid" : "cost",
+    };
     // State filters are explicit; never infer a payment state from a cost record.
     const state = q.match(/\bestado (pagado|pendiente|parcial)\b/);
     if (state) {
@@ -231,9 +239,16 @@ export function financialAnswer(
     );
   const result = queryFinancial(d, filters);
   if (result.error) return missing(result.error);
+  const { from: _from, to: _to, ...currentFilters } = filters;
+  const balance = combined ? queryFinancial(d, { ...currentFilters, metric: "pending" }) : null;
+  const balanceText = balance
+    ? balance.error
+      ? ` ${balance.error}`
+      : ` Saldo pendiente actual: ${money(balance.total)}. El saldo corresponde a todas las fechas.`
+    : "";
   if (!result.rows.length)
     return missing(
-      `No se encontraron ${filters.metric === "paid" ? "pagos con fecha registrada" : "registros"} para los filtros solicitados.${result.warning ? " " + result.warning : ""}`,
+      `No se encontraron ${filters.metric === "paid" ? "pagos con fecha registrada" : "registros"} para los filtros solicitados.${result.warning ? " " + result.warning : ""}${balanceText}`,
     );
   const project = d.projects.find((p) => p.id === filters.projectId);
   const label =
@@ -257,7 +272,7 @@ export function financialAnswer(
   return {
     kind: "records",
     financialQuery: filters,
-    text: `${label}${parts.length ? " · " + parts.join(" · ") : ""}: ${money(result.total)}.${result.warning ? " " + result.warning : ""}`,
+    text: `${label}${parts.length ? " · " + parts.join(" · ") : ""}: ${money(result.total)}.${result.warning ? " " + result.warning : ""}${balanceText}`,
     sources:
       isDetail(original) || filters.metric === "paid"
         ? [

@@ -1,3 +1,4 @@
+import { SupplierPaymentHistory } from "@/components/SupplierPaymentHistory";
 import { recordSupplierPayment } from "@/lib/supplier-payments";
 import { localToday } from "@/lib/valverde/financial-query";
 import { RecordTable } from "@/components/RecordTable";
@@ -164,7 +165,11 @@ function ProveedoresPage() {
       toast.error("Indique el concepto y un total mayor a cero");
       return;
     }
-    savePurchase({ ...purchase, paid: Math.min(purchase.paid, purchase.total) });
+    if (purchase.total < purchase.paid) {
+      toast.error("El total no puede ser menor a los abonos registrados");
+      return;
+    }
+    savePurchase(purchase);
     setPurchase(null);
     toast.success("Compra registrada");
   };
@@ -175,6 +180,7 @@ function ProveedoresPage() {
       subtitle={`${suppliers.length} proveedores · saldo por pagar ${currency(payable)} · ${overdue.length} compras vencidas`}
     >
       <div className="space-y-6">
+        <SupplierPaymentHistory revision={purchases} />
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => setSupplier(emptySupplier())}>
             <Plus className="mr-2 h-4 w-4" /> Proveedor
@@ -283,7 +289,7 @@ function ProveedoresPage() {
                         <Button
                           size="sm"
                           variant="outline"
-                          disabled={c.paid >= c.total}
+                          disabled={c.paid >= c.total || !c.supplierId}
                           onClick={() => {
                             setPaymentAccount(c);
                             setPaymentAmount("");
@@ -439,6 +445,10 @@ function ProveedoresPage() {
               disabled={paying || !paymentDate || !(Number(paymentAmount) > 0)}
               onClick={async () => {
                 if (!paymentAccount || paying) return;
+                if (!paymentAccount.supplierId) {
+                  toast.error("Seleccione el proveedor de esta cuenta antes de registrar el abono");
+                  return;
+                }
                 setPaying(true);
                 try {
                   await recordSupplierPayment(
@@ -597,12 +607,7 @@ function ProveedoresPage() {
                 />
               </Field>
               <Field label="Valor pagado (USD)">
-                <Input
-                  type="number"
-                  min={0}
-                  value={purchase.paid}
-                  onChange={(e) => setPurchase({ ...purchase, paid: Number(e.target.value) })}
-                />
+                <Input type="number" min={0} value={purchase.paid} readOnly />
               </Field>
               <Field label="Observaciones" className="sm:col-span-2">
                 <Textarea
@@ -612,9 +617,8 @@ function ProveedoresPage() {
                 />
               </Field>
               <p className="sm:col-span-2 text-sm text-muted-foreground">
-                Para registrar pagos con fecha utiliza «Registrar abono». Editar el acumulado se
-                registra como ajuste sin fecha. Saldo pendiente:{" "}
-                {currency(Math.max(purchase.total - purchase.paid, 0))} · estado{" "}
+                El total pagado se actualiza desde «Registrar abono», con proveedor y fecha real.
+                Saldo pendiente: {currency(Math.max(purchase.total - purchase.paid, 0))} · estado{" "}
                 {purchaseStatus(purchase)}
               </p>
             </div>

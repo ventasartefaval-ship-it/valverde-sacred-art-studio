@@ -266,7 +266,7 @@ export function financialPeriod(
   ];
   const natural = rest.match(
     new RegExp(
-      `\\b(?:del? |desde |entre )?(\\d{1,2})(?: de (${monthsEs.join("|")}))? (?:al|a|hasta|y) (\\d{1,2}) de (${monthsEs.join("|")})(?: de)? (20\\d{2})\\b`,
+      `\\b(?:del? |desde |entre )?(?:el )?(\\d{1,2})(?: de (${monthsEs.join("|")}))? (?:al|a|hasta|y) (?:el )?(\\d{1,2}) de (${monthsEs.join("|")})(?:(?: de)? (20\\d{2}))?\\b`,
     ),
   );
   const checked = (phrase: string, from: string, to: string) => {
@@ -278,7 +278,7 @@ export function financialPeriod(
   };
   if (natural) {
     const date = (d: string, m: string) =>
-      `${natural[5]}-${String(monthsEs.indexOf(m) + 1).padStart(2, "0")}-${d.padStart(2, "0")}`;
+      `${natural[5] || today.slice(0, 4)}-${String(monthsEs.indexOf(m) + 1).padStart(2, "0")}-${d.padStart(2, "0")}`;
     return checked(
       natural[0],
       date(natural[1]!, natural[2] || natural[4]!),

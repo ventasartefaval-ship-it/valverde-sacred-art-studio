@@ -290,3 +290,39 @@ test("Guayaquil cambia día a las 05 UTC y semana empieza lunes", () => {
   assert.equal(financialPeriod("semana pasada", "2026-10-08").from, "2026-09-28");
   assert.ok(financialPeriod("del 31 al 32 de febrero de 2026", "2026-10-08").error);
 });
+test("consultas bancarias con quiénes, rango sin año y saldo actual", () => {
+  for (const q of [
+    "Cuánto pagué esta semana y a quiénes",
+    "Muéstrame los pagos realizados entre el 5 y el 8 de octubre",
+  ]) {
+    const a = financialAnswer(q, ledgerData, { today: "2026-10-08" });
+    assert.equal(a.kind, "records", a.text);
+    assert.match(a.text, /39[.,]30/);
+  }
+  const a = financialAnswer("Cuánto le he abonado a Tulio este mes y cuánto le debo", ledgerData, {
+    today: "2026-10-08",
+  });
+  assert.equal(a.kind, "records", a.text);
+  assert.match(a.text, /50[.,]30/);
+  assert.match(a.text, /Saldo pendiente actual.*800/);
+});
+const { paymentHistory, paymentPeriod } = load(resolve("src/lib/payment-history.ts"));
+test("historial comparte total con IA, saldos no se duplican y conserva históricos", () => {
+  const before = JSON.stringify(ledgerData);
+  const r = paymentHistory(ledgerData, "2026-10-05", "2026-10-08");
+  assert.equal(r.total, 39.3);
+  assert.equal(r.rows.length, 2);
+  assert.equal(r.suppliers.length, 1);
+  assert.equal(r.suppliers[0].pending, 800);
+  assert.equal(r.pendingTotal, 800);
+  assert.equal(r.historicalTotal, 200);
+  assert.equal(JSON.stringify(ledgerData), before);
+  assert.equal(paymentHistory(ledgerData, "2027-01-01", "2027-01-31").total, 0);
+  assert.equal(paymentPeriod("Hoy", "", "", "2026-10-08").from, "2026-10-08");
+  assert.equal(paymentPeriod("Esta semana", "", "", "2026-10-08").from, "2026-10-05");
+  assert.equal(paymentPeriod("Este mes", "", "", "2026-10-08").from, "2026-10-01");
+  assert.ok(paymentPeriod("Personalizado", "", "").error);
+  assert.ok(paymentPeriod("Personalizado", "2026-10-09", "2026-10-05").error);
+  assert.ok(paymentPeriod("Personalizado", "2026-02-30", "2026-03-01").error);
+  assert.equal(paymentPeriod("Personalizado", "2026-10-05", "2026-10-08").to, "2026-10-08");
+});

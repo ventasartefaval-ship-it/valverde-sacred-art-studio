@@ -86,7 +86,7 @@ export function isDocumentQuestion(q: string, context?: DocumentContext) {
   const s = n(q);
   // Explicit ledger questions take precedence over a previous document context.
   if (
-    /\b(pagos|pague|pagamos|pagando)\b|\bhe pagado\b/.test(s) &&
+    /\b(pagos|pague|pagamos|pagando|abonado|abonos|abone)\b|\bhe pagado\b/.test(s) &&
     !/document|cotiz|contrato|presupuesto|forma de pago/.test(s)
   )
     return false;
