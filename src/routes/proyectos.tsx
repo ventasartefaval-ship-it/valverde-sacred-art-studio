@@ -59,6 +59,7 @@ import {
   PAYMENT_METHODS,
   PROJECT_PHASES,
   PROJECT_STATUSES,
+  projectStatusOptions,
   WORK_TYPES,
   type FileKind,
   type PaymentMethod,
@@ -842,7 +843,7 @@ function ProyectosPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {PROJECT_STATUSES.map((s) => (
+                    {projectStatusOptions(editing.workType, editing.status).map((s) => (
                       <SelectItem key={s} value={s}>
                         {s}
                       </SelectItem>

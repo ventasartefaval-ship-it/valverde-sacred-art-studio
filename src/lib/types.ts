@@ -13,7 +13,7 @@ export type DealStage =
   | "No interesado";
 
 export type ProjectStatus =
-  "Presupuesto" | "En modelado" | "En policromía" | "Listo para entrega" | "Entregado";
+  "Presupuesto" | "En proceso" | "En modelado" | "En policromía" | "Listo para entrega" | "Entregado";
 
 export type WorkType =
   "Paneles de vidrio" | "Vitral" | "Escultura" | "Óleo sobre lienzo o tabla" | "Mural" | "Restauración" | "Otro";
@@ -208,11 +208,20 @@ export const DEAL_STAGES: DealStage[] = [
 
 export const PROJECT_STATUSES: ProjectStatus[] = [
   "Presupuesto",
+  "En proceso",
   "En modelado",
   "En policromía",
   "Listo para entrega",
   "Entregado",
 ];
+
+/** Preserve an existing legacy status while offering work-appropriate choices. */
+export function projectStatusOptions(workType: WorkType, currentStatus?: ProjectStatus): ProjectStatus[] {
+  return PROJECT_STATUSES.filter(status =>
+    workType === "Escultura" || status === currentStatus ||
+    (status !== "En modelado" && status !== "En policromía")
+  );
+}
 
 export const WORK_TYPES: WorkType[] = [
   "Paneles de vidrio",
@@ -343,6 +352,7 @@ export type ExpenseCategory = string;
 
 export const STATUS_PROGRESS: Record<ProjectStatus, number> = {
   Presupuesto: 10,
+  "En proceso": 50,
   "En modelado": 40,
   "En policromía": 70,
   "Listo para entrega": 90,
