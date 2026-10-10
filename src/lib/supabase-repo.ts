@@ -161,6 +161,7 @@ export async function loadAll(): Promise<StoreData> {
       const project: Project = {
         id: r.id,
         code: s(r.code),
+        ...(r.sale_method ? { saleMethod: r.sale_method } : {}),
         ...(r.project_kind ? { projectKind: r.project_kind } : {}),
         ...(r.sketch_requirement
           ? {
@@ -462,6 +463,7 @@ const historyRows = (clients: Client[]) =>
   );
 
 const projectRow = (p: Project) => ({
+  ...(p.saleMethod !== undefined ? { sale_method: p.saleMethod || null } : {}),
   ...(p.projectKind !== undefined ? { project_kind: p.projectKind } : {}),
   ...(p.sketchRequirement !== undefined
     ? { sketch_requirement: p.sketchRequirement, sketch_justification: p.sketchJustification ?? "" }

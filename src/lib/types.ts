@@ -81,6 +81,7 @@ export interface Payment {
 }
 
 export interface Project extends SalesAttribution {
+  saleMethod?: "quote" | "whatsapp" | undefined;
   projectKind?: "commission" | "own" | undefined;
   sketchRequirement?: "required" | "not_applicable" | undefined;
   sketchJustification?: string | undefined;

@@ -69,6 +69,22 @@ export function ProjectSettings({ project }: { project: Project }) {
         El comprador se registra en Inventario cuando se vende una obra propia.
       </p>
       <label className="grid gap-1 text-sm">
+        Modalidad de venta
+        <select
+          className="rounded border bg-background p-2"
+          value={draft.saleMethod ?? ""}
+          onChange={(e) =>
+            setDraft({ ...draft, saleMethod: e.target.value as Project["saleMethod"] })
+          }
+        >
+          <option value="" disabled>
+            Sin especificar
+          </option>
+          <option value="quote">Con cotización</option>
+          <option value="whatsapp">Compra por WhatsApp</option>
+        </select>
+      </label>
+      <label className="grid gap-1 text-sm">
         Aprobación del boceto
         <select
           className="rounded border bg-background p-2"
