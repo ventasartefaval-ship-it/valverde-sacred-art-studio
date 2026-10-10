@@ -39,6 +39,7 @@ import {
   archiveDocument,
 } from "@/lib/documents/repo";
 import {
+  isSensitive,
   DOCUMENT_CATEGORIES,
   DOCUMENT_TYPES,
   DETAIL_FIELDS,
