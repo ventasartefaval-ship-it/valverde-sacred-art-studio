@@ -44,10 +44,24 @@ for (const q of [
   test(q, () => {
     const a = deliveryAnswer(q, d, "2026-10-09");
     assert.equal(a.kind, "records", a.text);
-    assert.equal(a.sources[0].tables[0].rows.length, 2);
-    assert.match(a.text, /diferencias/);
+    assert.equal(a.sources[0].tables[0].rows.length, 1);
+    assert.equal(a.sources[0].tables[0].columns.length, 4);
   });
 test("no inventa fechas y separa documentos", () => {
   assert.equal(isDeliveryQuestion("plazo de entrega de la cotización"), false);
   assert.equal(deliveryAnswer("Entregas de enero", d, "2026-10-09").kind, "missing");
+});
+
+test("la fecha antigua no arrastra entregas al mes equivocado", () => {
+  const x = {
+    clients: [],
+    projects: [
+      { name: "Virgen", status: "Presupuesto", promisedDate: "2026-11-10", dueDate: "2026-10-31" },
+    ],
+  };
+  assert.equal(deliveryAnswer("Entregas de octubre", x, "2026-10-09").kind, "missing");
+  assert.equal(
+    deliveryAnswer("Entregas de noviembre", x, "2026-10-09").sources[0].tables[0].rows.length,
+    1,
+  );
 });

@@ -1,5 +1,5 @@
-import {SaleRegistrationDialog} from "@/components/SaleRegistrationDialog";
-import {ProjectDeliveries} from "@/components/ProjectDeliveries";
+import { SaleRegistrationDialog } from "@/components/SaleRegistrationDialog";
+import { ProjectDeliveries } from "@/components/ProjectDeliveries";
 import { PhotoGallery } from "@/components/photos/PhotoGallery";
 import { salesOriginSummary } from "@/lib/sales-origin";
 import { SalesOriginFields } from "@/components/SalesOriginFields";
@@ -138,7 +138,7 @@ function ProyectosPage() {
   const [errors, setErrors] = useState<
     Partial<Record<"name" | "clientId" | "price" | "advance" | "dueDate", string>>
   >({});
-  const [saleProject,setSaleProject]=useState<Project|null>(null);
+  const [saleProject, setSaleProject] = useState<Project | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [fileKind, setFileKind] = useState<FileKind>("Avance");
   const [newPayment, setNewPayment] = useState({
@@ -238,7 +238,7 @@ function ProyectosPage() {
         </>
       }
     >
-      <ProjectDeliveries onOpen={setDetailId}/>
+      <ProjectDeliveries onOpen={setDetailId} />
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
         <div className="relative">
           <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -340,7 +340,9 @@ function ProyectosPage() {
                   <Button size="sm" variant="outline" onClick={() => setDetailId(p.id)}>
                     Ver detalle y pagos
                   </Button>
-                  <Button size="sm" variant="outline" onClick={()=>setSaleProject(p)}>Registrar venta</Button>
+                  <Button size="sm" variant="outline" onClick={() => setSaleProject(p)}>
+                    Registrar venta
+                  </Button>
                   <Button
                     size="sm"
                     variant="ghost"
@@ -381,7 +383,7 @@ function ProyectosPage() {
                   <TableHead className="text-right">Cobrado</TableHead>
                   <TableHead className="text-right">Saldo</TableHead>
                   <TableHead className="text-right">% pagado</TableHead>
-                  <TableHead>Entrega</TableHead>
+                  <TableHead>Fecha prometida de entrega</TableHead>
                   <TableHead>Ventas / edición</TableHead>
                 </TableRow>
               </TableHeader>
@@ -407,7 +409,31 @@ function ProyectosPage() {
                     </TableCell>
                     <TableCell className="text-right">{projectPaidPercent(p)}%</TableCell>
                     <TableCell>{longDate(p.dueDate)}</TableCell>
-                    <TableCell><div className="flex gap-2"><Button size="sm" variant="outline" onClick={e=>{e.stopPropagation();setSaleProject(p);}}>Registrar venta</Button><Button size="sm" variant="outline" onClick={e=>{e.stopPropagation();setErrors({});setEditing(p);}}>Editar</Button></div></TableCell>
+                    <TableCell>
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSaleProject(p);
+                          }}
+                        >
+                          Registrar venta
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setErrors({});
+                            setEditing(p);
+                          }}
+                        >
+                          Editar
+                        </Button>
+                      </div>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -416,7 +442,13 @@ function ProyectosPage() {
         </Card>
       )}
 
-      {saleProject&&<SaleRegistrationDialog key={saleProject.id} project={saleProject} onClose={()=>setSaleProject(null)}/>}
+      {saleProject && (
+        <SaleRegistrationDialog
+          key={saleProject.id}
+          project={saleProject}
+          onClose={() => setSaleProject(null)}
+        />
+      )}
       {/* Detail dialog */}
       <Dialog open={!!detail} onOpenChange={(o) => !o && setDetailId(null)}>
         <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
@@ -428,7 +460,27 @@ function ProyectosPage() {
                   {clientName(detail.clientId)} · {detail.workType}
                 </DialogDescription>
               </DialogHeader>
-              <div className="flex gap-2"><Button variant="outline" onClick={()=>{setDetailId(null);setSaleProject(detail);}}>Registrar venta</Button><Button variant="outline" onClick={()=>{setDetailId(null);setErrors({});setEditing(detail);}}>Editar proyecto</Button></div>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setDetailId(null);
+                    setSaleProject(detail);
+                  }}
+                >
+                  Registrar venta
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setDetailId(null);
+                    setErrors({});
+                    setEditing(detail);
+                  }}
+                >
+                  Editar proyecto
+                </Button>
+              </div>
               <img
                 src={detail.image}
                 alt={detail.name}
@@ -590,10 +642,7 @@ function ProyectosPage() {
                     <dt className="text-xs text-muted-foreground">Etapa actual</dt>
                     <dd>{detail.phase ?? "Pendiente"}</dd>
                   </div>
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Fecha prometida</dt>
-                    <dd>{longDate(detail.promisedDate ?? detail.dueDate)}</dd>
-                  </div>
+
                   <div>
                     <dt className="text-xs text-muted-foreground">Vendedor</dt>
                     <dd>{sellerName(detail.sellerId)}</dd>
@@ -870,22 +919,20 @@ function ProyectosPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label>Fecha prevista de entrega</Label>
+                <Label>Fecha prometida de entrega</Label>
                 <Input
                   type="date"
-                  value={editing.dueDate}
-                  onChange={(e) => setEditing({ ...editing, dueDate: e.target.value })}
+                  value={editing.promisedDate || editing.dueDate}
+                  onChange={(e) =>
+                    setEditing({
+                      ...editing,
+                      promisedDate: e.target.value,
+                      dueDate: e.target.value,
+                    })
+                  }
                   aria-invalid={!!errors.dueDate}
                 />
                 {errors.dueDate && <p className="text-xs text-destructive">{errors.dueDate}</p>}
-              </div>
-              <div className="space-y-2">
-                <Label>Fecha prometida al cliente</Label>
-                <Input
-                  type="date"
-                  value={editing.promisedDate ?? editing.dueDate}
-                  onChange={(e) => setEditing({ ...editing, promisedDate: e.target.value })}
-                />
               </div>
               <div className="space-y-2">
                 <Label>Etapa del calendario de producción</Label>

@@ -15,17 +15,8 @@ export function deliveryDate(p: Project) {
 export function monthlyDeliveries(projects: Project[], month: string, today: string) {
   const confirmed = projects;
   const rows = confirmed
-    .filter(
-      (p) =>
-        /^\d{4}-\d{2}$/.test(month) &&
-        (p.promisedDate?.slice(0, 7) === month || p.dueDate?.slice(0, 7) === month),
-    )
-    .sort(
-      (a, b) =>
-        (a.promisedDate?.startsWith(month) ? a.promisedDate : a.dueDate).localeCompare(
-          b.promisedDate?.startsWith(month) ? b.promisedDate : b.dueDate,
-        ) || a.name.localeCompare(b.name),
-    );
+    .filter((p) => /^\d{4}-\d{2}$/.test(month) && deliveryDate(p).slice(0, 7) === month)
+    .sort((a, b) => deliveryDate(a).localeCompare(deliveryDate(b)) || a.name.localeCompare(b.name));
   return {
     rows,
     pending: rows.filter((p) => p.status !== "Entregado").length,

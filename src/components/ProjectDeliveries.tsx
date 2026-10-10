@@ -41,17 +41,15 @@ export function ProjectDeliveries({ onOpen }: { onOpen: (id: string) => void }) 
               {report.overdue > 0 ? `${report.overdue} tienen la fecha prometida vencida.` : ""}
             </p>
             <p className="text-sm text-muted-foreground">
-              Se muestran proyectos cuya fecha prometida o prevista cae en el mes. Si las fechas
-              difieren, revise el compromiso con el cliente. Plazo habitual: 50 días calendario
-              desde la venta; puede aplicarlo desde Ventas y metas.
+              Se usa únicamente la fecha prometida de entrega. Plazo habitual: 50 días calendario
+              desde la venta.
             </p>
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
                     {[
-                      "Fecha prometida al cliente",
-                      "Fecha prevista del proyecto",
+                      "Fecha prometida de entrega",
                       "Proyecto / obra",
                       "Cliente",
                       "Estado de producción",
@@ -66,13 +64,7 @@ export function ProjectDeliveries({ onOpen }: { onOpen: (id: string) => void }) 
                   {report.rows.map((p) => (
                     <TableRow key={p.id}>
                       <TableCell className="whitespace-nowrap">
-                        {longDate(p.promisedDate || "")}
-                      </TableCell>
-                      <TableCell>
-                        {longDate(p.dueDate)}
-                        {p.promisedDate && p.dueDate && p.promisedDate !== p.dueDate && (
-                          <p className="text-xs text-amber-700">Fechas diferentes: revisar</p>
-                        )}
+                        {longDate(deliveryDate(p))}
                       </TableCell>
                       <TableCell>
                         {p.name}
@@ -98,7 +90,7 @@ export function ProjectDeliveries({ onOpen }: { onOpen: (id: string) => void }) 
                   ))}
                   {!report.rows.length && (
                     <TableRow>
-                      <TableCell colSpan={7}>No hay entregas registradas para este mes.</TableCell>
+                      <TableCell colSpan={6}>No hay entregas registradas para este mes.</TableCell>
                     </TableRow>
                   )}
                 </TableBody>
