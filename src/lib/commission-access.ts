@@ -4,11 +4,34 @@ export function useCommissionAdmin() {
   const [admin, setAdmin] = useState(false);
   useEffect(() => {
     let alive = true;
-    (supabase as any).rpc("is_commission_admin").then(({ data, error }: any) => {
-      if (alive) setAdmin(!error && data === true);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const refresh = async () => {
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (!alive) return;
+        if (!session) {
+          setAdmin(false);
+          return;
+        }
+        const { data, error } = await (supabase as any).rpc("is_commission_admin");
+        if (alive) setAdmin(!error && data === true);
+      } catch {
+        if (alive) setAdmin(false);
+      }
+    };
+    void refresh();
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(() => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => void refresh(), 0);
     });
     return () => {
       alive = false;
+      if (timer) clearTimeout(timer);
+      subscription.unsubscribe();
     };
   }, []);
   return admin;

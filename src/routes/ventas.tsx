@@ -1,3 +1,4 @@
+import { SaleRegistrationDialog } from "@/components/SaleRegistrationDialog";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -17,14 +18,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { useStore } from "@/lib/store";
 import { useCommissionAdmin } from "@/lib/commission-access";
 import { commissionToday, commissionCurrency as money } from "@/lib/commissions";
-import {
-  monthlySales,
-  monthLabel,
-  proposedDelivery,
-  type SaleDate,
-  type SalesTarget,
-} from "@/lib/sales-planning";
-import { loadSalesPlanning, saveSaleDate, saveSalesTarget } from "@/lib/sales-planning-repo";
+import { monthlySales, monthLabel, type SaleDate, type SalesTarget } from "@/lib/sales-planning";
+import { loadSalesPlanning, saveSalesTarget } from "@/lib/sales-planning-repo";
 export const Route = createFileRoute("/ventas")({
   head: () => ({ meta: [{ title: "Ventas y metas · Valverde Sacrum Manager" }] }),
   component: SalesRoute,
@@ -40,15 +35,7 @@ function SalesRoute() {
   );
 }
 function SalesPage() {
-  const {
-    projects,
-    clients,
-    sellers,
-    loading,
-    loadError,
-    authed,
-    refresh: refreshStore,
-  } = useStore();
+  const { projects, clients, sellers, loading, loadError, authed } = useStore();
   const admin = useCommissionAdmin();
   const [month, setMonth] = useState(commissionToday().slice(0, 7));
   const [data, setData] = useState<{ dates: SaleDate[]; targets: SalesTarget[] }>({
@@ -57,8 +44,6 @@ function SalesPage() {
   });
   const [error, setError] = useState("Cargando ventas y metas…");
   const [busy, setBusy] = useState(false);
-  const [applyPromise, setApplyPromise] = useState(false);
-  const [promise, setPromise] = useState("");
   const [target, setTarget] = useState<number | null>(null);
   const [dateForm, setDateForm] = useState<SaleDate | null>(null);
   const refresh = useCallback(async () => {
@@ -181,8 +166,6 @@ function SalesPage() {
                           onClick={() => {
                             const date =
                               data.dates.find((d) => d.project_id === p.id)?.sale_date || "";
-                            setApplyPromise(false);
-                            setPromise(proposedDelivery(date));
                             setDateForm({ project_id: p.id, sale_date: date });
                           }}
                         >
@@ -240,8 +223,6 @@ function SalesPage() {
                             variant="outline"
                             disabled={!admin || busy}
                             onClick={() => {
-                              setApplyPromise(false);
-                              setPromise("");
                               setDateForm({ project_id: p.id, sale_date: "" });
                             }}
                           >
@@ -289,85 +270,14 @@ function SalesPage() {
             </form>
           </DialogContent>
         </Dialog>
-        <Dialog
-          open={!!dateForm}
-          onOpenChange={(v) => {
-            if (!v && !busy) setDateForm(null);
-          }}
-        >
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Fecha de venta</DialogTitle>
-            </DialogHeader>
-            {dateForm && (
-              <form
-                className="space-y-3"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void save(async () => {
-                    await saveSaleDate(
-                      dateForm.project_id,
-                      dateForm.sale_date,
-                      applyPromise ? promise : null,
-                    );
-                    await refreshStore();
-                  });
-                }}
-              >
-                <p>{projects.find((p) => p.id === dateForm.project_id)?.name}</p>
-                <label>
-                  Fecha real de venta (confirma la venta de este proyecto)
-                  <Input
-                    required
-                    type="date"
-                    max={commissionToday()}
-                    value={dateForm.sale_date}
-                    onChange={(e) => {
-                      setDateForm({ ...dateForm, sale_date: e.target.value });
-                      setPromise(proposedDelivery(e.target.value));
-                    }}
-                  />
-                </label>
-                <p>
-                  Plazo habitual: 50 días calendario desde la venta. Entrega sugerida:{" "}
-                  {proposedDelivery(dateForm.sale_date) || "Seleccione la fecha de venta"}.
-                </p>
-                <p>
-                  Fecha prometida actual:{" "}
-                  {projects.find((p) => p.id === dateForm.project_id)?.promisedDate ||
-                    "Sin registrar"}
-                  .
-                </p>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={applyPromise}
-                    onChange={(e) => setApplyPromise(e.target.checked)}
-                  />
-                  Aplicar una fecha prometida al proyecto
-                </label>
-                {applyPromise && (
-                  <label>
-                    Fecha prometida (puede ajustarla)
-                    <Input
-                      type="date"
-                      required
-                      min={dateForm.sale_date}
-                      value={promise}
-                      onChange={(e) => setPromise(e.target.value)}
-                    />
-                  </label>
-                )}
-                <p className="text-xs text-muted-foreground">
-                  Solo se cambia la promesa existente si marca esta opción.
-                </p>
-                <Button type="submit" disabled={busy || !admin}>
-                  Guardar fecha
-                </Button>
-              </form>
-            )}
-          </DialogContent>
-        </Dialog>
+        {dateForm && projects.find((p) => p.id === dateForm.project_id) && (
+          <SaleRegistrationDialog
+            key={dateForm.project_id}
+            project={projects.find((p) => p.id === dateForm.project_id)!}
+            onClose={() => setDateForm(null)}
+            onSaved={refresh}
+          />
+        )}
       </div>
     </AppShell>
   );

@@ -1,3 +1,4 @@
+import {SaleRegistrationDialog} from "@/components/SaleRegistrationDialog";
 import {ProjectDeliveries} from "@/components/ProjectDeliveries";
 import { PhotoGallery } from "@/components/photos/PhotoGallery";
 import { salesOriginSummary } from "@/lib/sales-origin";
@@ -137,6 +138,7 @@ function ProyectosPage() {
   const [errors, setErrors] = useState<
     Partial<Record<"name" | "clientId" | "price" | "advance" | "dueDate", string>>
   >({});
+  const [saleProject,setSaleProject]=useState<Project|null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [fileKind, setFileKind] = useState<FileKind>("Avance");
   const [newPayment, setNewPayment] = useState({
@@ -338,6 +340,7 @@ function ProyectosPage() {
                   <Button size="sm" variant="outline" onClick={() => setDetailId(p.id)}>
                     Ver detalle y pagos
                   </Button>
+                  <Button size="sm" variant="outline" onClick={()=>setSaleProject(p)}>Registrar venta</Button>
                   <Button
                     size="sm"
                     variant="ghost"
@@ -379,6 +382,7 @@ function ProyectosPage() {
                   <TableHead className="text-right">Saldo</TableHead>
                   <TableHead className="text-right">% pagado</TableHead>
                   <TableHead>Entrega</TableHead>
+                  <TableHead>Ventas / edición</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -403,6 +407,7 @@ function ProyectosPage() {
                     </TableCell>
                     <TableCell className="text-right">{projectPaidPercent(p)}%</TableCell>
                     <TableCell>{longDate(p.dueDate)}</TableCell>
+                    <TableCell><div className="flex gap-2"><Button size="sm" variant="outline" onClick={e=>{e.stopPropagation();setSaleProject(p);}}>Registrar venta</Button><Button size="sm" variant="outline" onClick={e=>{e.stopPropagation();setErrors({});setEditing(p);}}>Editar</Button></div></TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -411,6 +416,7 @@ function ProyectosPage() {
         </Card>
       )}
 
+      {saleProject&&<SaleRegistrationDialog key={saleProject.id} project={saleProject} onClose={()=>setSaleProject(null)}/>}
       {/* Detail dialog */}
       <Dialog open={!!detail} onOpenChange={(o) => !o && setDetailId(null)}>
         <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
@@ -422,6 +428,7 @@ function ProyectosPage() {
                   {clientName(detail.clientId)} · {detail.workType}
                 </DialogDescription>
               </DialogHeader>
+              <div className="flex gap-2"><Button variant="outline" onClick={()=>{setDetailId(null);setSaleProject(detail);}}>Registrar venta</Button><Button variant="outline" onClick={()=>{setDetailId(null);setErrors({});setEditing(detail);}}>Editar proyecto</Button></div>
               <img
                 src={detail.image}
                 alt={detail.name}
