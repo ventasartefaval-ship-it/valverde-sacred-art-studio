@@ -1,3 +1,4 @@
+import { isDeliveryQuestion } from "@/lib/valverde/delivery-query";
 import { loadLoans } from "@/lib/loans-repo";
 import { isLoanQuestion, loanAnswer } from "@/lib/valverde/loan-query";
 import { loadSupplierPayments } from "@/lib/supplier-payments";
@@ -99,13 +100,16 @@ export function ValverdeChat() {
     }
     const documentQuery =
       !clientFollowup &&
+      !isDeliveryQuestion(question) &&
       isDocumentQuestion(question, documentContext) &&
       !/resumen de cotizaciones/i.test(question);
-    const queryScope = documentQuery
+    const queryScope = isDeliveryQuestion(question)
       ? "taller"
-      : previousFinancialQuery && isFinancialFollowup(question)
+      : documentQuery
         ? "taller"
-        : resolveQueryScope(effectiveQuestion, scope);
+        : previousFinancialQuery && isFinancialFollowup(question)
+          ? "taller"
+          : resolveQueryScope(effectiveQuestion, scope);
     let financialData: StoreData | undefined;
     let records: ReturnType<typeof tallerEvidence> = [];
     let knowledge = brain.entries;

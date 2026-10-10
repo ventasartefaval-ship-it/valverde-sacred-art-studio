@@ -1,3 +1,4 @@
+import { deliveryAnswer } from "./delivery-query";
 import { commissionAnswer } from "./commission-query";
 import { financialAnswer, isFinancialQuestion, type FinancialQuery } from "./financial";
 import type { StoreData } from "../supabase-repo";
@@ -117,6 +118,8 @@ export function answerQuestion(question: string, ctx: QueryContext): Answer {
   }
   const q = normalizeOperationalQuestion(question);
   if (ctx.financialData) {
+    const deliveries = deliveryAnswer(question, ctx.financialData, ctx.today);
+    if (deliveries) return deliveries;
     const commissions = commissionAnswer(question, ctx.financialData, ctx.today);
     if (commissions) return commissions;
     const financial = financialAnswer(question, ctx.financialData, {
