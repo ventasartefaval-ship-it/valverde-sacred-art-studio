@@ -18,6 +18,7 @@ export const PHOTO_CATEGORIES = [
   "Boceto inicial",
   "Boceto definitivo",
   "Evidencia de aprobación",
+  "Captura de WhatsApp",
   "Avance de producción",
   "Referencia del cliente",
   "Boceto / diseño",

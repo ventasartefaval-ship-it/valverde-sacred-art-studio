@@ -121,22 +121,24 @@ export function ProjectSettings({ project }: { project: Project }) {
               checked={draft.qualityChecks?.includes(c) ?? false}
               onChange={(e) => toggle("qualityChecks", c, e.target.checked)}
             />
-            {c}
+            {c === "Factura (referencia)" ? "Factura" : c}
           </label>
         ))}
       </fieldset>
       <fieldset className="grid gap-2">
         <legend className="mb-2 font-medium">Documentación crítica requerida para esta obra</legend>
-        {["Cotización", "Contrato", "Informe", "Acta de entrega-recepción"].map((c) => (
-          <label key={c} className="flex gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={draft.criticalDocuments?.includes(c) ?? false}
-              onChange={(e) => toggle("criticalDocuments", c, e.target.checked)}
-            />
-            {c}
-          </label>
-        ))}
+        {["Cotización", "Contrato", "Factura (referencia)", "Acta de entrega-recepción"].map(
+          (c) => (
+            <label key={c} className="flex gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={draft.criticalDocuments?.includes(c) ?? false}
+                onChange={(e) => toggle("criticalDocuments", c, e.target.checked)}
+              />
+              {c === "Factura (referencia)" ? "Factura" : c}
+            </label>
+          ),
+        )}
       </fieldset>
       <Button
         disabled={busy || !!management.error || management.isPending}
