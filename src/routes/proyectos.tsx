@@ -1,3 +1,4 @@
+import {ProjectDeliveries} from "@/components/ProjectDeliveries";
 import { PhotoGallery } from "@/components/photos/PhotoGallery";
 import { salesOriginSummary } from "@/lib/sales-origin";
 import { SalesOriginFields } from "@/components/SalesOriginFields";
@@ -235,6 +236,7 @@ function ProyectosPage() {
         </>
       }
     >
+      <ProjectDeliveries onOpen={setDetailId}/>
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
         <div className="relative">
           <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
