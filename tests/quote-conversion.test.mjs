@@ -9,26 +9,55 @@ import ts from "typescript";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const quote = {
-  id: "a691ec32-277e-44a3-920c-fdbbe22d6bd3", code: "COT-2026-0001",
-  clientId: "", sellerId: "", workName: "Obra de prueba", workType: "Escultura",
-  dimensions: "40 × 60 cm", salesOrigin: "Referido", salesOriginDetail: "Referencia registrada", description: "", date: "2026-09-24", materialsCost: 100, laborCost: 50,
-  moldCost: 0, otherCost: 0, indirectPercent: 12, multiplier: 3,
-  manualPrice: null, advancePercent: 50, commissionPercent: 0, status: "Aceptada",
+  id: "a691ec32-277e-44a3-920c-fdbbe22d6bd3",
+  code: "COT-2026-0001",
+  clientId: "",
+  sellerId: "",
+  workName: "Obra de prueba",
+  workType: "Escultura",
+  dimensions: "40 × 60 cm",
+  salesOrigin: "Referido",
+  salesOriginDetail: "Referencia registrada",
+  description: "",
+  date: "2026-09-24",
+  materialsCost: 100,
+  laborCost: 50,
+  moldCost: 0,
+  otherCost: 0,
+  indirectPercent: 12,
+  multiplier: 3,
+  manualPrice: null,
+  advancePercent: 50,
+  commissionPercent: 0,
+  status: "Aceptada",
 };
 
 function harness(initialProjects = []) {
-  const states = [], refs = [], calls = [];
-  let stateIndex = 0, refIndex = 0;
+  const states = [],
+    refs = [],
+    calls = [];
+  let stateIndex = 0,
+    refIndex = 0;
   let complete, fail;
-  const pending = new Promise((resolve, reject) => { complete = resolve; fail = reject; });
+  const pending = new Promise((resolve, reject) => {
+    complete = resolve;
+    fail = reject;
+  });
   const react = {
     createContext: () => ({ Provider: "provider" }),
     useState(initial) {
       const i = stateIndex++;
       if (!(i in states)) states[i] = i === 1 ? "test-owner" : initial;
-      return [states[i], (value) => { states[i] = value; }];
+      return [
+        states[i],
+        (value) => {
+          states[i] = value;
+        },
+      ];
     },
-    useRef(initial) { return refs[refIndex++] ??= { current: initial }; },
+    useRef(initial) {
+      return (refs[refIndex++] ??= { current: initial });
+    },
     useCallback: (fn) => fn,
     useMemo: (fn) => fn(),
     useEffect: () => {},
@@ -39,31 +68,60 @@ function harness(initialProjects = []) {
     const module = { exports: {} };
     cache.set(path, module);
     const code = ts.transpileModule(readFileSync(path, "utf8"), {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+        jsx: ts.JsxEmit.ReactJSX,
+      },
     }).outputText;
     const require = (id) => {
       if (id === "react") return react;
       if (id === "react/jsx-runtime") return { jsx: (_, props) => props.value };
-      if (id === "sonner") return { toast: { error() { throw new Error("No usar el guardado general"); } } };
-      if (id === "@/integrations/supabase/client") return {
-        supabase: { rpc: (...args) => { calls.push(args); return pending; } },
-      };
+      if (id === "sonner")
+        return {
+          toast: {
+            error() {
+              throw new Error("No usar el guardado general");
+            },
+          },
+        };
+      if (id === "@/integrations/supabase/client")
+        return {
+          supabase: {
+            rpc: (...args) => {
+              calls.push(args);
+              return pending;
+            },
+          },
+        };
       const base = resolve(dirname(path), id);
       return load(existsSync(`${base}.ts`) ? `${base}.ts` : `${base}.tsx`);
     };
-    vm.runInNewContext(code, { module, exports: module.exports, require, crypto: globalThis.crypto, console }, { filename: path });
+    vm.runInNewContext(
+      code,
+      { module, exports: module.exports, require, crypto: globalThis.crypto, console },
+      { filename: path },
+    );
     return module.exports;
   }
   const repo = load(resolve(root, "src/lib/supabase-repo.ts"));
   repo.emptyData.quotes = [structuredClone(quote)];
   repo.emptyData.projects = structuredClone(initialProjects);
-  repo.syncData = async () => {};
+  let persisted = repo.emptyData;
+  repo.syncData = async (_before, after) => {
+    persisted = after;
+  };
+  repo.loadAll = async () => persisted;
   const { StoreProvider } = load(resolve(root, "src/lib/store.tsx"));
   return {
     calls,
     complete: (code) => complete({ data: code, error: null }),
     fail: (message) => fail(new Error(message)),
-    render() { stateIndex = 0; refIndex = 0; return StoreProvider({ children: null }); },
+    render() {
+      stateIndex = 0;
+      refIndex = 0;
+      return StoreProvider({ children: null });
+    },
   };
 }
 
@@ -78,12 +136,12 @@ test("espera confirmación, usa UUID y bloquea llamadas simultáneas", async () 
   const [name, args] = h.calls[0];
   assert.equal(name, "convert_quote_to_project");
   assert.equal(args.p_project.commission_basis, "profit");
-  assert.equal(args.p_steps.length, 9);
+  assert.equal(args.p_steps.length, 11);
   for (const step of args.p_steps) {
     assert.match(step.id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
     assert.equal(step.project_id, args.p_project.id);
   }
-  assert.equal(new Set(args.p_steps.map((step) => step.id)).size, 9);
+  assert.equal(new Set(args.p_steps.map((step) => step.id)).size, 11);
   h.complete("PRO-2026-0042");
   const project = await conversion;
   const after = h.render();
@@ -96,7 +154,7 @@ test("espera confirmación, usa UUID y bloquea llamadas simultáneas", async () 
   assert.equal(args.p_project.sales_origin, "Referido");
   assert.equal(args.p_expected_quote.sales_origin_detail, "Referencia registrada");
   assert.equal(after.projects.length, 1);
-  assert.equal(after.productionSteps.length, 9);
+  assert.equal(after.productionSteps.length, 11);
   assert.equal(after.quotes[0].projectId, project.id);
   assert.equal(after.convertingQuoteId, null);
   assert.equal(await after.convertQuoteToProject(quote.id), null);
@@ -124,13 +182,16 @@ test("una respuesta sin confirmación nunca se interpreta como éxito", async ()
   assert.equal(h.render().convertingQuoteId, null);
 });
 
-test("solo proyectos nuevos reciben utilidad; editar conserva la regla previa", () => {
+test("solo proyectos nuevos reciben utilidad; editar conserva la regla previa", async () => {
   const legacy = { id: "old", code: "PRO-2026-0001", name: "Existente", payments: [], advance: 0 };
   const h = harness([legacy]);
-  h.render().saveProject({ ...legacy, commissionBasis: "profit" });
-  assert.equal(h.render().projects.find(p => p.id === "old").commissionBasis, "collections");
-  h.render().saveProject({ ...legacy, id: "new", code: "" });
-  assert.equal(h.render().projects.find(p => p.id === "new").commissionBasis, "profit");
-  h.render().saveProject({ ...h.render().projects.find(p => p.id === "new"), commissionBasis: "collections" });
-  assert.equal(h.render().projects.find(p => p.id === "new").commissionBasis, "profit");
+  await h.render().saveProject({ ...legacy, commissionBasis: "profit" });
+  assert.equal(h.render().projects.find((p) => p.id === "old").commissionBasis, "collections");
+  await h.render().saveProject({ ...legacy, id: "new", code: "" });
+  assert.equal(h.render().projects.find((p) => p.id === "new").commissionBasis, "profit");
+  await h.render().saveProject({
+    ...h.render().projects.find((p) => p.id === "new"),
+    commissionBasis: "collections",
+  });
+  assert.equal(h.render().projects.find((p) => p.id === "new").commissionBasis, "profit");
 });

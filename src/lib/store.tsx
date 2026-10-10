@@ -82,7 +82,7 @@ interface StoreValue extends Data {
   saveClient: (client: Client) => void;
   deleteClient: (id: string) => void;
   addContactLog: (clientId: string, entry: Client["history"][number]) => void;
-  saveProject: (project: Project) => void;
+  saveProject: (project: Project) => Promise<void>;
   deleteProject: (id: string) => void;
   addPayment: (projectId: string, payment: Payment) => void;
   deletePayment: (projectId: string, paymentId: string) => void;
@@ -107,14 +107,18 @@ interface StoreValue extends Data {
   deleteInventoryItem: (id: string) => void;
   addMovement: (movement: InventoryMovement) => void;
   deleteMovement: (id: string) => void;
-  saveProductionStep: (step: ProductionStep) => void;
-  deleteProductionStep: (id: string) => void;
-  seedProductionSteps: (projectId: string, workType: WorkType, startDate?: string) => void;
+  saveProductionStep: (step: ProductionStep) => Promise<void>;
+  deleteProductionStep: (id: string) => Promise<void>;
+  seedProductionSteps: (
+    projectId: string,
+    workType: WorkType,
+    startDate?: string,
+  ) => Promise<boolean>;
   saveSupplier: (supplier: Supplier) => void;
   deleteSupplier: (id: string) => void;
   savePurchase: (purchase: Purchase) => void;
   deletePurchase: (id: string) => void;
-  setProjectDelivery: (projectId: string, delivery: DeliveryRecord) => void;
+  setProjectDelivery: (projectId: string, delivery: DeliveryRecord) => Promise<void>;
 }
 
 const StoreContext = createContext<StoreValue | null>(null);
@@ -196,10 +200,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [commit],
   );
 
-  const persistCostChange = useCallback(async (next: Data) => {
-    await syncData(dataRef.current, next);
-    await refresh();
-  }, [refresh]);
+  const persistConfirmedChange = useCallback(
+    async (next: Data) => {
+      await syncData(dataRef.current, next);
+      await refresh();
+    },
+    [refresh],
+  );
 
   const value = useMemo<StoreValue>(() => {
     const upsert = <T extends { id: string }>(list: T[], item: T) =>
@@ -247,11 +254,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ),
         }),
       saveProject: (project) =>
-        persist({
+        persistConfirmedChange({
           ...data,
           projects: upsert(data.projects, {
             ...syncAdvance(project),
-            commissionBasis: data.projects.some(p => p.id === project.id) ? (data.projects.find(p => p.id === project.id)?.commissionBasis ?? "collections") : "profit",
+            commissionBasis: data.projects.some((p) => p.id === project.id)
+              ? (data.projects.find((p) => p.id === project.id)?.commissionBasis ?? "collections")
+              : "profit",
             code: project.code || nextProjectCode(data.projects),
           }),
         }),
@@ -305,7 +314,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ),
         }),
       saveExpense: (expense) =>
-        persistCostChange({
+        persistConfirmedChange({
           ...data,
           expenses: upsert(data.expenses, {
             ...expense,
@@ -313,7 +322,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           }),
         }),
       deleteExpense: (id) =>
-        persistCostChange({ ...data, expenses: data.expenses.filter((e) => e.id !== id) }),
+        persistConfirmedChange({ ...data, expenses: data.expenses.filter((e) => e.id !== id) }),
       saveQuote: (quote) =>
         persist({
           ...data,
@@ -341,6 +350,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           id: uid("p"),
           code: "", // La transacción asigna el código definitivo sin colisiones entre conversiones.
           quoteId: quote.id,
+          projectKind: "commission",
+          sketchRequirement: "required",
           clientId: quote.clientId,
           name: quote.workName,
           image: snapshot.projects[0]?.image ?? "",
@@ -367,10 +378,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             math.advance,
           )}.`,
         };
-        const steps = buildSteps(project.id, project.workType, { startDate: today }).map((step) => ({
-          ...step,
-          id: uid("step"),
-        }));
+        const steps = buildSteps(project.id, project.workType, { startDate: today }).map(
+          (step) => ({
+            ...step,
+            id: uid("step"),
+          }),
+        );
         conversionInFlight.current = true;
         setConvertingQuoteId(quoteId);
         try {
@@ -401,37 +414,66 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addHistoricalCommission: async (entry) => {
         if (commissionInFlight.current) throw new Error("Hay un guardado de comisión en curso.");
         const current = dataRef.current;
-        const issue = validateHistoricalCommission(entry, current.projects, current.sellers, current);
+        const issue = validateHistoricalCommission(
+          entry,
+          current.projects,
+          current.sellers,
+          current,
+        );
         if (issue) throw new Error(issue);
         commissionInFlight.current = true;
         try {
           const saved = await persistHistoricalCommission(entry);
-          commit({ ...dataRef.current, historicalCommissions: upsert(dataRef.current.historicalCommissions, saved) });
-        } finally { commissionInFlight.current = false; }
+          commit({
+            ...dataRef.current,
+            historicalCommissions: upsert(dataRef.current.historicalCommissions, saved),
+          });
+        } finally {
+          commissionInFlight.current = false;
+        }
       },
       addCommissionPayment: async (payment) => {
         if (commissionInFlight.current) throw new Error("Hay un guardado de comisión en curso.");
         const current = dataRef.current;
-        if (!current.commissionPayments.some(p => p.id === payment.id)) {
-          const issue = validateCommissionPayment(payment, commissionAccounts(current.projects, current.commissionPayments, current.sellers, current.historicalCommissions, current));
+        if (!current.commissionPayments.some((p) => p.id === payment.id)) {
+          const issue = validateCommissionPayment(
+            payment,
+            commissionAccounts(
+              current.projects,
+              current.commissionPayments,
+              current.sellers,
+              current.historicalCommissions,
+              current,
+            ),
+          );
           if (issue) throw new Error(issue);
         }
         commissionInFlight.current = true;
         try {
           const saved = await persistCommissionPayment(payment);
-          commit({ ...dataRef.current, commissionPayments: upsert(dataRef.current.commissionPayments, saved) });
-        } finally { commissionInFlight.current = false; }
+          commit({
+            ...dataRef.current,
+            commissionPayments: upsert(dataRef.current.commissionPayments, saved),
+          });
+        } finally {
+          commissionInFlight.current = false;
+        }
       },
       deleteCommissionPayment: async (id) => {
         if (commissionInFlight.current) throw new Error("Hay un guardado de comisión en curso.");
         commissionInFlight.current = true;
         try {
           await removeCommissionPayment(id);
-          commit({ ...dataRef.current, commissionPayments: dataRef.current.commissionPayments.filter(x => x.id !== id) });
-        } finally { commissionInFlight.current = false; }
+          commit({
+            ...dataRef.current,
+            commissionPayments: dataRef.current.commissionPayments.filter((x) => x.id !== id),
+          });
+        } finally {
+          commissionInFlight.current = false;
+        }
       },
       saveLaborEntry: (entry) =>
-        persistCostChange({
+        persistConfirmedChange({
           ...data,
           laborEntries: upsert(data.laborEntries, {
             ...entry,
@@ -439,7 +481,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           }),
         }),
       deleteLaborEntry: (id) =>
-        persistCostChange({ ...data, laborEntries: data.laborEntries.filter((l) => l.id !== id) }),
+        persistConfirmedChange({
+          ...data,
+          laborEntries: data.laborEntries.filter((l) => l.id !== id),
+        }),
       saveInventoryItem: (item) => persist({ ...data, inventory: upsert(data.inventory, item) }),
       deleteInventoryItem: (id) =>
         persist({
@@ -470,20 +515,34 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       deleteMovement: (id) =>
         persist({ ...data, movements: data.movements.filter((m) => m.id !== id) }),
       saveProductionStep: (step) =>
-        persist({ ...data, productionSteps: upsert(data.productionSteps, step) }),
+        persistConfirmedChange({
+          ...dataRef.current,
+          productionSteps: upsert(dataRef.current.productionSteps, step),
+        }),
       deleteProductionStep: (id) =>
-        persist({ ...data, productionSteps: data.productionSteps.filter((s) => s.id !== id) }),
-      seedProductionSteps: (projectId, workType, startDate) =>
-        persist({
-          ...data,
+        persistConfirmedChange({
+          ...dataRef.current,
+          productionSteps: dataRef.current.productionSteps.filter((s) => s.id !== id),
+        }),
+      seedProductionSteps: async (projectId, workType, startDate) => {
+        if (dataRef.current.productionSteps.some((step) => step.projectId === projectId)) {
+          toast.error(
+            "La obra ya tiene etapas. Se conservan sus responsables y avances; añada las etapas nuevas individualmente.",
+          );
+          return false;
+        }
+        await persistConfirmedChange({
+          ...dataRef.current,
           productionSteps: [
             ...buildSteps(projectId, workType, { startDate }).map((s) => ({
               ...s,
               id: uid("step"),
             })),
-            ...data.productionSteps.filter((s) => s.projectId !== projectId),
+            ...dataRef.current.productionSteps,
           ],
-        }),
+        });
+        return true;
+      },
       saveSupplier: (supplier) =>
         persist({
           ...data,
@@ -509,14 +568,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       deletePurchase: (id) =>
         persist({ ...data, purchases: data.purchases.filter((c) => c.id !== id) }),
       setProjectDelivery: (projectId, delivery) =>
-        persist({
-          ...data,
-          projects: data.projects.map((p) => (p.id === projectId ? { ...p, delivery } : p)),
+        persistConfirmedChange({
+          ...dataRef.current,
+          projects: dataRef.current.projects.map((p) =>
+            p.id === projectId ? { ...p, delivery } : p,
+          ),
         }),
     };
   }, [
-    data, authed, hydrated, loading, loadError, userEmail, userId,
-    convertingQuoteId, refresh, commit, persist, persistCostChange,
+    data,
+    authed,
+    hydrated,
+    loading,
+    loadError,
+    userEmail,
+    userId,
+    convertingQuoteId,
+    refresh,
+    commit,
+    persist,
+    persistConfirmedChange,
   ]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
@@ -693,7 +764,9 @@ export function cashFlow(
     });
   });
 
-  const totals = commissionTotals(commissionAccounts(projects, commissionPayments, sellers, historicalCommissions, costs));
+  const totals = commissionTotals(
+    commissionAccounts(projects, commissionPayments, sellers, historicalCommissions, costs),
+  );
   const paidOut = paidPurchases + paidCommissions;
 
   return {
@@ -817,7 +890,17 @@ export function useMetrics() {
     .filter((p) => p.dueDate < today)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 
-  const { generated: commissionGeneratedTotal, paid: commissionPaidTotal, pending: commissionPendingTotal } = commissionTotals(commissionAccounts(projects, commissionPayments, sellers, historicalCommissions, { expenses, molds, laborEntries }));
+  const {
+    generated: commissionGeneratedTotal,
+    paid: commissionPaidTotal,
+    pending: commissionPendingTotal,
+  } = commissionTotals(
+    commissionAccounts(projects, commissionPayments, sellers, historicalCommissions, {
+      expenses,
+      molds,
+      laborEntries,
+    }),
+  );
   const commissionMonth = commissionPayments
     .filter((x) => x.date.slice(0, 7) === month)
     .reduce((s, x) => s + x.amount, 0);

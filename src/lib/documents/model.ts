@@ -131,7 +131,7 @@ export function isSensitive(d: Pick<DocumentDraft, "category" | "document_type">
   );
 }
 export function enforcePrivacy(d: DocumentDraft): DocumentDraft {
-  return { ...d }; // Privacy and AI consent are independent, explicit owner choices.
+  return { ...d }; // Explicit owner choices; storage/RLS remain private.
 }
 export const DOCUMENT_ACCEPT = ".pdf,.docx,.doc,.jpg,.jpeg,.png,.webp,.xml";
 export const MAX_DOCUMENT_BYTES = 20 * 1024 * 1024;

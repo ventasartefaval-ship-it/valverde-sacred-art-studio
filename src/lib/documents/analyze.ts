@@ -2,6 +2,7 @@ import type { StoreData } from "../supabase-repo";
 import {
   blankDocument,
   enforcePrivacy,
+  isSensitive,
   normalizeDocumentText as n,
   type DocumentDraft,
 } from "./model";
@@ -140,5 +141,9 @@ export function analyzeDocumentText(
   warnings.push(
     "Son sugerencias de lectura local y reglas, no datos confirmados. Revise antes de guardar.",
   );
+  if (isSensitive(d)) {
+    d.privacy = "Privado";
+    d.use_in_ai = false;
+  }
   return { draft: enforcePrivacy(d), clientIds, projectIds, supplierIds, people, warnings };
 }

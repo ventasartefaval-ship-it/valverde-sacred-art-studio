@@ -1,3 +1,4 @@
+import { ProductionAlerts } from "@/components/projects/ProductionAlerts";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   AlertTriangle,
@@ -45,7 +46,8 @@ export const Route = createFileRoute("/")({
       { property: "og:title", content: "Inicio · Valverde Sacrum Manager" },
       {
         property: "og:description",
-        content: "Métricas del taller de arte sacro: cobros, obras en curso, cotizaciones y finanzas.",
+        content:
+          "Métricas del taller de arte sacro: cobros, obras en curso, cotizaciones y finanzas.",
       },
     ],
   }),
@@ -107,6 +109,7 @@ function Dashboard() {
         </Button>
       }
     >
+      <ProductionAlerts />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Metric
           label="Seguimientos para hoy"
@@ -186,7 +189,10 @@ function Dashboard() {
           tone={m.overdueDeliveries.length > 0 ? "danger" : "default"}
           hint={
             m.overdueDeliveries.length > 0
-              ? m.overdueDeliveries.map((p) => p.name).slice(0, 2).join(" · ")
+              ? m.overdueDeliveries
+                  .map((p) => p.name)
+                  .slice(0, 2)
+                  .join(" · ")
               : "Todas las obras al día"
           }
         />
@@ -197,7 +203,10 @@ function Dashboard() {
           tone={m.lowStock.length > 0 ? "danger" : "default"}
           hint={
             m.lowStock.length > 0
-              ? m.lowStock.map((i) => i.material).slice(0, 2).join(" · ")
+              ? m.lowStock
+                  .map((i) => i.material)
+                  .slice(0, 2)
+                  .join(" · ")
               : "Inventario con existencias suficientes"
           }
         />
@@ -378,7 +387,10 @@ function Dashboard() {
           </CardHeader>
           <CardContent className="space-y-3">
             {topProfit.map((x) => (
-              <div key={x.project.id} className="border-b border-border pb-3 last:border-0 last:pb-0">
+              <div
+                key={x.project.id}
+                className="border-b border-border pb-3 last:border-0 last:pb-0"
+              >
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
                   <p className="truncate text-sm">{x.project.name}</p>
                   <p className="shrink-0 text-sm text-gold">{currency(x.profit)}</p>

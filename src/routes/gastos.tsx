@@ -55,6 +55,12 @@ import {
 } from "@/lib/types";
 
 export const Route = createFileRoute("/gastos")({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { proyecto?: string | undefined; orden?: string | undefined } => ({
+    proyecto: typeof search["proyecto"] === "string" ? search["proyecto"] : undefined,
+    orden: typeof search["orden"] === "string" ? search["orden"] : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Costos y Gastos · Valverde Sacrum Manager" },
@@ -89,10 +95,15 @@ const emptyExpense = (projectId: string): Expense => ({
 });
 
 function CostosPage() {
+  const context = Route.useSearch();
+  const { productionSteps } = useStore();
+  const order = productionSteps.find(
+    (s) => s.id === context.orden && s.projectId === context.proyecto,
+  );
   const { expenses, projects, molds, laborEntries, saveExpense, deleteExpense } = useStore();
   const [scope, setScope] = useState<"production" | "operating">("production");
   const [query, setQuery] = useState("");
-  const [projectFilter, setProjectFilter] = useState("todos");
+  const [projectFilter, setProjectFilter] = useState(context.proyecto ?? "todos");
   const [stageFilter, setStageFilter] = useState("todas");
   const [categoryFilter, setCategoryFilter] = useState("todas");
   const [editing, setEditing] = useState<Expense | null>(null);
@@ -162,7 +173,12 @@ function CostosPage() {
         return;
       }
     }
-    try { await saveExpense(editing); } catch (error) { toast.error(String(error)); return; }
+    try {
+      await saveExpense(editing);
+    } catch (error) {
+      toast.error(String(error));
+      return;
+    }
     toast.success("Costo registrado", {
       description: `${editing.concept} · ${currency(editingTotal)}`,
     });
@@ -178,7 +194,13 @@ function CostosPage() {
           size="sm"
           onClick={() => {
             setErrors({});
-            setEditing({ ...emptyExpense(""), scope });
+            setEditing({
+              ...emptyExpense(scope === "production" ? (context.proyecto ?? "") : ""),
+              scope,
+              ...(scope === "production" && order
+                ? { productionStepId: order.id, stage: order.name }
+                : {}),
+            });
           }}
         >
           <Plus className="size-4" />{" "}
@@ -378,7 +400,12 @@ function CostosPage() {
                         aria-label="Eliminar costo"
                         className="text-destructive hover:text-destructive"
                         onClick={async () => {
-                          try { await deleteExpense(e.id); } catch (error) { toast.error(String(error)); return; }
+                          try {
+                            await deleteExpense(e.id);
+                          } catch (error) {
+                            toast.error(String(error));
+                            return;
+                          }
                           toast.success("Costo eliminado");
                         }}
                       >
@@ -557,7 +584,10 @@ function CostosPage() {
               </div>
               <div className="space-y-2">
                 <Label>Proveedor</Label>
-                <p className="text-xs text-muted-foreground">En costos nuevos, indicar el proveedor crea automáticamente la cuenta pendiente. Registre los abonos en Proveedores y Pagos.</p>
+                <p className="text-xs text-muted-foreground">
+                  En costos nuevos, indicar el proveedor crea automáticamente la cuenta pendiente.
+                  Registre los abonos en Proveedores y Pagos.
+                </p>
                 <Input
                   value={editing.supplier}
                   onChange={(e) => setEditing({ ...editing, supplier: e.target.value })}
@@ -657,6 +687,11 @@ const emptyLabor = (projectId: string): LaborEntry => ({
 });
 
 function LaborSection() {
+  const context = Route.useSearch();
+  const { productionSteps } = useStore();
+  const order = productionSteps.find(
+    (s) => s.id === context.orden && s.projectId === context.proyecto,
+  );
   const { laborEntries, projects, saveLaborEntry, deleteLaborEntry } = useStore();
   const [editing, setEditing] = useState<LaborEntry | null>(null);
   const [errors, setErrors] = useState<Partial<Record<"person" | "rate" | "projectId", string>>>(
@@ -678,7 +713,12 @@ function LaborSection() {
       toast.error("Revise los campos marcados");
       return;
     }
-    try { await saveLaborEntry(editing); } catch (error) { toast.error(String(error)); return; }
+    try {
+      await saveLaborEntry(editing);
+    } catch (error) {
+      toast.error(String(error));
+      return;
+    }
     toast.success("Mano de obra registrada", {
       description: `${editing.person} · ${currency(editingTotal)}`,
     });
@@ -695,7 +735,12 @@ function LaborSection() {
           size="sm"
           onClick={() => {
             setErrors({});
-            setEditing(emptyLabor(""));
+            setEditing({
+              ...emptyLabor(context.proyecto ?? ""),
+              ...(order
+                ? { productionStepId: order.id, stage: order.name, person: order.responsible }
+                : {}),
+            });
           }}
         >
           <Plus className="size-4" />{" "}
@@ -757,7 +802,12 @@ function LaborSection() {
                       aria-label="Eliminar mano de obra"
                       className="text-destructive hover:text-destructive"
                       onClick={async () => {
-                        try { await deleteLaborEntry(l.id); } catch (error) { toast.error(String(error)); return; }
+                        try {
+                          await deleteLaborEntry(l.id);
+                        } catch (error) {
+                          toast.error(String(error));
+                          return;
+                        }
                         toast.success("Registro eliminado");
                       }}
                     >
@@ -783,7 +833,10 @@ function LaborSection() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label>Persona</Label>
-                <p className="text-xs text-muted-foreground">Los registros nuevos crean su cuenta pendiente automáticamente, sin marcarla como pagada.</p>
+                <p className="text-xs text-muted-foreground">
+                  Los registros nuevos crean su cuenta pendiente automáticamente, sin marcarla como
+                  pagada.
+                </p>
                 <Input
                   value={editing.person}
                   placeholder="Fabricio Valverde"

@@ -127,6 +127,19 @@ export function DocumentWorkspace() {
   const [warnings, setWarnings] = useState<string[]>([]);
   const [progress, setProgress] = useState("");
   const [busy, setBusy] = useState(false);
+  const permissionChoice = useRef<{ privacy: boolean; ai: boolean }>({ privacy: false, ai: false });
+  function choosePermission(patch: Partial<DocumentDraft>) {
+    if (patch.privacy !== undefined) permissionChoice.current.privacy = true;
+    if (patch.use_in_ai !== undefined) permissionChoice.current.ai = true;
+    change(patch);
+  }
+  function applyAnalysis(next: DocumentDraft) {
+    setDraft((prev) => ({
+      ...next,
+      ...(permissionChoice.current.privacy && prev ? { privacy: prev.privacy } : {}),
+      ...(permissionChoice.current.ai && prev ? { use_in_ai: prev.use_in_ai } : {}),
+    }));
+  }
   const abortRef = useRef<AbortController | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [newDossier, setNewDossier] = useState(false);
@@ -201,6 +214,7 @@ export function DocumentWorkspace() {
     setDraft((d) => (d ? { ...d, ...patch } : null));
   }
   function start(invoice = false) {
+    permissionChoice.current = { privacy: false, ai: false };
     setExisting(undefined);
     setPermissionChoices({ privacy: false, ai: false });
     setFile(null);
@@ -214,6 +228,7 @@ export function DocumentWorkspace() {
             document_type: "Factura (referencia)" as const,
             category: "Documentos legales y tributarios" as const,
             privacy: "Privado" as const,
+            use_in_ai: false,
           }
         : {}),
     });
@@ -226,11 +241,7 @@ export function DocumentWorkspace() {
       return;
     }
     setFile(selected);
-    setDraft((current) => ({
-      ...analyzeDocumentText("", selected.name, store).draft,
-      privacy: current?.privacy ?? "Normal",
-      use_in_ai: current?.use_in_ai ?? false,
-    }));
+    applyAnalysis(analyzeDocumentText("", selected.name, store).draft);
     setText("");
     setWarnings([]);
     setSuggestions(null);
@@ -244,20 +255,12 @@ export function DocumentWorkspace() {
       const result = analyzeDocumentText(extraction.text, selected.name, store);
       setText(extraction.text);
       setSuggestions(result);
-      setDraft((current) => ({
-        ...result.draft,
-        privacy: current?.privacy ?? "Normal",
-        use_in_ai: current?.use_in_ai ?? false,
-      }));
+      applyAnalysis(result.draft);
       setWarnings([...extraction.warnings, ...result.warnings]);
     } catch (e) {
       setText("");
       setSuggestions(null);
-      setDraft((current) => ({
-        ...analyzeDocumentText("", selected.name, store).draft,
-        privacy: current?.privacy ?? "Normal",
-        use_in_ai: current?.use_in_ai ?? false,
-      }));
+      applyAnalysis(analyzeDocumentText("", selected.name, store).draft);
       setWarnings([
         `No se pudo completar la lectura: ${e instanceof Error ? e.message : String(e)}. Puede revisar y completar los campos manualmente.`,
       ]);
@@ -780,6 +783,36 @@ export function DocumentWorkspace() {
                   empty="Sin vincular"
                 />
               </fieldset>
+              <fieldset disabled={busy} className="rounded-md border p-3 grid gap-3 sm:grid-cols-2">
+                <legend className="px-1 text-sm font-medium">Privacidad y acceso de IA</legend>
+                <Choice
+                  label="Privacidad del documento"
+                  value={draft.privacy}
+                  onChange={(v) =>
+                    choosePermission({ privacy: (v || draft.privacy) as DocumentDraft["privacy"] })
+                  }
+                  items={options(["Normal", "Privado"])}
+                  empty="Selecciona privacidad"
+                />
+                <Choice
+                  label="Permitir consulta en Valverde IA"
+                  value={draft.use_in_ai ? "Sí" : "No"}
+                  onChange={(v) => choosePermission({ use_in_ai: v === "Sí" })}
+                  items={options(["Sí", "No"])}
+                  empty="Selecciona acceso"
+                />
+                <p className="text-xs text-muted-foreground sm:col-span-2">
+                  Son decisiones independientes. Todos los archivos siguen protegidos en tu cuenta.
+                  “Sí” permite a tu asistente consultar este documento; “No” lo excluye. No se
+                  comparte públicamente ni se incorpora automáticamente al Cerebro Valverde.
+                </p>
+                {isSensitive(draft) && (
+                  <p className="text-xs sm:col-span-2">
+                    Se detectó contenido sensible. Recomendamos Privado y No; puedes cambiar ambas
+                    opciones.
+                  </p>
+                )}
+              </fieldset>
               <details>
                 <summary className="cursor-pointer text-sm font-medium">
                   Información adicional
@@ -896,6 +929,7 @@ export function DocumentWorkspace() {
                   <Button type="button" variant="outline" onClick={() => setNewDossier(true)}>
                     Crear expediente
                   </Button>
+
                   {Object.entries(DETAIL_FIELDS).map(([key, label]) => (
                     <Field key={key} label={label}>
                       <Textarea
@@ -919,6 +953,10 @@ export function DocumentWorkspace() {
                     <Textarea readOnly rows={8} value={text} />
                   </details>
                 )}
+                <p className="text-xs text-muted-foreground">
+                  La lectura auxiliar no valida conocimientos ni envía el archivo a un servicio
+                  externo.
+                </p>
               </details>
             </div>
           )}
