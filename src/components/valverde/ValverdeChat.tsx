@@ -1,3 +1,6 @@
+import {CostDraftCard,type DraftState} from './CostDraftCard';
+import {parseCostIntent} from '@/lib/valverde/cost-intent';
+import {Dialog,DialogContent,DialogTitle} from '@/components/ui/dialog';
 import { SalesCommandDialog } from "./SalesCommandDialog";
 import {
   isSalesQuestion,
@@ -62,6 +65,19 @@ import emblema from "@/assets/valverde-ia-emblema.png";
 
 export function ValverdeChat() {
   const store = useStore();
+  const [costDraft,setCostDraft]=useState<DraftState|null>(null);
+  async function confirmCost(){
+    if(!costDraft||costDraft.status==='saving'||costDraft.status==='saved')return;
+    const d=costDraft.draft;setCostDraft({...costDraft,status:'saving'});
+    try {
+      if(d.kind==='mano_obra') await store.saveLaborEntry({id:d.id,projectId:d.projectId,person:d.person,role:d.role||'Otros',stage:'D. Mano de obra',date:d.date,quantity:1,unit:'Jornada',rate:d.amount,amount:d.amount,notes:d.concept+' · registrado con Valverde IA'});
+      else await store.saveExpense({id:d.id,scope:d.kind==='operativo'?'operating':'production',projectId:d.kind==='operativo'?'':d.projectId,date:d.date,stage:d.stage||'F. Otros',category:d.kind==='operativo'?d.category:d.stage?.slice(3)||'Otros',concept:d.concept,quantity:1,unit:'Unidad',unitCost:d.amount,amount:d.amount,supplier:d.person,notes:'Registrado con Valverde IA'});
+      const {data,error}=await (supabase as any).from(d.kind==='mano_obra'?'labor_entries':'cost_entries').select('id').eq('id',d.id).single();
+      if(error||!data)throw new Error(error?.message||'No se pudo comprobar el registro');
+      await store.refresh();setCostDraft({...costDraft,status:'saved',savedId:d.id});
+    }catch(e){setCostDraft({...costDraft,status:'error',error:e instanceof Error?e.message:'No se pudo guardar'});}
+  }
+
   const [salesCommand, setSalesCommand] = useState<string | null>(null);
   const brain = useKnowledge();
   const [scope, setScope] = useState<"taller" | "cerebro">("taller");
@@ -132,6 +148,12 @@ export function ValverdeChat() {
         setQuerying(false);
       }
       return;
+    }
+    const costIntent=parseCostIntent(question,{projects:store.projects,knownPeople:[...store.suppliers.map(p=>p.name),...store.laborEntries.map(p=>p.person)],today});
+    if(costIntent.kind!=='none'){
+      if(costIntent.kind==='draft')setCostDraft({draft:{...costIntent.draft,id:crypto.randomUUID()},notes:costIntent.notes,status:'pending'});
+      else setMessages(prev=>[...prev,{id:crypto.randomUUID(),question,answer:{kind:'missing',sources:[],text:costIntent.message},scope:'taller',at:new Date().toLocaleString('es-EC')}]);
+      setInput('');inFlight.current=false;setQuerying(false);return;
     }
     if (isLoanQuestion(question)) {
       let answer: Answer;
@@ -387,6 +409,7 @@ export function ValverdeChat() {
   }
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
+      {costDraft&&<Dialog open onOpenChange={v=>{if(!v&&costDraft.status!=='saving')setCostDraft(null)}}><DialogContent className="max-h-[90dvh] overflow-y-auto"><DialogTitle>Revisar costo</DialogTitle><CostDraftCard state={costDraft} projects={store.projects} onChange={draft=>setCostDraft({...costDraft,draft})} onConfirm={confirmCost} onCancel={()=>setCostDraft(null)}/></DialogContent></Dialog>}
       {salesCommand && (
         <SalesCommandDialog
           question={salesCommand}
