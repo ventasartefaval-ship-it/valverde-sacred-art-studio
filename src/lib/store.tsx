@@ -28,7 +28,7 @@ import {
 } from "./codes";
 import { buildSteps } from "./mock-ops";
 import { quoteMath } from "./quote";
-import { emptyData, loadAll, syncData, type StoreData } from "./supabase-repo";
+import { emptyData, loadAll, syncData, verifyRow, type StoreData } from "./supabase-repo";
 import {
   STATUS_PROGRESS,
   type ArtModel,
@@ -84,6 +84,14 @@ interface StoreValue extends Data {
   addCommissionPayment: (payment: CommissionPayment) => void;
   deleteCommissionPayment: (id: string) => void;
   saveLaborEntry: (entry: LaborEntry) => void;
+  /**
+   * Guarda un costo o una mano de obra y espera la confirmación de la base.
+   * Usa el id recibido como clave: reintentarlo nunca crea un duplicado.
+   * Devuelve el id comprobado en la base; lanza error si no se guardó.
+   */
+  recordCost: (
+    entry: { table: "cost_entries"; expense: Expense } | { table: "labor_entries"; labor: LaborEntry },
+  ) => Promise<string>;
   deleteLaborEntry: (id: string) => void;
   saveInventoryItem: (item: InventoryItem) => void;
   deleteInventoryItem: (id: string) => void;
@@ -360,6 +368,31 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             amount: Number((entry.quantity * entry.rate).toFixed(2)),
           }),
         }),
+      recordCost: async (entry) => {
+        const prev = dataRef.current;
+        const next: Data =
+          entry.table === "cost_entries"
+            ? {
+                ...prev,
+                expenses: upsert(prev.expenses, {
+                  ...entry.expense,
+                  amount: Number((entry.expense.quantity * entry.expense.unitCost).toFixed(2)),
+                }),
+              }
+            : {
+                ...prev,
+                laborEntries: upsert(prev.laborEntries, {
+                  ...entry.labor,
+                  amount: Number((entry.labor.quantity * entry.labor.rate).toFixed(2)),
+                }),
+              };
+        const id = entry.table === "cost_entries" ? entry.expense.id : entry.labor.id;
+        await syncData(prev, next);
+        const verified = await verifyRow(entry.table, id);
+        commit(next);
+        await refresh();
+        return verified;
+      },
       deleteLaborEntry: (id) =>
         persist({ ...data, laborEntries: data.laborEntries.filter((l) => l.id !== id) }),
       saveInventoryItem: (item) => persist({ ...data, inventory: upsert(data.inventory, item) }),
