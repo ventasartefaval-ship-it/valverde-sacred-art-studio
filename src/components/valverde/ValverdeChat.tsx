@@ -1,3 +1,16 @@
+import { SalesCommandDialog } from "./SalesCommandDialog";
+import {
+  isSalesQuestion,
+  saleCommand,
+  targetCommand,
+  resolveSalesPeriod,
+  commercialReport,
+  commercialText,
+  targetFor,
+  amountValue,
+} from "@/lib/valverde/sales-query";
+import { loadSalesPlanning } from "@/lib/sales-planning-repo";
+import { loadPeriodTargets } from "@/lib/sales-commands-repo";
 import { isDeliveryQuestion } from "@/lib/valverde/delivery-query";
 import { loadLoans } from "@/lib/loans-repo";
 import { isLoanQuestion, loanAnswer } from "@/lib/valverde/loan-query";
@@ -42,6 +55,7 @@ import emblema from "@/assets/valverde-ia-emblema.png";
 
 export function ValverdeChat() {
   const store = useStore();
+  const [salesCommand, setSalesCommand] = useState<string | null>(null);
   const brain = useKnowledge();
   const [scope, setScope] = useState<"taller" | "cerebro">("taller");
   const [input, setInput] = useState("");
@@ -61,6 +75,57 @@ export function ValverdeChat() {
     if (!question.trim() || inFlight.current || loading) return;
     inFlight.current = true;
     setQuerying(true);
+    if (isSalesQuestion(question)) {
+      try {
+        if (saleCommand(question) || targetCommand(question)) {
+          setSalesCommand(question);
+        } else {
+          const [records, planning, custom] = await Promise.all([
+            loadAll(),
+            loadSalesPlanning(),
+            loadPeriodTargets(),
+          ]);
+          const period = resolveSalesPeriod(question, today);
+          const explicit = question.match(/(?:alcanzar|llegar a)(?: los)?\s+\$?([\d.,]+)/i);
+          const goal = explicit
+            ? amountValue(explicit[1]!)
+            : targetFor(period, planning.targets, custom);
+          if (goal !== undefined && !Number.isFinite(goal))
+            throw new Error("Aclara el importe de la meta.");
+          const report = commercialReport(records.projects, planning.dates, period, today, goal);
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: crypto.randomUUID(),
+              question,
+              answer: { kind: "records", sources: [], text: commercialText(report, period, goal) },
+              scope: "taller",
+              at: new Date().toLocaleString("es-EC"),
+            },
+          ]);
+        }
+      } catch (e) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: crypto.randomUUID(),
+            question,
+            answer: {
+              kind: "missing",
+              sources: [],
+              text: `No pude completar la consulta comercial: ${e instanceof Error ? e.message : "fallo de conexión"}`,
+            },
+            scope: "taller",
+            at: new Date().toLocaleString("es-EC"),
+          },
+        ]);
+      } finally {
+        setInput("");
+        inFlight.current = false;
+        setQuerying(false);
+      }
+      return;
+    }
     if (isLoanQuestion(question)) {
       let answer: Answer;
       try {
@@ -275,6 +340,17 @@ export function ValverdeChat() {
   }
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
+      {salesCommand && (
+        <SalesCommandDialog
+          question={salesCommand}
+          today={today}
+          onClose={() => setSalesCommand(null)}
+          onSaved={() => {
+            setSalesCommand(null);
+            toast.success("Datos comerciales guardados correctamente");
+          }}
+        />
+      )}
       <details className="rounded-sm border p-3">
         <summary className="cursor-pointer text-sm">Fuentes y opciones de consulta</summary>
         <p className="text-sm">

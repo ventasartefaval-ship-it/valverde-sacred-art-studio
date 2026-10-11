@@ -1,3 +1,11 @@
+import {
+  commercialReport,
+  monthPeriod,
+  targetFor,
+  type CommercialTarget,
+} from "@/lib/valverde/sales-query";
+import { loadPeriodTargets } from "@/lib/sales-commands-repo";
+import { SalesCommandDialog } from "@/components/valverde/SalesCommandDialog";
 import { SaleRegistrationDialog } from "@/components/SaleRegistrationDialog";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
@@ -29,7 +37,7 @@ function SalesRoute() {
   return authed ? (
     <SalesPage />
   ) : (
-    <AppShell title="Ventas y metas mensuales">
+    <AppShell title="Ventas y metas">
       <p>Inicia sesión para consultar ventas.</p>
     </AppShell>
   );
@@ -37,6 +45,12 @@ function SalesRoute() {
 function SalesPage() {
   const { projects, clients, sellers, loading, loadError, authed } = useStore();
   const admin = useCommissionAdmin();
+  const [customMode, setCustomMode] = useState(false);
+  const [customPeriod, setCustomPeriod] = useState(() =>
+    monthPeriod(commissionToday().slice(0, 7)),
+  );
+  const [customTargets, setCustomTargets] = useState<CommercialTarget[]>([]);
+  const [command, setCommand] = useState<string | null>(null);
   const [month, setMonth] = useState(commissionToday().slice(0, 7));
   const [data, setData] = useState<{ dates: SaleDate[]; targets: SalesTarget[] }>({
     dates: [],
@@ -48,7 +62,12 @@ function SalesPage() {
   const [dateForm, setDateForm] = useState<SaleDate | null>(null);
   const refresh = useCallback(async () => {
     try {
-      setData(await loadSalesPlanning());
+      const [planning, periodTargets] = await Promise.all([
+        loadSalesPlanning(),
+        loadPeriodTargets(),
+      ]);
+      setData(planning);
+      setCustomTargets(periodTargets);
       setError("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudieron leer las ventas");
@@ -57,9 +76,14 @@ function SalesPage() {
   useEffect(() => {
     if (authed) void refresh();
   }, [authed, refresh]);
-  const goal = data.targets.find((t) => t.month === month)?.amount;
-  const report = monthlySales(projects, data.dates, month, goal);
-  const unavailable = loading || !!loadError || !!error;
+  const period = customMode ? customPeriod : monthPeriod(month || commissionToday().slice(0, 7));
+  const validPeriod = !!period.from && !!period.to && period.from <= period.to;
+  const goal = validPeriod ? targetFor(period, data.targets, customTargets) : undefined;
+  const report = {
+    ...commercialReport(projects, data.dates, period, commissionToday(), goal),
+    undated: monthlySales(projects, data.dates, month).undated,
+  };
+  const unavailable = loading || !!loadError || !!error || !validPeriod;
   async function save(action: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
@@ -77,27 +101,73 @@ function SalesPage() {
   }
   return (
     <AppShell
-      title="Ventas y metas mensuales"
+      title="Ventas y metas"
       subtitle="Valor de los proyectos vendidos, según su fecha de venta confirmada."
     >
       <div className="space-y-5">
         <div className="flex gap-3 flex-wrap items-end">
           <label>
-            Mes de ventas
-            <Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
+            Período
+            <select
+              className="block rounded border p-2"
+              value={customMode ? "custom" : "month"}
+              onChange={(e) => setCustomMode(e.target.value === "custom")}
+            >
+              <option value="month">Mes</option>
+              <option value="custom">Personalizado</option>
+            </select>
           </label>
+          {customMode ? (
+            <>
+              <label>
+                Desde
+                <Input
+                  type="date"
+                  value={customPeriod.from}
+                  onChange={(e) => setCustomPeriod({ ...customPeriod, from: e.target.value })}
+                />
+              </label>
+              <label>
+                Hasta
+                <Input
+                  type="date"
+                  value={customPeriod.to}
+                  onChange={(e) => setCustomPeriod({ ...customPeriod, to: e.target.value })}
+                />
+              </label>
+            </>
+          ) : (
+            <label>
+              Mes de ventas
+              <Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
+            </label>
+          )}
           <Button
             disabled={!admin || unavailable || !month || busy}
-            onClick={() => setTarget(goal ?? 0)}
+            onClick={() =>
+              customMode
+                ? setCommand(
+                    `Establece una meta de ${goal ?? 0} entre ${period.from} y ${period.to}`,
+                  )
+                : setTarget(goal ?? 0)
+            }
           >
-            Definir meta mensual
+            Definir meta
           </Button>
         </div>
         {unavailable && <p role="alert">{loadError || error || "Cargando proyectos…"}</p>}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            ["Meta mensual", goal == null ? "Sin definir" : money(goal)],
-            ["Ventas del mes", money(report.sold)],
+            ["Meta de ventas", goal == null ? "Sin definir" : money(goal)],
+            ["Ventas cerradas del período", money(report.sold)],
+            ["Cobrado en el período (todas las ventas)", money(report.cash)],
+            ["Cobrado acumulado de estas ventas", money(report.collected)],
+            ["Pendiente de estas ventas", money(report.balance)],
+            ["Ventas cerradas", String(report.count)],
+            [
+              "Venta diaria necesaria",
+              report.daily == null ? "Sin meta o período terminado" : money(report.daily),
+            ],
             ["Falta para la meta", report.remaining == null ? "Sin meta" : money(report.remaining)],
             [
               "Cumplimiento",
@@ -112,6 +182,26 @@ function SalesPage() {
             </Card>
           ))}
         </div>
+        {!unavailable && report.percent !== null && (
+          <div>
+            <label htmlFor="sales-progress">
+              Cumplimiento de la meta de ventas: {report.percent.toFixed(1)} %
+            </label>
+            <progress
+              id="sales-progress"
+              className="w-full accent-primary"
+              max={100}
+              value={Math.min(report.percent, 100)}
+            />
+          </div>
+        )}
+        {!validPeriod && <p role="alert">Selecciona un rango válido.</p>}
+        {report.undatedCash > 0 && (
+          <p>
+            Anticipos históricos sin fecha: {money(report.undatedCash)}. No se asignan a ningún
+            período de cobros.
+          </p>
+        )}
         <p className="text-sm text-muted-foreground">
           Se cuenta una sola vez el valor de cada proyecto con venta confirmada, usando su fecha de
           venta registrada. No se suman cotizaciones ni préstamos; los proyectos sin fecha de venta
@@ -121,7 +211,8 @@ function SalesPage() {
         <Card>
           <CardHeader>
             <CardTitle>
-              Ventas de {monthLabel(month)} · {report.rows.length} proyectos
+              Ventas de {customMode ? `${period.from} a ${period.to}` : monthLabel(month)} ·{" "}
+              {report.rows.length} proyectos
             </CardTitle>
           </CardHeader>
           <CardContent className="overflow-x-auto">
@@ -177,12 +268,12 @@ function SalesPage() {
                 {!unavailable && !report.rows.length && (
                   <TableRow>
                     <TableCell colSpan={6}>
-                      No hay ventas con fecha registrada en este mes.
+                      No hay ventas con fecha registrada en este período.
                     </TableCell>
                   </TableRow>
                 )}
                 <TableRow>
-                  <TableCell colSpan={4}>Total del mes</TableCell>
+                  <TableCell colSpan={4}>Total del período</TableCell>
                   <TableCell>{unavailable ? "—" : money(report.sold)}</TableCell>
                   <TableCell />
                 </TableRow>
@@ -270,6 +361,17 @@ function SalesPage() {
             </form>
           </DialogContent>
         </Dialog>
+        {command && (
+          <SalesCommandDialog
+            question={command}
+            today={commissionToday()}
+            onClose={() => setCommand(null)}
+            onSaved={() => {
+              setCommand(null);
+              void refresh();
+            }}
+          />
+        )}
         {dateForm && projects.find((p) => p.id === dateForm.project_id) && (
           <SaleRegistrationDialog
             key={dateForm.project_id}

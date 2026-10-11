@@ -1,0 +1,150 @@
+import type { Project, Client } from "../types";
+import type { SaleDate, SalesTarget } from "../sales-planning";
+import { financialPeriod } from "./financial-query";
+import { normalize } from "./knowledge";
+export interface CommercialTarget {
+  from: string;
+  to: string;
+  amount: number;
+}
+export interface SaleDraft {
+  client: string;
+  project: string;
+  amount: string;
+  advance: string;
+  date: string;
+}
+export function isSalesQuestion(text: string) {
+  const q = normalize(text);
+  if (/cuentas por cobrar|por cliente|por proyecto/.test(q)) return false;
+  return (
+    (/\b(venta|ventas|vendido|vender|meta|metas|cobrado|cobrar|cobramos)\b/.test(q) || /cuanto.*falta.*alcanzar/.test(q)) &&
+    !/\b(comision|comisiones|proveedor|proveedores|prestamo|prestamos|documento|documentos|pdf)\b/.test(
+      q,
+    )
+  );
+}
+export function saleCommand(text: string) {
+  return (
+    /\b(registra|registrar|anade|agrega|guarda)\b/.test(normalize(text)) &&
+    /\bventa\b/.test(normalize(text))
+  );
+}
+export function targetCommand(text: string) {
+  return (
+    /\b(establece|establecer|cambia|modifica|actualiza|pon|fija|define|definir|registra)\b/.test(
+      normalize(text),
+    ) && /\bmeta\b/.test(normalize(text))
+  );
+}
+export function amountValue(raw: string) {
+  let s = raw.replace(/[$\s]/g, "");
+  if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
+  else if (/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(s)) s = s.replace(/,/g, "");
+  else s = s.replace(",", ".");
+  return /^\d+(\.\d{1,2})?$/.test(s) ? Number(s) : NaN;
+}
+export function draftSale(text: string, today: string): SaleDraft {
+  const m = text.match(
+    /venta\s+(?:de\s+)?(?:un(?:a)?\s+)?(.+?)\s+por\s+\$?([\d.,]+)\s+(?:al?|para)\s+(?:(?:el\s+)?señor(?:a)?\s+)?(.+?)(?:,?\s+con\s+(?:un\s+)?anticipo\s+(?:de\s+)?\$?([\d.,]+))?[.!]?$/i,
+  );
+  return {
+    project: m?.[1] || "",
+    amount: m ? String(amountValue(m[2]!)) : "",
+    client: m?.[3]?.replace(/,$/, "").trim() || "",
+    advance: m?.[4] ? String(amountValue(m[4])) : "",
+    date: today,
+  };
+}
+export function salesPeriod(text: string, today: string) {
+  const q = normalize(text);
+  const period = financialPeriod(q.replace(/este mes/g, today.slice(0, 7)), today);
+  if (period.error) throw new Error(period.error);
+  if (period.from && period.to) return { from: period.from, to: period.to };
+  if (
+    /\b(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|semana|ayer|hoy|desde|entre)\b|\d{4}-/.test(
+      q,
+    )
+  )
+    throw new Error("Indica un mes o un rango de fechas válido.");
+  return monthPeriod(today.slice(0, 7));
+}
+export function monthPeriod(month: string) {
+  const [y, m] = month.split("-").map(Number);
+  return { from: month + "-01", to: new Date(Date.UTC(y!, m!, 0, 12)).toISOString().slice(0, 10) };
+}
+export function resolveSalesPeriod(text: string, today: string) {
+  if (/este mes/.test(normalize(text))) return monthPeriod(today.slice(0, 7));
+  return salesPeriod(text, today);
+}
+const cents = (v: number) => Math.round(v * 100);
+export function commercialReport(
+  projects: Project[],
+  dates: SaleDate[],
+  period: { from: string; to: string },
+  today: string,
+  target?: number,
+) {
+  const inside = (d: string) => d >= period.from && d <= period.to && d <= today;
+  const ids = new Set(dates.filter((d) => inside(d.sale_date)).map((d) => d.project_id));
+  const rows = projects.filter((p) => ids.has(p.id));
+  const collected = (p: Project) =>
+    p.payments.length ? p.payments.reduce((s, x) => s + cents(x.amount), 0) : cents(p.advance);
+  const soldC = rows.reduce((s, p) => s + cents(p.price), 0);
+  const collectedC = rows.reduce((s, p) => s + collected(p), 0);
+  // Cash uses actual payment dates, regardless of the sale's month. Legacy advances have no date.
+  const cashC = projects.reduce(
+    (s, p) => s + p.payments.filter((x) => inside(x.date)).reduce((a, x) => a + cents(x.amount), 0),
+    0,
+  );
+  const undatedC = projects
+    .filter((p) => !p.payments.length)
+    .reduce((s, p) => s + cents(p.advance), 0);
+  const balanceC = rows.reduce((s, p) => s + Math.max(cents(p.price) - collected(p), 0), 0);
+  const remaining = target == null ? null : Math.max(cents(target) - soldC, 0) / 100;
+  const first = today > period.from ? today : period.from;
+  const days =
+    first > period.to
+      ? 0
+      : Math.round(
+          (Date.parse(period.to + "T12:00:00Z") - Date.parse(first + "T12:00:00Z")) / 86400000,
+        ) + 1;
+  return {
+    rows,
+    sold: soldC / 100,
+    collected: collectedC / 100,
+    cash: cashC / 100,
+    undatedCash: undatedC / 100,
+    balance: balanceC / 100,
+    count: rows.length,
+    remaining,
+    percent: target && target > 0 ? (soldC / cents(target)) * 100 : null,
+    daily: remaining == null || !days ? null : Math.ceil((remaining * 100) / days) / 100,
+    days,
+  };
+}
+export function targetFor(
+  period: { from: string; to: string },
+  targets: SalesTarget[],
+  custom: CommercialTarget[],
+) {
+  const month = period.from.slice(0, 7);
+  if (period.from === monthPeriod(month).from && period.to === monthPeriod(month).to)
+    return targets.find((t) => t.month === month)?.amount;
+  return custom.find((t) => t.from === period.from && t.to === period.to)?.amount;
+}
+export function clientMatches(clients: Client[], name: string) {
+  const q = normalize(name).trim();
+  return q
+    ? clients.filter((c) => normalize(c.name).includes(q) || q.includes(normalize(c.name)))
+    : [];
+}
+export function commercialText(
+  r: ReturnType<typeof commercialReport>,
+  period: { from: string; to: string },
+  goal?: number,
+) {
+  const money = (v: number) =>
+    new Intl.NumberFormat("es-EC", { style: "currency", currency: "USD" }).format(v);
+  return `Del ${period.from} al ${period.to}: ${r.count} ventas cerradas por ${money(r.sold)}. Cobros con fecha en este período (de cualquier venta): ${money(r.cash)}. De las ventas cerradas en este período: cobrado acumulado ${money(r.collected)} y saldo pendiente ${money(r.balance)}. ${goal == null ? "No hay meta guardada para este período." : `Meta de ventas: ${money(goal)}; cumplimiento ${r.percent?.toFixed(1)}%; faltan ${money(r.remaining!)}. ${r.days ? `Se necesitan ${money(r.daily!)} diarios durante ${r.days} días calendario restantes (incluido hoy si corresponde).` : "El período terminó; no hay días restantes."}`} ${r.undatedCash > 0 ? `Hay ${money(r.undatedCash)} de anticipos históricos sin fecha individual, excluidos de los cobros del período.` : ""}`;
+}
