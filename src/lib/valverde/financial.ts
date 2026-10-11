@@ -200,7 +200,11 @@ export function financialAnswer(
       return words.some((w) => remainingWords.includes(w));
     });
     const exactNames = matchingNames.filter((name) => q.includes(clean(name)));
-    const candidates = exactNames.length ? exactNames : matchingNames;
+    // A full name takes precedence over its shorter aliases (Javier Soldador vs Javier).
+    const specificNames = exactNames.filter(name => !exactNames.some(other =>
+      clean(other) !== clean(name) && tokens(name).every(word => new Set<string>(tokens(other)).has(word))
+    ));
+    const candidates = specificNames.length ? specificNames : matchingNames;
     const suppliers = d.suppliers.filter((s) =>
       candidates.some((name) => [s.name, s.company].some((alias) => clean(alias) === clean(name))),
     );
