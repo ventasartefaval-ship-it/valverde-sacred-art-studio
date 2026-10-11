@@ -65,6 +65,54 @@ export type Database = {
         }
         Relationships: []
       }
+      artwork_stock: {
+        Row: {
+          buyer_id: string | null
+          cost_at_entry: number
+          owner_user_id: string
+          project_id: string
+          sale_price: number | null
+          sold_at: string | null
+          state: string
+          updated_at: string
+        }
+        Insert: {
+          buyer_id?: string | null
+          cost_at_entry: number
+          owner_user_id?: string
+          project_id: string
+          sale_price?: number | null
+          sold_at?: string | null
+          state: string
+          updated_at?: string
+        }
+        Update: {
+          buyer_id?: string | null
+          cost_at_entry?: number
+          owner_user_id?: string
+          project_id?: string
+          sale_price?: number | null
+          sold_at?: string | null
+          state?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "artwork_stock_buyer_id_fkey"
+            columns: ["buyer_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "artwork_stock_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: true
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       clients: {
         Row: {
           city: string
@@ -133,11 +181,135 @@ export type Database = {
           },
         ]
       }
+      commercial_places: {
+        Row: {
+          address: string
+          client_id: string
+          created_at: string
+          id: string
+          latitude: number | null
+          longitude: number | null
+          maps_url: string
+          name: string
+          next_visit: string | null
+          notes: string
+          owner_user_id: string
+          phone: string
+          sector: string
+          seller_id: string
+          source_id: string | null
+          source_url: string
+          status: string
+          updated_at: string
+          vicariate: string
+          visits: Json
+        }
+        Insert: {
+          address?: string
+          client_id?: string
+          created_at?: string
+          id?: string
+          latitude?: number | null
+          longitude?: number | null
+          maps_url?: string
+          name: string
+          next_visit?: string | null
+          notes?: string
+          owner_user_id?: string
+          phone?: string
+          sector?: string
+          seller_id?: string
+          source_id?: string | null
+          source_url?: string
+          status?: string
+          updated_at?: string
+          vicariate?: string
+          visits?: Json
+        }
+        Update: {
+          address?: string
+          client_id?: string
+          created_at?: string
+          id?: string
+          latitude?: number | null
+          longitude?: number | null
+          maps_url?: string
+          name?: string
+          next_visit?: string | null
+          notes?: string
+          owner_user_id?: string
+          phone?: string
+          sector?: string
+          seller_id?: string
+          source_id?: string | null
+          source_url?: string
+          status?: string
+          updated_at?: string
+          vicariate?: string
+          visits?: Json
+        }
+        Relationships: []
+      }
+      commission_administrators: {
+        Row: {
+          created_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      commission_audit: {
+        Row: {
+          action: string
+          actor_email: string
+          actor_id: string
+          after_data: Json | null
+          before_data: Json | null
+          created_at: string
+          entity: string
+          id: string
+          owner_user_id: string
+          record_id: string
+        }
+        Insert: {
+          action: string
+          actor_email?: string
+          actor_id: string
+          after_data?: Json | null
+          before_data?: Json | null
+          created_at?: string
+          entity: string
+          id?: string
+          owner_user_id: string
+          record_id: string
+        }
+        Update: {
+          action?: string
+          actor_email?: string
+          actor_id?: string
+          after_data?: Json | null
+          before_data?: Json | null
+          created_at?: string
+          entity?: string
+          id?: string
+          owner_user_id?: string
+          record_id?: string
+        }
+        Relationships: []
+      }
       commission_payments: {
         Row: {
           amount: number
           created_at: string
           date: string
+          historical_commission_id: string | null
           id: string
           method: string
           note: string
@@ -149,6 +321,7 @@ export type Database = {
           amount: number
           created_at?: string
           date?: string
+          historical_commission_id?: string | null
           id?: string
           method?: string
           note?: string
@@ -160,6 +333,7 @@ export type Database = {
           amount?: number
           created_at?: string
           date?: string
+          historical_commission_id?: string | null
           id?: string
           method?: string
           note?: string
@@ -168,6 +342,13 @@ export type Database = {
           seller_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "commission_payments_historical_commission_id_fkey"
+            columns: ["historical_commission_id"]
+            isOneToOne: false
+            referencedRelation: "historical_commissions"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "commission_payments_project_id_fkey"
             columns: ["project_id"]
@@ -232,9 +413,12 @@ export type Database = {
           id: string
           notes: string
           owner_user_id: string
+          payable_auto: boolean
+          production_step_id: string | null
           project_id: string | null
           quantity: number
           receipt: string | null
+          scope: string
           stage: string
           supplier: string
           theoretical_quantity: number | null
@@ -252,9 +436,12 @@ export type Database = {
           id?: string
           notes?: string
           owner_user_id?: string
+          payable_auto?: boolean
+          production_step_id?: string | null
           project_id?: string | null
           quantity?: number
           receipt?: string | null
+          scope?: string
           stage?: string
           supplier?: string
           theoretical_quantity?: number | null
@@ -272,9 +459,12 @@ export type Database = {
           id?: string
           notes?: string
           owner_user_id?: string
+          payable_auto?: boolean
+          production_step_id?: string | null
           project_id?: string | null
           quantity?: number
           receipt?: string | null
+          scope?: string
           stage?: string
           supplier?: string
           theoretical_quantity?: number | null
@@ -284,6 +474,13 @@ export type Database = {
           waste_quantity?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "cost_entries_production_step_id_fkey"
+            columns: ["production_step_id"]
+            isOneToOne: false
+            referencedRelation: "production_steps"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "cost_entries_project_id_fkey"
             columns: ["project_id"]
@@ -405,6 +602,247 @@ export type Database = {
           },
         ]
       }
+      document_dossiers: {
+        Row: {
+          category: string
+          client_id: string | null
+          created_at: string
+          id: string
+          metadata: Json
+          owner_user_id: string
+          person_name: string
+          privacy: string
+          project_id: string | null
+          supplier_id: string | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          category: string
+          client_id?: string | null
+          created_at?: string
+          id?: string
+          metadata?: Json
+          owner_user_id?: string
+          person_name?: string
+          privacy?: string
+          project_id?: string | null
+          supplier_id?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          client_id?: string | null
+          created_at?: string
+          id?: string
+          metadata?: Json
+          owner_user_id?: string
+          person_name?: string
+          privacy?: string
+          project_id?: string | null
+          supplier_id?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_dossiers_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "document_dossiers_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "document_dossiers_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      documents: {
+        Row: {
+          amount: number | null
+          category: string
+          client_id: string | null
+          created_at: string
+          deleted_at: string | null
+          document_date: string | null
+          document_type: string
+          dossier_id: string | null
+          id: string
+          indexing_status: string
+          metadata: Json
+          mime_type: string
+          original_name: string
+          owner_user_id: string
+          path: string | null
+          person_name: string
+          privacy: string
+          project_id: string | null
+          size_bytes: number
+          supplier_id: string | null
+          title: string
+          updated_at: string
+          use_in_ai: boolean
+        }
+        Insert: {
+          amount?: number | null
+          category: string
+          client_id?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          document_date?: string | null
+          document_type?: string
+          dossier_id?: string | null
+          id?: string
+          indexing_status?: string
+          metadata?: Json
+          mime_type?: string
+          original_name?: string
+          owner_user_id?: string
+          path?: string | null
+          person_name?: string
+          privacy?: string
+          project_id?: string | null
+          size_bytes?: number
+          supplier_id?: string | null
+          title: string
+          updated_at?: string
+          use_in_ai?: boolean
+        }
+        Update: {
+          amount?: number | null
+          category?: string
+          client_id?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          document_date?: string | null
+          document_type?: string
+          dossier_id?: string | null
+          id?: string
+          indexing_status?: string
+          metadata?: Json
+          mime_type?: string
+          original_name?: string
+          owner_user_id?: string
+          path?: string | null
+          person_name?: string
+          privacy?: string
+          project_id?: string | null
+          size_bytes?: number
+          supplier_id?: string | null
+          title?: string
+          updated_at?: string
+          use_in_ai?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "documents_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documents_dossier_id_fkey"
+            columns: ["dossier_id"]
+            isOneToOne: false
+            referencedRelation: "document_dossiers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documents_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documents_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      historical_commissions: {
+        Row: {
+          client_id: string | null
+          client_reference: string
+          created_at: string
+          generated_on: string
+          id: string
+          notes: string
+          opening_paid: number
+          owner_user_id: string
+          project_id: string | null
+          seller_id: string
+          total: number
+          work_reference: string
+        }
+        Insert: {
+          client_id?: string | null
+          client_reference?: string
+          created_at?: string
+          generated_on: string
+          id?: string
+          notes?: string
+          opening_paid?: number
+          owner_user_id?: string
+          project_id?: string | null
+          seller_id: string
+          total: number
+          work_reference?: string
+        }
+        Update: {
+          client_id?: string | null
+          client_reference?: string
+          created_at?: string
+          generated_on?: string
+          id?: string
+          notes?: string
+          opening_paid?: number
+          owner_user_id?: string
+          project_id?: string | null
+          seller_id?: string
+          total?: number
+          work_reference?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "historical_commissions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "historical_commissions_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "historical_commissions_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "sellers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       inventory_movements: {
         Row: {
           created_at: string
@@ -467,7 +905,9 @@ export type Database = {
           id: string
           notes: string
           owner_user_id: string
+          payable_auto: boolean
           person: string
+          production_step_id: string | null
           project_id: string | null
           quantity: number
           rate: number
@@ -483,7 +923,9 @@ export type Database = {
           id?: string
           notes?: string
           owner_user_id?: string
+          payable_auto?: boolean
           person?: string
+          production_step_id?: string | null
           project_id?: string | null
           quantity?: number
           rate?: number
@@ -499,7 +941,9 @@ export type Database = {
           id?: string
           notes?: string
           owner_user_id?: string
+          payable_auto?: boolean
           person?: string
+          production_step_id?: string | null
           project_id?: string | null
           quantity?: number
           rate?: number
@@ -510,6 +954,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "labor_entries_production_step_id_fkey"
+            columns: ["production_step_id"]
+            isOneToOne: false
+            referencedRelation: "production_steps"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "labor_entries_project_id_fkey"
             columns: ["project_id"]
             isOneToOne: false
@@ -517,6 +968,131 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      loan_audit: {
+        Row: {
+          action: string
+          actor_email: string | null
+          actor_id: string
+          after_data: Json | null
+          before_data: Json | null
+          created_at: string
+          entity: string
+          id: string
+          owner_user_id: string
+          record_id: string
+        }
+        Insert: {
+          action: string
+          actor_email?: string | null
+          actor_id: string
+          after_data?: Json | null
+          before_data?: Json | null
+          created_at?: string
+          entity: string
+          id?: string
+          owner_user_id: string
+          record_id: string
+        }
+        Update: {
+          action?: string
+          actor_email?: string | null
+          actor_id?: string
+          after_data?: Json | null
+          before_data?: Json | null
+          created_at?: string
+          entity?: string
+          id?: string
+          owner_user_id?: string
+          record_id?: string
+        }
+        Relationships: []
+      }
+      loan_payments: {
+        Row: {
+          created_at: string
+          date: string
+          id: string
+          interest: number
+          loan_id: string
+          note: string
+          owner_user_id: string
+          principal: number
+        }
+        Insert: {
+          created_at?: string
+          date: string
+          id: string
+          interest?: number
+          loan_id: string
+          note?: string
+          owner_user_id?: string
+          principal: number
+        }
+        Update: {
+          created_at?: string
+          date?: string
+          id?: string
+          interest?: number
+          loan_id?: string
+          note?: string
+          owner_user_id?: string
+          principal?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "loan_payments_loan_id_fkey"
+            columns: ["loan_id"]
+            isOneToOne: false
+            referencedRelation: "loans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      loans: {
+        Row: {
+          concept: string
+          created_at: string
+          date: string
+          direction: string
+          due_date: string | null
+          id: string
+          interest: number
+          owner_user_id: string
+          person: string
+          principal: number
+          void_reason: string
+          voided: boolean
+        }
+        Insert: {
+          concept?: string
+          created_at?: string
+          date: string
+          direction: string
+          due_date?: string | null
+          id: string
+          interest?: number
+          owner_user_id?: string
+          person: string
+          principal: number
+          void_reason?: string
+          voided?: boolean
+        }
+        Update: {
+          concept?: string
+          created_at?: string
+          date?: string
+          direction?: string
+          due_date?: string | null
+          id?: string
+          interest?: number
+          owner_user_id?: string
+          person?: string
+          principal?: number
+          void_reason?: string
+          voided?: boolean
+        }
+        Relationships: []
       }
       materials: {
         Row: {
@@ -614,42 +1190,63 @@ export type Database = {
       production_steps: {
         Row: {
           created_at: string
+          definitive: boolean | null
+          description: string
           done_date: string | null
+          estimated_cost: number
           id: string
+          mandatory: boolean | null
+          materials: string
           name: string
           notes: string
           owner_user_id: string
           planned_date: string | null
+          progress_percent: number | null
           project_id: string
           responsible: string
+          start_date: string | null
           status: string
           step_order: number
           updated_at: string
         }
         Insert: {
           created_at?: string
+          definitive?: boolean | null
+          description?: string
           done_date?: string | null
+          estimated_cost?: number
           id?: string
+          mandatory?: boolean | null
+          materials?: string
           name: string
           notes?: string
           owner_user_id?: string
           planned_date?: string | null
+          progress_percent?: number | null
           project_id: string
           responsible?: string
+          start_date?: string | null
           status?: string
           step_order?: number
           updated_at?: string
         }
         Update: {
           created_at?: string
+          definitive?: boolean | null
+          description?: string
           done_date?: string | null
+          estimated_cost?: number
           id?: string
+          mandatory?: boolean | null
+          materials?: string
           name?: string
           notes?: string
           owner_user_id?: string
           planned_date?: string | null
+          progress_percent?: number | null
           project_id?: string
           responsible?: string
+          start_date?: string | null
           status?: string
           step_order?: number
           updated_at?: string
@@ -700,6 +1297,36 @@ export type Database = {
         }
         Relationships: []
       }
+      project_audit: {
+        Row: {
+          action: string
+          after_data: Json | null
+          before_data: Json | null
+          created_at: string
+          id: string
+          owner_user_id: string
+          project_id: string
+        }
+        Insert: {
+          action: string
+          after_data?: Json | null
+          before_data?: Json | null
+          created_at?: string
+          id?: string
+          owner_user_id?: string
+          project_id: string
+        }
+        Update: {
+          action?: string
+          after_data?: Json | null
+          before_data?: Json | null
+          created_at?: string
+          id?: string
+          owner_user_id?: string
+          project_id?: string
+        }
+        Relationships: []
+      }
       project_files: {
         Row: {
           created_at: string
@@ -741,13 +1368,94 @@ export type Database = {
           },
         ]
       }
+      project_sketches: {
+        Row: {
+          acceptance: string | null
+          approved_at: string | null
+          client_id: string | null
+          created_at: string
+          evidence_document_id: string | null
+          evidence_photo_id: string | null
+          id: string
+          owner_user_id: string
+          photo_id: string
+          project_id: string
+          version: number
+        }
+        Insert: {
+          acceptance?: string | null
+          approved_at?: string | null
+          client_id?: string | null
+          created_at?: string
+          evidence_document_id?: string | null
+          evidence_photo_id?: string | null
+          id?: string
+          owner_user_id?: string
+          photo_id: string
+          project_id: string
+          version: number
+        }
+        Update: {
+          acceptance?: string | null
+          approved_at?: string | null
+          client_id?: string | null
+          created_at?: string
+          evidence_document_id?: string | null
+          evidence_photo_id?: string | null
+          id?: string
+          owner_user_id?: string
+          photo_id?: string
+          project_id?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_sketches_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_sketches_evidence_document_id_fkey"
+            columns: ["evidence_document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_sketches_evidence_photo_id_fkey"
+            columns: ["evidence_photo_id"]
+            isOneToOne: false
+            referencedRelation: "work_photos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_sketches_photo_id_fkey"
+            columns: ["photo_id"]
+            isOneToOne: false
+            referencedRelation: "work_photos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_sketches_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       projects: {
         Row: {
           advance: number
           client_id: string | null
           code: string | null
+          commission_basis: string
           commission_rate: number
           created_at: string
+          critical_documents: Json
+          dimensions: string | null
           due_date: string | null
           estimated_cost: number
           id: string
@@ -758,9 +1466,16 @@ export type Database = {
           owner_user_id: string
           phase: string
           price: number
+          project_kind: string | null
           promised_date: string | null
+          quality_checks: Json
           quote_id: string | null
+          sale_method: string | null
+          sales_origin: string | null
+          sales_origin_detail: string | null
           seller_id: string | null
+          sketch_justification: string
+          sketch_requirement: string | null
           start_date: string | null
           status: string
           updated_at: string
@@ -770,8 +1485,11 @@ export type Database = {
           advance?: number
           client_id?: string | null
           code?: string | null
+          commission_basis?: string
           commission_rate?: number
           created_at?: string
+          critical_documents?: Json
+          dimensions?: string | null
           due_date?: string | null
           estimated_cost?: number
           id?: string
@@ -782,9 +1500,16 @@ export type Database = {
           owner_user_id?: string
           phase?: string
           price?: number
+          project_kind?: string | null
           promised_date?: string | null
+          quality_checks?: Json
           quote_id?: string | null
+          sale_method?: string | null
+          sales_origin?: string | null
+          sales_origin_detail?: string | null
           seller_id?: string | null
+          sketch_justification?: string
+          sketch_requirement?: string | null
           start_date?: string | null
           status?: string
           updated_at?: string
@@ -794,8 +1519,11 @@ export type Database = {
           advance?: number
           client_id?: string | null
           code?: string | null
+          commission_basis?: string
           commission_rate?: number
           created_at?: string
+          critical_documents?: Json
+          dimensions?: string | null
           due_date?: string | null
           estimated_cost?: number
           id?: string
@@ -806,9 +1534,16 @@ export type Database = {
           owner_user_id?: string
           phase?: string
           price?: number
+          project_kind?: string | null
           promised_date?: string | null
+          quality_checks?: Json
           quote_id?: string | null
+          sale_method?: string | null
+          sales_origin?: string | null
+          sales_origin_detail?: string | null
           seller_id?: string | null
+          sketch_justification?: string
+          sketch_requirement?: string | null
           start_date?: string | null
           status?: string
           updated_at?: string
@@ -901,6 +1636,7 @@ export type Database = {
           created_at: string
           date: string
           description: string
+          dimensions: string | null
           id: string
           indirect_percent: number
           labor_cost: number
@@ -911,6 +1647,8 @@ export type Database = {
           other_cost: number
           owner_user_id: string
           project_id: string | null
+          sales_origin: string | null
+          sales_origin_detail: string | null
           seller_id: string | null
           status: string
           updated_at: string
@@ -925,6 +1663,7 @@ export type Database = {
           created_at?: string
           date?: string
           description?: string
+          dimensions?: string | null
           id?: string
           indirect_percent?: number
           labor_cost?: number
@@ -935,6 +1674,8 @@ export type Database = {
           other_cost?: number
           owner_user_id?: string
           project_id?: string | null
+          sales_origin?: string | null
+          sales_origin_detail?: string | null
           seller_id?: string | null
           status?: string
           updated_at?: string
@@ -949,6 +1690,7 @@ export type Database = {
           created_at?: string
           date?: string
           description?: string
+          dimensions?: string | null
           id?: string
           indirect_percent?: number
           labor_cost?: number
@@ -959,6 +1701,8 @@ export type Database = {
           other_cost?: number
           owner_user_id?: string
           project_id?: string | null
+          sales_origin?: string | null
+          sales_origin_detail?: string | null
           seller_id?: string | null
           status?: string
           updated_at?: string
@@ -988,6 +1732,92 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      sales_dates: {
+        Row: {
+          owner_user_id: string
+          project_id: string
+          sale_date: string
+          updated_at: string
+        }
+        Insert: {
+          owner_user_id?: string
+          project_id: string
+          sale_date: string
+          updated_at?: string
+        }
+        Update: {
+          owner_user_id?: string
+          project_id?: string
+          sale_date?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_dates_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: true
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sales_planning_audit: {
+        Row: {
+          action: string
+          actor_email: string | null
+          actor_id: string
+          after_data: Json | null
+          before_data: Json | null
+          created_at: string
+          entity: string
+          id: string
+          owner_user_id: string
+        }
+        Insert: {
+          action: string
+          actor_email?: string | null
+          actor_id: string
+          after_data?: Json | null
+          before_data?: Json | null
+          created_at?: string
+          entity: string
+          id?: string
+          owner_user_id: string
+        }
+        Update: {
+          action?: string
+          actor_email?: string | null
+          actor_id?: string
+          after_data?: Json | null
+          before_data?: Json | null
+          created_at?: string
+          entity?: string
+          id?: string
+          owner_user_id?: string
+        }
+        Relationships: []
+      }
+      sales_targets: {
+        Row: {
+          amount: number
+          month: string
+          owner_user_id: string
+          updated_at: string
+        }
+        Insert: {
+          amount: number
+          month: string
+          owner_user_id?: string
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          month?: string
+          owner_user_id?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       sellers: {
         Row: {
@@ -1025,8 +1855,90 @@ export type Database = {
         }
         Relationships: []
       }
+      supplier_payment_audit: {
+        Row: {
+          action: string
+          after_data: Json
+          before_data: Json
+          created_at: string
+          entry_id: string | null
+          id: string
+          owner_user_id: string
+          purchase_id: string
+          reason: string
+        }
+        Insert: {
+          action: string
+          after_data: Json
+          before_data: Json
+          created_at?: string
+          entry_id?: string | null
+          id?: string
+          owner_user_id?: string
+          purchase_id: string
+          reason: string
+        }
+        Update: {
+          action?: string
+          after_data?: Json
+          before_data?: Json
+          created_at?: string
+          entry_id?: string | null
+          id?: string
+          owner_user_id?: string
+          purchase_id?: string
+          reason?: string
+        }
+        Relationships: []
+      }
+      supplier_payment_entries: {
+        Row: {
+          amount: number
+          corrected_amount: number | null
+          created_at: string
+          id: string
+          kind: string
+          note: string
+          owner_user_id: string
+          payment_date: string | null
+          purchase_id: string
+        }
+        Insert: {
+          amount: number
+          corrected_amount?: number | null
+          created_at?: string
+          id?: string
+          kind: string
+          note?: string
+          owner_user_id?: string
+          payment_date?: string | null
+          purchase_id: string
+        }
+        Update: {
+          amount?: number
+          corrected_amount?: number | null
+          created_at?: string
+          id?: string
+          kind?: string
+          note?: string
+          owner_user_id?: string
+          payment_date?: string | null
+          purchase_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "supplier_payment_entries_purchase_id_fkey"
+            columns: ["purchase_id"]
+            isOneToOne: false
+            referencedRelation: "supplier_purchases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       supplier_purchases: {
         Row: {
+          cancellation_reason: string
+          cancelled_at: string | null
           code: string | null
           concept: string
           created_at: string
@@ -1037,11 +1949,15 @@ export type Database = {
           owner_user_id: string
           paid: number
           project_id: string | null
+          source_cost_id: string | null
+          source_labor_id: string | null
           supplier_id: string | null
           total: number
           updated_at: string
         }
         Insert: {
+          cancellation_reason?: string
+          cancelled_at?: string | null
           code?: string | null
           concept?: string
           created_at?: string
@@ -1052,11 +1968,15 @@ export type Database = {
           owner_user_id?: string
           paid?: number
           project_id?: string | null
+          source_cost_id?: string | null
+          source_labor_id?: string | null
           supplier_id?: string | null
           total?: number
           updated_at?: string
         }
         Update: {
+          cancellation_reason?: string
+          cancelled_at?: string | null
           code?: string | null
           concept?: string
           created_at?: string
@@ -1067,6 +1987,8 @@ export type Database = {
           owner_user_id?: string
           paid?: number
           project_id?: string | null
+          source_cost_id?: string | null
+          source_labor_id?: string | null
           supplier_id?: string | null
           total?: number
           updated_at?: string
@@ -1077,6 +1999,20 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supplier_purchases_source_cost_id_fkey"
+            columns: ["source_cost_id"]
+            isOneToOne: false
+            referencedRelation: "cost_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supplier_purchases_source_labor_id_fkey"
+            columns: ["source_labor_id"]
+            isOneToOne: false
+            referencedRelation: "labor_entries"
             referencedColumns: ["id"]
           },
           {
@@ -1172,12 +2108,226 @@ export type Database = {
         }
         Relationships: []
       }
+      valverde_knowledge: {
+        Row: {
+          author: string
+          category: string
+          content: string
+          context: string
+          created_at: string
+          id: string
+          knowledge_date: string
+          owner_user_id: string
+          source: string
+          status: string
+          tags: string[]
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          author?: string
+          category: string
+          content: string
+          context?: string
+          created_at?: string
+          id?: string
+          knowledge_date?: string
+          owner_user_id?: string
+          source?: string
+          status?: string
+          tags?: string[]
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          author?: string
+          category?: string
+          content?: string
+          context?: string
+          created_at?: string
+          id?: string
+          knowledge_date?: string
+          owner_user_id?: string
+          source?: string
+          status?: string
+          tags?: string[]
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      work_notes: {
+        Row: {
+          archived: boolean
+          completed: boolean
+          content: string
+          created_at: string
+          due_date: string | null
+          id: string
+          kind: string
+          owner_user_id: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          archived?: boolean
+          completed?: boolean
+          content?: string
+          created_at?: string
+          due_date?: string | null
+          id?: string
+          kind?: string
+          owner_user_id?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          archived?: boolean
+          completed?: boolean
+          content?: string
+          created_at?: string
+          due_date?: string | null
+          id?: string
+          kind?: string
+          owner_user_id?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      work_photos: {
+        Row: {
+          category: string
+          content_hash: string | null
+          created_at: string
+          deleted_at: string | null
+          description: string
+          entity_id: string
+          entity_kind: string
+          id: string
+          is_primary: boolean
+          original_name: string
+          owner_user_id: string
+          path: string
+          photo_date: string
+          updated_at: string
+        }
+        Insert: {
+          category?: string
+          content_hash?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          description?: string
+          entity_id: string
+          entity_kind: string
+          id?: string
+          is_primary?: boolean
+          original_name: string
+          owner_user_id?: string
+          path: string
+          photo_date?: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          content_hash?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          description?: string
+          entity_id?: string
+          entity_kind?: string
+          id?: string
+          is_primary?: boolean
+          original_name?: string
+          owner_user_id?: string
+          path?: string
+          photo_date?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      cancel_supplier_account: {
+        Args: {
+          p_expected_paid: number
+          p_expected_total: number
+          p_id: string
+          p_reason: string
+        }
+        Returns: undefined
+      }
+      convert_quote_to_project: {
+        Args: { p_expected_quote: Json; p_project: Json; p_steps: Json }
+        Returns: string
+      }
+      correct_supplier_entry: {
+        Args: {
+          p_amount: number
+          p_expected: number
+          p_id: string
+          p_reason: string
+        }
+        Returns: undefined
+      }
+      is_commission_admin: { Args: never; Returns: boolean }
+      manage_artwork: {
+        Args: {
+          p_buyer?: string
+          p_date?: string
+          p_expected?: string
+          p_price?: number
+          p_project: string
+          p_state: string
+        }
+        Returns: undefined
+      }
+      new_project_sketch: {
+        Args: { p_photo: string; p_project: string }
+        Returns: string
+      }
+      photo_parent_owned: {
+        Args: { kind: string; parent: string }
+        Returns: boolean
+      }
+      project_commission_generated: {
+        Args: { p_project_id: string }
+        Returns: number
+      }
+      project_quality_complete: {
+        Args: { p_project: string }
+        Returns: boolean
+      }
+      project_sketch_approved: { Args: { p_project: string }; Returns: boolean }
+      record_supplier_payment: {
+        Args: {
+          p_amount: number
+          p_date: string
+          p_expected_paid: number
+          p_note: string
+          p_purchase_id: string
+        }
+        Returns: undefined
+      }
+      register_commission_payment: { Args: { p_payment: Json }; Returns: Json }
+      register_historical_commission: { Args: { p_entry: Json }; Returns: Json }
+      register_loan_payment: { Args: { entry: Json }; Returns: Json }
+      save_sale_schedule: {
+        Args: {
+          p_project: string
+          p_promised_date?: string
+          p_sale_date: string
+        }
+        Returns: undefined
+      }
+      set_primary_work_photo: { Args: { photo_id: string }; Returns: undefined }
+      sync_cost_payable: {
+        Args: { p_id: string; p_kind: string }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never
