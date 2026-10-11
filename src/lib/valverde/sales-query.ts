@@ -44,17 +44,30 @@ export function amountValue(raw: string) {
   else s = s.replace(",", ".");
   return /^\d+(\.\d{1,2})?$/.test(s) ? Number(s) : NaN;
 }
+/** Accept dictated amounts without guessing unknown words. */
+export function spokenAmount(raw: string) {
+  const numeric=amountValue(raw.replace(/d[oó]lares?|usd/gi,'').trim());
+  if(Number.isFinite(numeric))return numeric;
+  const words=normalize(raw).replace(/dolares?|usd/g,'').trim().split(/\s+/);
+  const values:Record<string,number>={cero:0,un:1,uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,dieciseis:16,diecisiete:17,dieciocho:18,diecinueve:19,veinte:20,veintiuno:21,veintidos:22,veintitres:23,veinticuatro:24,veinticinco:25,veintiseis:26,veintisiete:27,veintiocho:28,veintinueve:29,treinta:30,cuarenta:40,cincuenta:50,sesenta:60,setenta:70,ochenta:80,noventa:90,cien:100,ciento:100,doscientos:200,trescientos:300,cuatrocientos:400,quinientos:500,seiscientos:600,setecientos:700,ochocientos:800,novecientos:900};
+  let total=0,group=0;
+  for(const w of words){if(w==='y')continue;if(w==='mil'){total+=(group||1)*1000;group=0;}else if(values[w]!==undefined)group+=values[w]!;else return NaN;}
+  return words.length&&words[0]?total+group:NaN;
+}
 export function draftSale(text: string, today: string): SaleDraft {
-  const m = text.match(
-    /venta\s+(?:de\s+)?(?:un(?:a)?\s+)?(.+?)\s+por\s+\$?([\d.,]+)\s+(?:al?|para)\s+(?:(?:el\s+)?señor(?:a)?\s+)?(.+?)(?:,?\s+con\s+(?:un\s+)?anticipo\s+(?:de\s+)?\$?([\d.,]+))?[.!]?$/i,
-  );
-  return {
-    project: m?.[1] || "",
-    amount: m ? String(amountValue(m[2]!)) : "",
-    client: m?.[3]?.replace(/,$/, "").trim() || "",
-    advance: m?.[4] ? String(amountValue(m[4])) : "",
-    date: today,
-  };
+  const clean=text.trim().replace(/[.!]+$/,'');
+  const draft:SaleDraft={client:'',project:'',amount:'',advance:'',date:today};
+  const complete=clean.match(/(?:venta\s+(?:de\s+)?|vend[ií]\s+)(?:un(?:a)?\s+)?(.+?)\s+por\s+(.+?)\s+(?:al?|para)\s+(?:(?:el\s+)?señor(?:a)?\s+)?(.+?)(?:,?\s+con\s+(?:un\s+)?(?:anticipo|abono)\s+(?:de\s+)?(.+))?$/i);
+  const setAmount=(key:'amount'|'advance',raw:string|undefined)=>{if(raw){const v=spokenAmount(raw);if(Number.isFinite(v))draft[key]=String(v)}};
+  if(complete){draft.project=complete[1]!.trim();draft.client=complete[3]!.replace(/,$/,'').trim();setAmount('amount',complete[2]);setAmount('advance',complete[4]);}
+  // Independently extract fields, so one missed word never erases the rest.
+  const client=clean.match(/(?:^|[,;]\s*|\b)(?:cliente(?:\s+es)?|al señor|a la señora)\s*:?\s+(.+?)(?=[,;]|\s+con\s+(?:un\s+)?(?:anticipo|abono)|$)/i);
+  const concept=clean.match(/(?:concepto|obra)\s*:?\s+(.+?)(?=[,;]|\s+(?:por|valor|precio)\s|$)/i);
+  const amount=clean.match(/(?:valor(?:\s+de\s+la\s+venta)?|precio|total)(?:\s+es|\s+de)?\s*:?\s+(.+?)(?=[,;](?:\s|$)|\s+(?:y\s+)?(?:con|anticipo|abono|cliente)|$)/i);
+  const advance=clean.match(/(?:anticipo|abono)(?:\s+(?:recibido|de|es))?\s*:?\s+(.+?)(?=[,;](?:\s|$)|$)/i);
+  if(client)draft.client=client[1]!.trim();if(concept)draft.project=concept[1]!.trim();setAmount('amount',amount?.[1]);setAmount('advance',advance?.[1]);
+  if(/sin anticipo|no (?:hubo|hay) anticipo/i.test(clean))draft.advance='0';
+  return draft;
 }
 export function salesPeriod(text: string, today: string) {
   const q = normalize(text);

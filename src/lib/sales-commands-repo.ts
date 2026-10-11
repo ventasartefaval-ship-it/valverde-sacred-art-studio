@@ -1,8 +1,8 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { CommercialTarget } from "./valverde/sales-query";
 const db = supabase as any;
-// New financial writes remain off until the migration and transactional tests are verified.
-export const SALES_COMMAND_WRITES_ENABLED = false;
+// Migration and transactional rollback checks verified before enabling financial writes.
+export const SALES_COMMAND_WRITES_ENABLED = true;
 export const SALES_COMMAND_BLOCK =
   "Guardado de nuevas ventas y metas personalizadas deshabilitado: falta autorizar y verificar la migración 0023. Puedes revisar el borrador sin modificar datos.";
 export async function loadPeriodTargets(): Promise<CommercialTarget[]> {

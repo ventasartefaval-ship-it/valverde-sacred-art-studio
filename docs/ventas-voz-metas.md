@@ -24,3 +24,14 @@ No se repitieron los seis casos exitosos. La prueba estructural SQL no sustituye
 
 ## Antes de una publicación autorizada
 Verificar RPC y RLS en entorno de prueba: reintento idéntico, reintento con payload diferente, operación concurrente, reversión total tras error, permisos, proyecto previamente cobrado y meta personalizada. Después aplicar migración y habilitar bandera. Solicitar autorización de publicación al usuario; no publicar esta versión automáticamente.
+
+
+## Actualización autorizada posterior
+El usuario autorizó continuar con cuatro comprobaciones adicionales y aplicar la migración, manteniendo la prohibición de publicar.
+- Migración 0023 aplicada después de una prueba transaccional con ROLLBACK: importes, reintento idempotente, payload cambiado, cliente duplicado, reversión tras error, meta personalizada y rechazo de no administrador.
+- SALES_COMMAND_WRITES_ENABLED=true. Guardado habilitado en la versión local; no se publicó frontend.
+- Se añadieron lectura independiente de campos, importes dictados en palabras y VoiceInput dentro del formulario. Los campos no mencionados se conservan.
+- Las cuatro comprobaciones adicionales: transacción DB reversible; regresión de dictado; TypeScript y build; flujo visual autenticado hasta Confirmar y guardar, sin pulsarlo ni crear ventas reales.
+- Ejemplo visual: venta 1500, cobrado 750, pendiente 750. Cancelado después de comprobar. El micrófono físico no se simuló: se verificó el texto equivalente que entrega el reconocimiento del navegador.
+- No hay pruebas de concurrencia multisesión; la operación serializa escrituras del propietario mediante advisory lock.
+Las notas de bloqueo anteriores corresponden a la primera versión y quedan superadas por esta actualización.

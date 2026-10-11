@@ -1,3 +1,4 @@
+import { VoiceInput } from './VoiceInput';
 import { useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -40,12 +41,22 @@ export function SalesCommandDialog({
     const matches = clientMatches(store.clients, draft.client);
     return matches.length === 1 ? matches[0]!.id : "";
   });
+  const [dictation,setDictation]=useState(question);
+  function fillFromSpeech(text:string){
+    setDictation(text);
+    const next=draftSale(text,today);
+    setDraft(prev=>({...prev,...Object.fromEntries(Object.entries(next).filter(([key,value])=>key!=='date'&&value!==''))}));
+    if(next.client){const found=clientMatches(store.clients,next.client);setClientId(found.length===1?found[0]!.id:'');setProjectId('');}
+    if(/óleo|oleo/i.test(text))setWorkType('Óleo sobre lienzo o tabla');
+    if(/señor|señora/i.test(text))setClientType('Coleccionista privado');
+    const payment=PAYMENT_METHODS.find(m=>text.toLocaleLowerCase().includes(m.toLocaleLowerCase()));if(payment)setMethod(payment);
+  }
   const [projectId, setProjectId] = useState("");
-  const [clientType, setClientType] = useState("");
+  const [clientType, setClientType] = useState(/señor|señora/i.test(question)?"Coleccionista privado":"");
   const [workType, setWorkType] = useState(
     /óleo|oleo/i.test(question) ? "Óleo sobre lienzo o tabla" : "",
   );
-  const [method, setMethod] = useState("");
+  const [method, setMethod] = useState(PAYMENT_METHODS.find(m=>question.toLocaleLowerCase().includes(m.toLocaleLowerCase()))||"");
   const [period, setPeriod] = useState(() => {
     try {
       return resolveSalesPeriod(question, today);
@@ -141,6 +152,13 @@ export function SalesCommandDialog({
           <DialogTitle>{isTarget ? "Revisar meta de ventas" : "Revisar venta cerrada"}</DialogTitle>
         </DialogHeader>
         {error && <p role="alert">{error}</p>}
+        {!isTarget&&!review&&<div className="space-y-2 rounded border p-3">
+          <p>Cuéntame la venta completa o solo el dato que falta. Por ejemplo: «Concepto óleo del Sagrado Corazón, valor 1500, cliente José Pérez, anticipo 750».</p>
+          <VoiceInput disabled={busy} onText={fillFromSpeech}/>
+          <label className="block">Datos dictados<Input value={dictation} onChange={e=>setDictation(e.target.value)}/></label>
+          <Button variant="outline" onClick={()=>fillFromSpeech(dictation)}>Usar estos datos</Button>
+          <p>Datos pendientes: {[!draft.project&&'obra o concepto',!draft.amount&&'valor de venta',!draft.client&&'cliente',draft.advance===''&&'anticipo (o «sin anticipo»)',Number(draft.advance)>0&&!method&&'medio de pago',!workType&&'tipo de obra',!clientId&&!clientType&&'tipo de cliente'].filter(Boolean).join(', ')||'ninguno; revisa antes de confirmar'}.</p>
+        </div>}
         {!review ? (
           <div className="space-y-3">
             {isTarget ? (

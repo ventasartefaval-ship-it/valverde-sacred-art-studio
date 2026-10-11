@@ -38,8 +38,8 @@ test('5. Valores monetarios, coincidencias de clientes y períodos finalizados',
  const r=s.commercialReport([],[],{from:'2026-09-01',to:'2026-09-30'},today,10000);assert.equal(r.daily,null);assert.equal(r.remaining,10000);
  assert.match(s.commercialText(r,{from:'2026-09-01',to:'2026-09-30'},10000),/terminó/);
 });
-test('6. Guardado nuevo queda bloqueado hasta verificar migración; SQL define atomicidad e idempotencia',()=>{
- const repo=readFileSync('src/lib/sales-commands-repo.ts','utf8');assert.match(repo,/SALES_COMMAND_WRITES_ENABLED = false/);
+test('6. Guardado habilitado tras verificar migración; SQL define atomicidad e idempotencia',()=>{
+ const repo=readFileSync('src/lib/sales-commands-repo.ts','utf8');assert.match(repo,/SALES_COMMAND_WRITES_ENABLED = true/);
  const sql=readFileSync('drizzle/migrations/0023_sales_commands.sql','utf8');assert.match(sql,/pg_advisory_xact_lock/);assert.match(sql,/PRIMARY KEY\(owner_user_id,request_id\)/);assert.match(sql,/v_receipt.payload<>p_data/);assert.match(sql,/is_commission_admin/);
  // Structural check only: no claim of a real database transaction test.
 });
