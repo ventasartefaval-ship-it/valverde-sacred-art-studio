@@ -715,3 +715,11 @@ export async function syncData(prev: StoreData, next: StoreData) {
     apply("supplier_purchases", diffRows(prev.purchases.map(purchaseRow), next.purchases.map(purchaseRow))),
   ]);
 }
+
+/** Comprueba en la base que un registro existe (tras guardarlo) y devuelve su id. */
+export async function verifyRow(table: "cost_entries" | "labor_entries", id: string) {
+  const { data, error } = await tbl(table).select("id").eq("id", id).maybeSingle();
+  if (error) throw new Error(`${table} (verificar): ${error.message}`);
+  if (!data) throw new Error("El registro no aparece en la base de datos después de guardarlo.");
+  return data.id as string;
+}
