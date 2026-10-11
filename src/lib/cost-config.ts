@@ -49,7 +49,7 @@ export function costCategories(type?: WorkType): string[] {
   return type ? categoriesFor(type) : [];
 }
 export function changeCostProject<
-  T extends { projectId: string; stage: string; category?: string },
+  T extends { projectId: string; stage: string; category?: string; productionStepId?: string | undefined },
 >(entry: T, projectId: string, type?: WorkType): T {
   const categories = costCategories(type);
   const category = entry.category && categories.includes(entry.category) ? entry.category : "";
@@ -57,6 +57,7 @@ export function changeCostProject<
   return {
     ...entry,
     projectId,
+    ...(entry.productionStepId !== undefined && entry.projectId !== projectId ? { productionStepId: "" } : {}),
     ...(entry.category !== undefined ? { category } : {}),
     stage: stages.includes(entry.stage) ? entry.stage : "",
   };

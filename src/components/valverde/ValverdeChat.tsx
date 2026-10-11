@@ -15,6 +15,13 @@ import { isDeliveryQuestion } from "@/lib/valverde/delivery-query";
 import { loadLoans } from "@/lib/loans-repo";
 import { isLoanQuestion, loanAnswer } from "@/lib/valverde/loan-query";
 import { loadSupplierPayments } from "@/lib/supplier-payments";
+import {
+  isProjectManagementQuestion,
+  matchingPhotoProjects,
+  projectManagementAnswer,
+} from "@/lib/projects/assistant";
+import { loadProjectManagement } from "@/lib/projects/repo";
+import { loadPhotos } from "@/lib/photos/repo";
 import { loadArchive, documentUrl, readDocumentAuxiliary } from "@/lib/documents/repo";
 import { supabase } from "@/integrations/supabase/client";
 import { semanticDocuments } from "@/lib/valverde/semantic-documents";
@@ -163,14 +170,14 @@ export function ValverdeChat() {
       const client = store.clients.find((c) => c.id === documentContext.clientId);
       if (client) effectiveQuestion = `${question} cliente ${client.name}`;
     }
+    const projectQuery = isProjectManagementQuestion(effectiveQuestion);
     const documentQuery =
+      !projectQuery &&
       !clientFollowup &&
       !isDeliveryQuestion(question) &&
       isDocumentQuestion(question, documentContext) &&
       !/resumen de cotizaciones/i.test(question);
-    const queryScope = isDeliveryQuestion(question)
-      ? "taller"
-      : documentQuery
+    const queryScope = isDeliveryQuestion(question) || documentQuery || projectQuery
         ? "taller"
         : previousFinancialQuery && isFinancialFollowup(question)
           ? "taller"
@@ -202,6 +209,46 @@ export function ValverdeChat() {
         knowledge = [];
         queryError = "No se pudo comprobar el conocimiento validado.";
       }
+    }
+    if (projectQuery && queryScope === "taller") {
+      let answer: Answer;
+      try {
+        if (!financialData) throw new Error("No se pudieron consultar los datos actuales.");
+        const management = await loadProjectManagement();
+        const matches = matchingPhotoProjects(effectiveQuestion, financialData);
+        const photos =
+          /foto|fotograf|imagen/i.test(effectiveQuestion) && matches.length === 1
+            ? await loadPhotos("project", matches[0]!.id)
+            : undefined;
+        answer = projectManagementAnswer(
+          effectiveQuestion,
+          financialData,
+          management.sketches,
+          today,
+          photos,
+        );
+      } catch (e) {
+        answer = {
+          kind: "missing",
+          text: `No pude verificar los registros: ${e instanceof Error ? e.message : String(e)}`,
+          sources: [],
+        };
+      }
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: crypto.randomUUID(),
+          question: effectiveQuestion.trim(),
+          answer,
+          scope: "taller",
+          at: new Date().toLocaleString("es-EC"),
+        },
+      ]);
+      setDocumentContext({ ids: [] });
+      setInput("");
+      inFlight.current = false;
+      setQuerying(false);
+      return;
     }
     if (queryScope === "taller" && documentQuery) {
       try {

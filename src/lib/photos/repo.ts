@@ -37,6 +37,25 @@ export async function uploadPhoto(
   date: string,
 ): Promise<void> {
   const blob = await preparePhoto(file);
+  const contentHash = crypto.subtle
+    ? Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer())))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("")
+    : null;
+  if (contentHash) {
+    const { data: existing, error } = await table()
+      .select("id")
+      .eq("entity_kind", kind)
+      .eq("entity_id", id)
+      .eq("content_hash", contentHash)
+      .is("deleted_at", null)
+      .limit(1);
+    if (error)
+      throw new Error(
+        "No se pudo comprobar si la fotografía ya existe. Actualice la gestión de proyectos antes de subirla.",
+      );
+    if (existing?.length) return;
+  }
   const {
     data: { user },
     error: authError,
@@ -56,9 +75,11 @@ export async function uploadPhoto(
     original_name: file.name,
     category,
     photo_date: date,
+    ...(contentHash ? { content_hash: contentHash } : {}),
   });
   if (error) {
     await bucket().remove([path]);
+    if (error.code === "23505" && contentHash) return;
     throw new Error("No se pudo asociar la foto. Guarde primero el registro y vuelva a intentar.");
   }
 }

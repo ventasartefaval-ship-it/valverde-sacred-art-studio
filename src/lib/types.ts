@@ -16,7 +16,13 @@ export type ProjectStatus =
   "Presupuesto" | "En proceso" | "En modelado" | "En policromía" | "Listo para entrega" | "Entregado";
 
 export type WorkType =
-  "Paneles de vidrio" | "Vitral" | "Escultura" | "Óleo sobre lienzo o tabla" | "Mural" | "Restauración" | "Otro";
+  | "Paneles de vidrio"
+  | "Vitral"
+  | "Escultura"
+  | "Óleo sobre lienzo o tabla"
+  | "Mural"
+  | "Restauración"
+  | "Otro";
 
 export type QuoteStatus = "Borrador" | "Enviada" | "Aceptada" | "Rechazada";
 
@@ -75,6 +81,12 @@ export interface Payment {
 }
 
 export interface Project extends SalesAttribution {
+  saleMethod?: "quote" | "whatsapp" | undefined;
+  projectKind?: "commission" | "own" | undefined;
+  sketchRequirement?: "required" | "not_applicable" | undefined;
+  sketchJustification?: string | undefined;
+  qualityChecks?: string[] | undefined;
+  criticalDocuments?: string[] | undefined;
   dimensions?: string;
   id: string;
   clientId: string;
@@ -110,6 +122,7 @@ export interface Project extends SalesAttribution {
 }
 
 export interface Expense {
+  productionStepId?: string | undefined;
   scope?: "production" | "operating";
   id: string;
   projectId: string;
@@ -321,8 +334,20 @@ export const GENERAL_CATEGORIES = [
   "Otros",
 ];
 
-export const PANEL_CATEGORIES = ["Imagen", "Producción en Fairis", "Transporte e instalación", "Otros"];
-export const PANEL_STAGES = ["Diseño de la imagen", "Imagen en alta calidad", "Producción en Fairis", "Transporte", "Instalación", "Otros"];
+export const PANEL_CATEGORIES = [
+  "Imagen",
+  "Producción en Fairis",
+  "Transporte e instalación",
+  "Otros",
+];
+export const PANEL_STAGES = [
+  "Diseño de la imagen",
+  "Imagen en alta calidad",
+  "Producción en Fairis",
+  "Transporte",
+  "Instalación",
+  "Otros",
+];
 
 export function categoriesFor(workType: WorkType): string[] {
   if (workType === "Paneles de vidrio") return PANEL_CATEGORIES;
@@ -420,6 +445,7 @@ export const LABOR_ROLES: LaborRole[] = [
 ];
 
 export interface LaborEntry {
+  productionStepId?: string | undefined;
   id: string;
   projectId: string;
   person: string;
@@ -517,6 +543,13 @@ export type StageStatus = "Pendiente" | "En proceso" | "Terminada" | "Detenida";
 export const STAGE_STATUSES: StageStatus[] = ["Pendiente", "En proceso", "Terminada", "Detenida"];
 
 export interface ProductionStep {
+  startDate?: string | undefined;
+  description?: string | undefined;
+  materials?: string | undefined;
+  estimatedCost?: number | undefined;
+  mandatory?: boolean | undefined;
+  definitive?: boolean | undefined;
+  progress?: number | undefined;
   id: string;
   projectId: string;
   order: number;
@@ -544,7 +577,9 @@ export const STAGE_TEMPLATES: Record<WorkType, string[]> = {
     "Fabricación de molde",
     "Fundición",
     "Desmolde",
-    "Lijado / preparación",
+    "Refuerzo estructural con resina y fibra",
+    "Revisión de uniones, rebabas y poros",
+    "Resane y lijado",
     "Pintura",
     "Acabado",
     "Embalaje",
@@ -556,6 +591,7 @@ export const STAGE_TEMPLATES: Record<WorkType, string[]> = {
     "Imprimación",
     "Pintura",
     "Velados y detalles",
+    "Secado",
     "Barnizado",
     "Enmarcado",
     "Embalaje",

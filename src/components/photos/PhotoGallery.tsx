@@ -25,12 +25,14 @@ export function PhotoGallery({
   title,
   saved = true,
   initialCategory = "Referencia del cliente",
+  selectedPhotoId,
 }: {
   kind: PhotoEntity;
   entityId: string;
   title: string;
   saved?: boolean;
   initialCategory?: string;
+  selectedPhotoId?: string | undefined;
 }) {
   const [photos, setPhotos] = useState<Photo[]>([]),
     [loading, setLoading] = useState(false),
@@ -40,6 +42,12 @@ export function PhotoGallery({
   const [selected, setSelected] = useState<Photo | null>(null),
     [deleting, setDeleting] = useState<Photo | null>(null),
     [category, setCategory] = useState(initialCategory);
+  const openedPhoto = useRef("");
+  useEffect(() => {
+    if (!selectedPhotoId || openedPhoto.current === selectedPhotoId) return;
+    const photo = photos.find((p) => p.id === selectedPhotoId);
+    if (photo) { setSelected(photo); openedPhoto.current = selectedPhotoId; }
+  }, [photos, selectedPhotoId]);
   const gallery = useRef<HTMLInputElement>(null),
     camera = useRef<HTMLInputElement>(null),
     active = useRef(true),

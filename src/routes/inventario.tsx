@@ -1,3 +1,4 @@
+import { ArtworkInventory } from "@/components/projects/ArtworkInventory";
 import { PhotoGallery } from "@/components/photos/PhotoGallery";
 import { RecordTable } from "@/components/RecordTable";
 import { createFileRoute } from "@tanstack/react-router";
@@ -148,7 +149,7 @@ function InventarioPage() {
 
   return (
     <AppShell
-      title="Inventario de materiales"
+      title="Inventario"
       subtitle={`${inventory.length} materiales · valor en stock ${currency(stockValue)} · ${
         lowStock.length
       } con stock bajo`}
@@ -169,6 +170,7 @@ function InventarioPage() {
               })
             }
           >
+            <ArtworkInventory />
             <ArrowDownLeft className="size-4" />{" "}
             <span className="hidden sm:inline">Entrada / Salida</span>
           </Button>

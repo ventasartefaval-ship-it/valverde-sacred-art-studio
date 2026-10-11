@@ -13,6 +13,13 @@ export interface Photo {
   url: string;
 }
 export const PHOTO_CATEGORIES = [
+  "Referencia artística",
+  "Fotografía del espacio",
+  "Boceto inicial",
+  "Boceto definitivo",
+  "Evidencia de aprobación",
+  "Captura de WhatsApp",
+  "Avance de producción",
   "Referencia del cliente",
   "Boceto / diseño",
   "Referencia aprobada",

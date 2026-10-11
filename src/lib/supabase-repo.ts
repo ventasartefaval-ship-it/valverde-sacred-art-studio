@@ -161,6 +161,16 @@ export async function loadAll(): Promise<StoreData> {
       const project: Project = {
         id: r.id,
         code: s(r.code),
+        ...(r.sale_method ? { saleMethod: r.sale_method } : {}),
+        ...(r.project_kind ? { projectKind: r.project_kind } : {}),
+        ...(r.sketch_requirement
+          ? {
+              sketchRequirement: r.sketch_requirement,
+              sketchJustification: s(r.sketch_justification),
+            }
+          : {}),
+        ...(r.quality_checks ? { qualityChecks: r.quality_checks } : {}),
+        ...(r.critical_documents ? { criticalDocuments: r.critical_documents } : {}),
         clientId: s(r.client_id),
         quoteId: s(r.quote_id),
         dimensions: s(r.dimensions),
@@ -223,6 +233,7 @@ export async function loadAll(): Promise<StoreData> {
       return project;
     }),
     expenses: costs.map<Expense>((r) => ({
+      ...(r.production_step_id ? { productionStepId: r.production_step_id } : {}),
       scope: r.scope ?? "production",
       id: r.id,
       projectId: s(r.project_id),
@@ -298,6 +309,7 @@ export async function loadAll(): Promise<StoreData> {
     historicalCommissions: historicalCommissions.map(mapHistoricalCommission),
     commissionPayments: commissions.map(mapCommissionPayment),
     laborEntries: labor.map<LaborEntry>((r) => ({
+      ...(r.production_step_id ? { productionStepId: r.production_step_id } : {}),
       id: r.id,
       projectId: s(r.project_id),
       person: s(r.person),
@@ -344,6 +356,17 @@ export async function loadAll(): Promise<StoreData> {
       productionDays: n(r.production_days),
     })),
     productionSteps: steps.map<ProductionStep>((r) => ({
+      ...(r.progress_percent != null ? { progress: n(r.progress_percent) } : {}),
+      ...(r.start_date !== undefined
+        ? {
+            startDate: s(r.start_date),
+            description: s(r.description),
+            materials: s(r.materials),
+            estimatedCost: n(r.estimated_cost),
+            mandatory: !!r.mandatory,
+            definitive: !!r.definitive,
+          }
+        : {}),
       id: r.id,
       projectId: s(r.project_id),
       order: n(r.step_order),
@@ -440,6 +463,13 @@ const historyRows = (clients: Client[]) =>
   );
 
 const projectRow = (p: Project) => ({
+  ...(p.saleMethod !== undefined ? { sale_method: p.saleMethod || null } : {}),
+  ...(p.projectKind !== undefined ? { project_kind: p.projectKind } : {}),
+  ...(p.sketchRequirement !== undefined
+    ? { sketch_requirement: p.sketchRequirement, sketch_justification: p.sketchJustification ?? "" }
+    : {}),
+  ...(p.qualityChecks !== undefined ? { quality_checks: p.qualityChecks } : {}),
+  ...(p.criticalDocuments !== undefined ? { critical_documents: p.criticalDocuments } : {}),
   id: p.id,
   code: d(p.code),
   client_id: d(p.clientId),
@@ -539,6 +569,7 @@ const quoteRow = (q: Quote) => ({
 });
 
 const expenseRow = (e: Expense) => ({
+  ...(e.productionStepId !== undefined ? { production_step_id: d(e.productionStepId) } : {}),
   ...(e.scope === "operating" ? { scope: "operating" } : {}),
   id: e.id,
   project_id: d(e.projectId),
@@ -558,6 +589,7 @@ const expenseRow = (e: Expense) => ({
 });
 
 const laborRow = (l: LaborEntry) => ({
+  ...(l.productionStepId !== undefined ? { production_step_id: d(l.productionStepId) } : {}),
   id: l.id,
   project_id: d(l.projectId),
   person: l.person,
@@ -605,6 +637,13 @@ const movementRow = (m: InventoryMovement) => ({
 });
 
 const stepRow = (x: ProductionStep) => ({
+  ...(x.progress !== undefined ? { progress_percent: x.progress } : {}),
+  ...(x.startDate !== undefined ? { start_date: d(x.startDate) } : {}),
+  ...(x.description !== undefined ? { description: x.description } : {}),
+  ...(x.materials !== undefined ? { materials: x.materials } : {}),
+  ...(x.estimatedCost !== undefined ? { estimated_cost: x.estimatedCost } : {}),
+  ...(x.mandatory !== undefined ? { mandatory: x.mandatory } : {}),
+  ...(x.definitive !== undefined ? { definitive: x.definitive } : {}),
   id: x.id,
   project_id: x.projectId,
   step_order: x.order,

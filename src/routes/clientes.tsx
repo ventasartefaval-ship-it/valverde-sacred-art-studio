@@ -1,3 +1,4 @@
+import { ClientDossier } from "@/components/projects/ClientDossier";
 import { RecordTable } from "@/components/RecordTable";
 import { createFileRoute } from "@tanstack/react-router";
 import { MessageCircle, Pencil, Plus, Search, Trash2, History } from "lucide-react";
@@ -428,6 +429,7 @@ function ClientesPage() {
             <DialogTitle className="font-display text-2xl">Historial de contacto</DialogTitle>
             <DialogDescription>{currentHistory?.name}</DialogDescription>
           </DialogHeader>
+          {currentHistory && <ClientDossier clientId={currentHistory.id} />}
 
           <div className="space-y-3">
             <div className="grid gap-2 sm:grid-cols-[auto_minmax(0,1fr)]">

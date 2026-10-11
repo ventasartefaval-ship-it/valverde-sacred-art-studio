@@ -46,7 +46,7 @@ export function tallerEvidence(d: StoreData, today: string): Evidence[] {
       `project:${p.code || p.id}`,
       p.name,
       "Proyectos / Rentabilidad",
-      "/proyectos",
+      `/proyectos?proyecto=${encodeURIComponent(p.id)}`,
       `Código: ${p.code || p.id}\nMedidas o formato: ${p.dimensions || "Sin especificar"}\nObservaciones: ${p.notes || "No registradas"}\nEstado: ${p.status}\nPrecio registrado: ${currency(p.price)}\nSaldo por cobrar: ${currency(projectBalance(p))}\nEntrega: ${longDate(p.dueDate)}\nCosto calculado según Rentabilidad: ${currency(f.totalCost)}\nUtilidad calculada: ${currency(f.netProfit)}\nCosto estimado: ${p.estimatedCost == null ? "No registrado" : currency(p.estimatedCost)}\nEl cálculo actual incluye 12% de indirectos sobre materiales y mano de obra y comisiones generadas. Es la fórmula vigente de la aplicación, no una regla validada en Cerebro Valverde. Los costos pueden estar incompletos.`,
       `${p.code} ${d.clients.find((c) => c.id === p.clientId)?.name || ""}`,
     );
