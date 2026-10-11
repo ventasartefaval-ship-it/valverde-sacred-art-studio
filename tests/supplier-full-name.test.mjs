@@ -23,3 +23,8 @@ test('nombre completo distingue Javier Soldador de Javier sin unir cuentas',()=>
  d.suppliers.push({id:'c',name:'JAVIER SOLDADOR',company:''});
  assert.match(financialAnswer('Cuánto debo a Javier Soldador',d).text,/varias personas/);
 });
+test('pagos de cualquier proveedor agrupados y filtrados por proyecto',()=>{
+ const d={suppliers:[{id:'s',name:'Proveedor Uno',company:''}],projects:[{id:'p',name:'LETRERO INSTITUCIONAL ASILO SAN JOSE'},{id:'q',name:'OTRA OBRA'}],purchases:[{id:'a',supplierId:'s',projectId:'p',total:500,paid:200,concept:'trabajo'},{id:'b',supplierId:'s',projectId:'q',total:100,paid:100,concept:'trabajo'}],supplierPayments:[{id:'x',purchaseId:'a',amount:200,date:'2026-10-08',kind:'payment'},{id:'y',purchaseId:'b',amount:100,date:'2026-10-09',kind:'payment'}],laborEntries:[],expenses:[]};
+ const a=financialAnswer('Quiero ver todos los pagos realizados a Proveedor Uno por proyecto',d);assert.equal(a.kind,'records');assert.equal(a.sources[0].tables[0].rows.length,3);
+ const b=financialAnswer('Pagos realizados a Proveedor Uno por letrero institucional',d);assert.equal(b.kind,'records');assert.match(b.text,/200/);assert.doesNotMatch(b.text,/300/);
+});

@@ -23,7 +23,7 @@ const clean = (s: string) =>
     .trim();
 const tokens = (s: string) => clean(s).match(/[a-z0-9]+/g) ?? [];
 const filler = new Set(
-  "pagar con nombres saldos saldo cuentas hazme abonado abonos abone quienes consulta consultar realizados realizados proveedores hola por favor cuanto cuanta cuantos cuantas cual cuales se le les he hemos han ha a al de del el la los las en y me mi mis que es son un una dame dime saber quiero necesito puedes podria pagado pagados pagada pagadas pague pagamos pagaron pago pagos pagando dado debo debemos deuda deudas pendiente pendientes costo costos costo costado gasto gastos gaste gastado llevo llevamos mano obra acordado acordados total totales todos todas general produccion proyecto proyectos este ese esta esa desglosamelo desglosalo detalle lista listado muestra muestrame cuando fecha fechas desde hasta entre durante categoria etapa estado registrado registrados realizado realizados acumulado suma suman sale donde proveedores proveedor persona personas efectuado efectuados realizadas efectuadas los sin especificar nombre".split(
+  "ver agrupados agrupadas separados separadas desglosados desglosadas pagar con nombres saldos saldo cuentas hazme abonado abonos abone quienes consulta consultar realizados realizados proveedores hola por favor cuanto cuanta cuantos cuantas cual cuales se le les he hemos han ha a al de del el la los las en y me mi mis que es son un una dame dime saber quiero necesito puedes podria pagado pagados pagada pagadas pague pagamos pagaron pago pagos pagando dado debo debemos deuda deudas pendiente pendientes costo costos costo costado gasto gastos gaste gastado llevo llevamos mano obra acordado acordados total totales todos todas general produccion proyecto proyectos este ese esta esa desglosamelo desglosalo detalle lista listado muestra muestrame cuando fecha fechas desde hasta entre durante categoria etapa estado registrado registrados realizado realizados acumulado suma suman sale donde proveedores proveedor persona personas efectuado efectuados realizadas efectuadas los sin especificar nombre".split(
     " ",
   ),
 );
@@ -112,7 +112,8 @@ export function financialAnswer(
     );
     const partial = d.projects.filter((p) => {
       const words = projectWords(p.name);
-      return words.length > 0 && words.every((t) => questionWords.has(t));
+      const matched=words.filter(t=>questionWords.has(t));
+      return words.length > 0 && (matched.length === words.length || matched.length >= 2);
     });
     const projectMatches = exact.length ? exact : partial;
     if (projectMatches.length > 1)
@@ -291,6 +292,10 @@ export function financialAnswer(
               text: "",
               searchText: "",
               tables: [
+                ...(/por proyecto|por obra|en que proyectos/.test(original) && filters.metric==='paid' ? [{
+                  columns:['Proyecto','Total pagado'],
+                  rows:(()=>{const groups=new Map<string,number>();for(const r of result.rows)groups.set(r.project,(groups.get(r.project)||0)+Math.round(r.amount*100));return [...Array.from(groups,([name,cents])=>[name,money(cents/100)]),['TOTAL',money(result.total)]];})(),
+                }]:[]),
                 ...(combined && d.supplierPayments
                   ? [
                       {
