@@ -67,6 +67,11 @@ export function draftSale(text: string, today: string): SaleDraft {
   const advance=clean.match(/(?:anticipo|abono)(?:\s+(?:recibido|de|es))?\s*:?\s+(.+?)(?=[,;](?:\s|$)|$)/i);
   if(client)draft.client=client[1]!.trim();if(concept)draft.project=concept[1]!.trim();setAmount('amount',amount?.[1]);setAmount('advance',advance?.[1]);
   if(/sin anticipo|no (?:hubo|hay) anticipo/i.test(clean))draft.advance='0';
+  // Short dictation: "venta Sagrado Corazón 2000 abono 1000 encargo".
+  const short=clean.match(/\bventa\s+(?:de\s+)?(?:un(?:a)?\s+)?(.+?)\s+(?:por\s+)?\$?(\d[\d.,]*)(?:\s+d[oó]lares?)?(?=\s|$)/i);
+  if(short){if(!draft.project)draft.project=short[1]!.trim();if(!draft.amount)setAmount('amount',short[2]);}
+  const shortAdvance=clean.match(/\b(?:anticipo|abono)(?:\s+(?:recibido|de|es))?\s*:?\s*\$?(\d[\d.,]*)(?=\s|$)/i);
+  if(shortAdvance)setAmount('advance',shortAdvance[1]);
   return draft;
 }
 export function salesPeriod(text: string, today: string) {

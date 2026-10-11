@@ -155,7 +155,7 @@ export function SalesCommandDialog({
         {!isTarget&&!review&&<div className="space-y-2 rounded border p-3">
           <p>Cuéntame la venta completa o solo el dato que falta. Por ejemplo: «Concepto óleo del Sagrado Corazón, valor 1500, cliente José Pérez, anticipo 750».</p>
           <VoiceInput disabled={busy} onText={fillFromSpeech}/>
-          <label className="block">Datos dictados<Input value={dictation} onChange={e=>setDictation(e.target.value)}/></label>
+          <label className="block">Datos dictados<Input value={dictation} onChange={e=>fillFromSpeech(e.target.value)}/></label>
           <Button variant="outline" onClick={()=>fillFromSpeech(dictation)}>Usar estos datos</Button>
           <p>Datos pendientes: {[!draft.project&&'obra o concepto',!draft.amount&&'valor de venta',!draft.client&&'cliente',draft.advance===''&&'anticipo (o «sin anticipo»)',Number(draft.advance)>0&&!method&&'medio de pago',!workType&&'tipo de obra',!clientId&&!clientType&&'tipo de cliente'].filter(Boolean).join(', ')||'ninguno; revisa antes de confirmar'}.</p>
         </div>}
