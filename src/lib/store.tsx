@@ -90,7 +90,8 @@ interface StoreValue extends Data {
    * Devuelve el id comprobado en la base; lanza error si no se guardó.
    */
   recordCost: (
-    entry: { table: "cost_entries"; expense: Expense } | { table: "labor_entries"; labor: LaborEntry },
+    entry:
+      { table: "cost_entries"; expense: Expense } | { table: "labor_entries"; labor: LaborEntry },
   ) => Promise<string>;
   deleteLaborEntry: (id: string) => void;
   saveInventoryItem: (item: InventoryItem) => void;

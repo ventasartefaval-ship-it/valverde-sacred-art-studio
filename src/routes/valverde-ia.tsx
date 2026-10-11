@@ -34,6 +34,8 @@ import {
 } from "@/lib/store";
 
 import emblema from "@/assets/valverde-ia-emblema.png";
+import { CostDraftCard, type DraftState } from "@/components/valverde/CostDraftCard";
+import { guayaquilToday, parseCostIntent, type CostDraft } from "@/lib/valverde/cost-intent";
 
 export const Route = createFileRoute("/valverde-ia")({
   head: () => ({
@@ -58,6 +60,7 @@ interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   text: string;
+  draftId?: string;
 }
 
 const CHIPS = [
@@ -92,7 +95,61 @@ function ValverdeIA() {
     purchases,
     suppliers,
     productionSteps,
+    recordCost,
   } = useStore();
+  const [drafts, setDrafts] = useState<Record<string, DraftState>>({});
+  const patchDraft = (id: string, patch: Partial<DraftState>) =>
+    setDrafts((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
+  const confirmDraft = async (id: string) => {
+    const st = drafts[id];
+    if (!st || st.status === "saving" || st.status === "saved") return;
+    patchDraft(id, { status: "saving", error: undefined });
+    const d: CostDraft = st.draft;
+    try {
+      const savedId =
+        d.kind === "mano_obra"
+          ? await recordCost({
+              table: "labor_entries",
+              labor: {
+                id: d.id,
+                projectId: d.projectId,
+                person: d.person,
+                role: d.role || "Otros",
+                stage: "D. Mano de obra",
+                date: d.date,
+                quantity: 1,
+                unit: "Jornada",
+                rate: d.amount,
+                amount: d.amount,
+                notes: `${d.concept} · registrado con Valverde IA`,
+              },
+            })
+          : await recordCost({
+              table: "cost_entries",
+              expense: {
+                id: d.id,
+                projectId: d.kind === "operativo" ? "" : d.projectId,
+                date: d.date,
+                stage: d.kind === "operativo" ? "F. Otros" : d.stage || "F. Otros",
+                category:
+                  d.kind === "operativo" ? d.category : d.stage ? d.stage.slice(3) : "Otros",
+                concept: d.concept,
+                quantity: 1,
+                unit: "Unidad",
+                unitCost: d.amount,
+                amount: d.amount,
+                supplier: d.person,
+                notes:
+                  d.kind === "operativo"
+                    ? "Gasto operativo · registrado con Valverde IA"
+                    : "Registrado con Valverde IA",
+              },
+            });
+      patchDraft(id, { status: "saved", savedId });
+    } catch (err) {
+      patchDraft(id, { status: "error", error: err instanceof Error ? err.message : String(err) });
+    }
+  };
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [status, setStatus] = useState<"ready" | "submitted">("ready");
@@ -165,11 +222,17 @@ function ValverdeIA() {
         ].join("\n");
       }
 
-      if (q.includes("etapa") || q.includes("avance de producción") || q.includes("orden de trabajo")) {
+      if (
+        q.includes("etapa") ||
+        q.includes("avance de producción") ||
+        q.includes("orden de trabajo")
+      ) {
         const active = projects.filter((p) => p.status !== "Entregado");
         const lines = active.map((p) => {
           const steps = projectSteps(productionSteps, p.id);
-          const current = steps.find((s) => s.status === "En proceso") ?? steps.find((s) => s.status === "Pendiente");
+          const current =
+            steps.find((s) => s.status === "En proceso") ??
+            steps.find((s) => s.status === "Pendiente");
           const progress = stepsProgress(productionSteps, p.id);
           return `- ${p.code ?? p.id} · ${p.name}: ${
             progress === null ? "sin etapas registradas" : `${progress}% de avance`
@@ -230,7 +293,7 @@ function ValverdeIA() {
         ].join("\n");
       }
 
-      if (q.includes("estimado") || q.includes("presupuest") && q.includes("real")) {
+      if (q.includes("estimado") || (q.includes("presupuest") && q.includes("real"))) {
         const rows = projects
           .map((p) => projectFinance(p, expenses, molds, laborEntries, sellers))
           .filter((r) => r.estimatedCost > 0);
@@ -266,7 +329,6 @@ function ValverdeIA() {
         ].join("\n");
       }
 
-
       if (q.includes("copia") || (q.includes("molde") && !q.includes("cuesta producir"))) {
         return [
           "Costo amortizado por copia de cada molde del taller:",
@@ -300,7 +362,12 @@ function ValverdeIA() {
         ].join("\n");
       }
 
-      if (q.includes("resina") || q.includes("galon") || q.includes("galón") || q.includes("promedio de material")) {
+      if (
+        q.includes("resina") ||
+        q.includes("galon") ||
+        q.includes("galón") ||
+        q.includes("promedio de material")
+      ) {
         const lines = techSheets.flatMap((t) =>
           t.items
             .filter((i) => i.material.toLowerCase().includes("resina"))
@@ -357,7 +424,12 @@ function ValverdeIA() {
         ].join("\n");
       }
 
-      if (q.includes("cobro") || q.includes("cobrar") || q.includes("saldo") || q.includes("pendiente por")) {
+      if (
+        q.includes("cobro") ||
+        q.includes("cobrar") ||
+        q.includes("saldo") ||
+        q.includes("pendiente por")
+      ) {
         const pend = projects.filter((p) => projectBalance(p) > 0);
         const total = pend.reduce((s, p) => s + projectBalance(p), 0);
         return [
@@ -394,7 +466,12 @@ function ValverdeIA() {
         ].join("\n");
       }
 
-      if (q.includes("seguimiento") || q.includes("contactar") || q.includes("cliente") || q.includes("hoy")) {
+      if (
+        q.includes("seguimiento") ||
+        q.includes("contactar") ||
+        q.includes("cliente") ||
+        q.includes("hoy")
+      ) {
         const list = clients.filter((c) => c.nextFollowUp <= today);
         if (list.length === 0)
           return "Hoy no tiene seguimientos pendientes. El próximo contacto sugerido aparece en la ficha de cada cliente.";
@@ -439,7 +516,6 @@ function ValverdeIA() {
     ],
   );
 
-
   const send = useCallback(
     (text: string) => {
       const clean = text.trim();
@@ -447,6 +523,39 @@ function ValverdeIA() {
       const userMsg: ChatMessage = { id: `u-${Date.now()}`, role: "user", text: clean };
       setMessages((prev) => [...prev, userMsg]);
       setInput("");
+      const pendingOpen = Object.values(drafts).some(
+        (x) => x.status === "pending" || x.status === "error",
+      );
+      const intent = parseCostIntent(clean, {
+        projects,
+        knownPeople: [...suppliers.map((x) => x.name), ...laborEntries.map((l) => l.person)].filter(
+          Boolean,
+        ),
+        today: guayaquilToday(),
+      });
+      if (intent.kind !== "none" || pendingOpen) {
+        let reply = "";
+        let draftId: string | undefined;
+        if (intent.kind === "draft") {
+          draftId = crypto.randomUUID();
+          const id = draftId;
+          setDrafts((prev) => ({
+            ...prev,
+            [id]: { draft: { ...intent.draft, id }, notes: intent.notes, status: "pending" },
+          }));
+          reply =
+            "Preparé esta ficha. Revísela y pulse **Confirmar registro** para guardarla; nada se guarda hasta entonces.";
+        } else if (intent.kind === "none") {
+          reply =
+            "Tiene una ficha pendiente. Para guardarla use el botón **Confirmar registro**; escribir «sí» no guarda nada.";
+        } else reply = intent.message;
+        setMessages((prev) => [
+          ...prev,
+          { id: `a-${Date.now()}`, role: "assistant", text: reply, draftId },
+        ]);
+        focusInput();
+        return;
+      }
       setStatus("submitted");
       window.setTimeout(() => {
         setMessages((prev) => [
@@ -457,7 +566,7 @@ function ValverdeIA() {
         focusInput();
       }, 900);
     },
-    [answer, focusInput],
+    [answer, focusInput, drafts, projects, suppliers, laborEntries],
   );
 
   return (
@@ -487,6 +596,21 @@ function ValverdeIA() {
               <Message from={m.role} key={m.id}>
                 <MessageContent>
                   <MessageResponse>{m.text}</MessageResponse>
+                  {m.draftId && drafts[m.draftId] && (
+                    <CostDraftCard
+                      state={drafts[m.draftId]}
+                      projects={projects}
+                      onChange={(d) =>
+                        patchDraft(m.draftId as string, {
+                          draft: d,
+                          status:
+                            drafts[m.draftId as string].status === "error" ? "error" : "pending",
+                        })
+                      }
+                      onConfirm={() => confirmDraft(m.draftId as string)}
+                      onCancel={() => patchDraft(m.draftId as string, { status: "cancelled" })}
+                    />
+                  )}
                 </MessageContent>
               </Message>
             ))}

@@ -6,11 +6,7 @@
  * Nunca inventa datos: lo que no se dice o no se resuelve sin ambigüedad queda vacío
  * y se pide precisión. Nunca guarda: solo propone una ficha para confirmar.
  */
-import {
-  GENERAL_CATEGORIES,
-  type LaborRole,
-  type ProductionStage,
-} from "@/lib/types";
+import { GENERAL_CATEGORIES, type LaborRole, type ProductionStage } from "@/lib/types";
 
 export type CostKind = "produccion" | "mano_obra" | "operativo";
 
@@ -82,7 +78,8 @@ const ACTIVITIES: { re: RegExp; stage: ProductionStage; role: LaborRole }[] = [
   { re: /\b(transport|flete|envio)/, stage: "E. Transporte", role: "Otros" },
 ];
 
-const WORK_VERB = /\b(lij|pint|policrom|acabad|patin|dorad|fundi|vaciad|desmold|model|instala|ayudant|jornada|trabajo)/;
+const WORK_VERB =
+  /\b(lij|pint|policrom|acabad|patin|dorad|fundi|vaciad|desmold|model|instala|ayudant|jornada|trabajo)/;
 
 function parseAmount(t: string): number | null {
   const m =
@@ -139,9 +136,7 @@ function extractConcept(t: string): string {
     /\b(?:por|en|de)\s+(?!\d)([a-z][a-z\s]*?)(?=\s+(?:de la|del|de el|para|a |el dia|hoy|ayer)\b|$)/,
   );
   if (!m) return "";
-  const c = m[1]
-    .replace(/\b(dolares|dolar|usd|costo|gasto|operativo)\b/g, "")
-    .trim();
+  const c = m[1].replace(/\b(dolares|dolar|usd|costo|gasto|operativo)\b/g, "").trim();
   if (!c || /^(produccion|mano de obra)$/.test(c)) return "";
   return c.charAt(0).toUpperCase() + c.slice(1);
 }
@@ -193,7 +188,13 @@ export function parseCostIntent(original: string, ctx: IntentContext): IntentRes
         .map((p) => `- ${p?.code ? `${p.code} · ` : ""}${p?.name}`);
       return {
         kind: "clarify",
-        message: ["Encontré varias obras que coinciden. ¿A cuál corresponde?", "", ...names, "", "No he guardado nada."].join("\n"),
+        message: [
+          "Encontré varias obras que coinciden. ¿A cuál corresponde?",
+          "",
+          ...names,
+          "",
+          "No he guardado nada.",
+        ].join("\n"),
       };
     }
     if (ids.length === 1) projectId = ids[0];

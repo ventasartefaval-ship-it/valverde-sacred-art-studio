@@ -70,7 +70,10 @@ export function CostDraftCard({ state, projects, onChange, onConfirm, onCancel }
   );
 
   return (
-    <div className="w-full rounded-sm border border-gold/50 bg-card p-4" aria-label="Ficha previa de registro">
+    <div
+      className="w-full rounded-sm border border-gold/50 bg-card p-4"
+      aria-label="Ficha previa de registro"
+    >
       <p className="tracking-brand text-[0.65rem] text-gold">Ficha previa · por confirmar</p>
 
       {!editing ? (
@@ -80,7 +83,8 @@ export function CostDraftCard({ state, projects, onChange, onConfirm, onCancel }
           {row("Concepto", d.concept)}
           {row("Fecha", longDate(d.date))}
           {row(d.kind === "mano_obra" ? "Persona" : "Proveedor / persona", d.person)}
-          {d.kind !== "operativo" && row("Obra", project ? `${project.code ?? ""} ${project.name}`.trim() : "")}
+          {d.kind !== "operativo" &&
+            row("Obra", project ? `${project.code ?? ""} ${project.name}`.trim() : "")}
           {d.kind === "produccion" && row("Etapa", d.stage)}
           {d.kind === "mano_obra" && row("Tipo de trabajo", d.role)}
           {d.kind === "operativo" && row("Categoría", d.category)}
@@ -90,10 +94,14 @@ export function CostDraftCard({ state, projects, onChange, onConfirm, onCancel }
           <div className="space-y-1">
             <Label>Tipo</Label>
             <Select value={d.kind} onValueChange={(v) => set({ kind: v as CostKind })}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
                 {(Object.keys(COST_KIND_LABEL) as CostKind[]).map((k) => (
-                  <SelectItem key={k} value={k}>{COST_KIND_LABEL[k]}</SelectItem>
+                  <SelectItem key={k} value={k}>
+                    {COST_KIND_LABEL[k]}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -124,10 +132,14 @@ export function CostDraftCard({ state, projects, onChange, onConfirm, onCancel }
             <div className="space-y-1">
               <Label>Obra</Label>
               <Select value={d.projectId} onValueChange={(v) => set({ projectId: v })}>
-                <SelectTrigger><SelectValue placeholder="Seleccione la obra" /></SelectTrigger>
+                <SelectTrigger>
+                  <SelectValue placeholder="Seleccione la obra" />
+                </SelectTrigger>
                 <SelectContent>
                   {projects.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>{`${p.code ?? ""} ${p.name}`.trim()}</SelectItem>
+                    <SelectItem key={p.id} value={p.id}>
+                      {`${p.code ?? ""} ${p.name}`.trim()}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -137,9 +149,15 @@ export function CostDraftCard({ state, projects, onChange, onConfirm, onCancel }
             <div className="space-y-1">
               <Label>Etapa</Label>
               <Select value={d.stage} onValueChange={(v) => set({ stage: v as ProductionStage })}>
-                <SelectTrigger><SelectValue placeholder="Seleccione la etapa" /></SelectTrigger>
+                <SelectTrigger>
+                  <SelectValue placeholder="Seleccione la etapa" />
+                </SelectTrigger>
                 <SelectContent>
-                  {PRODUCTION_STAGES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                  {PRODUCTION_STAGES.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {s}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -148,9 +166,15 @@ export function CostDraftCard({ state, projects, onChange, onConfirm, onCancel }
             <div className="space-y-1">
               <Label>Tipo de trabajo</Label>
               <Select value={d.role} onValueChange={(v) => set({ role: v as LaborRole })}>
-                <SelectTrigger><SelectValue placeholder="Seleccione" /></SelectTrigger>
+                <SelectTrigger>
+                  <SelectValue placeholder="Seleccione" />
+                </SelectTrigger>
                 <SelectContent>
-                  {LABOR_ROLES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                  {LABOR_ROLES.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {s}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -159,9 +183,15 @@ export function CostDraftCard({ state, projects, onChange, onConfirm, onCancel }
             <div className="space-y-1">
               <Label>Categoría</Label>
               <Select value={d.category} onValueChange={(v) => set({ category: v })}>
-                <SelectTrigger><SelectValue placeholder="Seleccione" /></SelectTrigger>
+                <SelectTrigger>
+                  <SelectValue placeholder="Seleccione" />
+                </SelectTrigger>
                 <SelectContent>
-                  {GENERAL_CATEGORIES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                  {GENERAL_CATEGORIES.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {s}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -170,8 +200,12 @@ export function CostDraftCard({ state, projects, onChange, onConfirm, onCancel }
       )}
 
       <ul className="mt-3 space-y-1 text-xs text-muted-foreground">
-        <li>Registrar un costo no registra un pago. Este registro no crea cuenta por pagar ni abono.</li>
-        {state.notes.map((n) => <li key={n}>{n}</li>)}
+        <li>
+          Registrar un costo no registra un pago. Este registro no crea cuenta por pagar ni abono.
+        </li>
+        {state.notes.map((n) => (
+          <li key={n}>{n}</li>
+        ))}
         {missing.length > 0 && !closed && (
           <li className="text-destructive">Falta completar: {missing.join(", ")}. Use Editar.</li>
         )}
@@ -186,14 +220,29 @@ export function CostDraftCard({ state, projects, onChange, onConfirm, onCancel }
           <span className="font-mono text-xs">{state.savedId}</span>
         </p>
       )}
-      {status === "cancelled" && <p className="mt-3 text-sm text-muted-foreground">Registro cancelado. No se guardó nada.</p>}
+      {status === "cancelled" && (
+        <p className="mt-3 text-sm text-muted-foreground">Registro cancelado. No se guardó nada.</p>
+      )}
 
       {!closed && (
         <div className="mt-4 flex flex-wrap gap-2">
-          <Button size="sm" onClick={() => void confirm()} disabled={status === "saving" || missing.length > 0}>
-            {status === "saving" ? "Guardando…" : status === "error" ? "Reintentar registro" : "Confirmar registro"}
+          <Button
+            size="sm"
+            onClick={() => void confirm()}
+            disabled={status === "saving" || missing.length > 0}
+          >
+            {status === "saving"
+              ? "Guardando…"
+              : status === "error"
+                ? "Reintentar registro"
+                : "Confirmar registro"}
           </Button>
-          <Button size="sm" variant="outline" disabled={status === "saving"} onClick={() => setEditing(!editing)}>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={status === "saving"}
+            onClick={() => setEditing(!editing)}
+          >
             {editing ? "Ver ficha" : "Editar"}
           </Button>
           <Button size="sm" variant="ghost" disabled={status === "saving"} onClick={onCancel}>
