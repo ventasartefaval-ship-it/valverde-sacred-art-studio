@@ -1,8 +1,3 @@
-import { SupplierCorrection } from "@/components/SupplierCorrection";
-import { SupplierPaymentHistory } from "@/components/SupplierPaymentHistory";
-import { recordSupplierPayment } from "@/lib/supplier-payments";
-import { localToday } from "@/lib/valverde/financial-query";
-import { RecordTable } from "@/components/RecordTable";
 import { createFileRoute } from "@tanstack/react-router";
 import { Pencil, Plus, Trash2, Truck } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -71,7 +66,6 @@ export const Route = createFileRoute("/proveedores")({
 });
 
 const statusTone: Record<PurchaseStatus, string> = {
-  Anulada: "border-muted bg-muted text-muted-foreground",
   Pendiente: "border-destructive/40 bg-destructive/10 text-destructive",
   "Pago parcial": "border-accent/60 bg-accent/10 text-accent-foreground",
   Pagado: "border-emerald-700/40 bg-emerald-700/10 text-emerald-800",
@@ -109,21 +103,15 @@ function ProveedoresPage() {
     deleteSupplier,
     savePurchase,
     deletePurchase,
-    refresh,
   } = useStore();
 
-  const [paymentAccount, setPaymentAccount] = useState<Purchase | null>(null);
-  const [paymentAmount, setPaymentAmount] = useState("");
-  const [paymentDate, setPaymentDate] = useState(localToday());
-  const [paymentNote, setPaymentNote] = useState("");
-  const [paying, setPaying] = useState(false);
   const [supplier, setSupplier] = useState<Supplier | null>(null);
   const [purchase, setPurchase] = useState<Purchase | null>(null);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"todas" | PurchaseStatus>("todas");
 
   const supplierName = (id: string) =>
-    suppliers.find((s) => s.id === id)?.company || suppliers.find((s) => s.id === id)?.name || "—";
+    suppliers.find((s) => s.id === id)?.company ?? suppliers.find((s) => s.id === id)?.name ?? "—";
   const projectName = (id: string) =>
     id ? (projects.find((p) => p.id === id)?.name ?? "Compra general") : "Compra general";
 
@@ -167,11 +155,7 @@ function ProveedoresPage() {
       toast.error("Indique el concepto y un total mayor a cero");
       return;
     }
-    if (purchase.total < purchase.paid) {
-      toast.error("El total no puede ser menor a los abonos registrados");
-      return;
-    }
-    savePurchase(purchase);
+    savePurchase({ ...purchase, paid: Math.min(purchase.paid, purchase.total) });
     setPurchase(null);
     toast.success("Compra registrada");
   };
@@ -182,7 +166,6 @@ function ProveedoresPage() {
       subtitle={`${suppliers.length} proveedores · saldo por pagar ${currency(payable)} · ${overdue.length} compras vencidas`}
     >
       <div className="space-y-6">
-        <SupplierPaymentHistory revision={purchases} />
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => setSupplier(emptySupplier())}>
             <Plus className="mr-2 h-4 w-4" /> Proveedor
@@ -193,26 +176,10 @@ function ProveedoresPage() {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Stat
-            label="Cuentas por pagar"
-            value={currency(payable)}
-            hint="Saldo vigente a proveedores"
-          />
-          <Stat
-            label="Compras vencidas"
-            value={String(overdue.length)}
-            hint="Saldos fuera de plazo"
-          />
-          <Stat
-            label="Total comprado"
-            value={currency(totalPurchases)}
-            hint="Histórico de compras"
-          />
-          <Stat
-            label="Pagado a proveedores"
-            value={currency(totalPaid)}
-            hint="Salida real de dinero"
-          />
+          <Stat label="Cuentas por pagar" value={currency(payable)} hint="Saldo vigente a proveedores" />
+          <Stat label="Compras vencidas" value={String(overdue.length)} hint="Saldos fuera de plazo" />
+          <Stat label="Total comprado" value={currency(totalPurchases)} hint="Histórico de compras" />
+          <Stat label="Pagado a proveedores" value={currency(totalPaid)} hint="Salida real de dinero" />
         </div>
 
         <Card>
@@ -225,10 +192,7 @@ function ProveedoresPage() {
                 placeholder="Buscar por código, concepto u obra"
                 className="sm:w-72"
               />
-              <Select
-                value={statusFilter}
-                onValueChange={(v) => setStatusFilter(v as typeof statusFilter)}
-              >
+              <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as typeof statusFilter)}>
                 <SelectTrigger className="sm:w-44">
                   <SelectValue />
                 </SelectTrigger>
@@ -237,7 +201,6 @@ function ProveedoresPage() {
                   <SelectItem value="Pendiente">Pendiente</SelectItem>
                   <SelectItem value="Pago parcial">Pago parcial</SelectItem>
                   <SelectItem value="Pagado">Pagado</SelectItem>
-                  <SelectItem value="Anulada">Anulada</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -265,14 +228,7 @@ function ProveedoresPage() {
                       {c.code}
                     </TableCell>
                     <TableCell>{supplierName(c.supplierId)}</TableCell>
-                    <TableCell className="max-w-[16rem]">
-                      {c.concept}
-                      {(c.sourceCostId || c.sourceLaborId) && (
-                        <p className="text-xs text-muted-foreground">
-                          Vinculada a costo · automática
-                        </p>
-                      )}
-                    </TableCell>
+                    <TableCell className="max-w-[16rem]">{c.concept}</TableCell>
                     <TableCell>{projectName(c.projectId)}</TableCell>
                     <TableCell className="text-right">{currency(c.total)}</TableCell>
                     <TableCell className="text-right">{currency(c.paid)}</TableCell>
@@ -289,28 +245,19 @@ function ProveedoresPage() {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={!!c.cancelledAt || c.paid >= c.total || !c.supplierId}
-                          onClick={() => {
-                            setPaymentAccount(c);
-                            setPaymentAmount("");
-                            setPaymentDate(localToday());
-                            setPaymentNote("");
-                          }}
-                        >
-                          Registrar abono
+                        <Button size="icon" variant="ghost" onClick={() => setPurchase(c)}>
+                          <Pencil className="h-4 w-4" />
                         </Button>
                         <Button
                           size="icon"
                           variant="ghost"
-                          disabled={!!c.cancelledAt}
-                          onClick={() => setPurchase(c)}
+                          onClick={() => {
+                            deletePurchase(c.id);
+                            toast.success("Compra eliminada");
+                          }}
                         >
-                          <Pencil className="h-4 w-4" />
+                          <Trash2 className="h-4 w-4" />
                         </Button>
-                        <SupplierCorrection account={c} />
                       </div>
                     </TableCell>
                   </TableRow>
@@ -333,22 +280,8 @@ function ProveedoresPage() {
               <Truck className="h-4 w-4 text-accent" /> Proveedores
             </CardTitle>
           </CardHeader>
-          <RecordTable
-            label="Proveedores"
-            rows={suppliers}
-            rowKey={(s) => s.id}
-            columns={[
-              { title: "Proveedor", value: (s) => s.company || s.name },
-              { title: "Contacto", value: (s) => s.name },
-              { title: "Teléfono", value: (s) => s.phone },
-              { title: "Suministros", value: (s) => s.supplies },
-              {
-                title: "Saldo pendiente",
-                value: (s) =>
-                  currency(accountsPayable(purchases.filter((c) => c.supplierId === s.id))),
-              },
-            ]}
-            renderDetails={(s) => {
+          <CardContent className="grid gap-4 md:grid-cols-2">
+            {suppliers.map((s) => {
               const own = purchases.filter((c) => c.supplierId === s.id);
               const balance = accountsPayable(own);
               return (
@@ -386,86 +319,11 @@ function ProveedoresPage() {
                   </p>
                 </div>
               );
-            }}
-          />
+            })}
+          </CardContent>
         </Card>
       </div>
 
-      <Dialog
-        open={!!paymentAccount}
-        onOpenChange={(open) => {
-          if (!open && !paying) setPaymentAccount(null);
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Registrar abono realizado</DialogTitle>
-            <DialogDescription>
-              Registra el monto y la fecha real del pago. El abono descuenta el saldo una sola vez.
-            </DialogDescription>
-          </DialogHeader>
-          <p>
-            {paymentAccount?.concept} · Saldo{" "}
-            {currency(paymentAccount ? purchaseBalance(paymentAccount) : 0)}
-          </p>
-          <Field label="Monto del abono">
-            <Input
-              type="number"
-              min="0.01"
-              step="0.01"
-              value={paymentAmount}
-              onChange={(e) => setPaymentAmount(e.target.value)}
-              disabled={paying}
-            />
-          </Field>
-          <Field label="Fecha real del pago">
-            <Input
-              type="date"
-              value={paymentDate}
-              onChange={(e) => setPaymentDate(e.target.value)}
-              disabled={paying}
-            />
-          </Field>
-          <Field label="Observaciones">
-            <Input
-              value={paymentNote}
-              onChange={(e) => setPaymentNote(e.target.value)}
-              disabled={paying}
-            />
-          </Field>
-          <DialogFooter>
-            <Button
-              disabled={paying || !paymentDate || !(Number(paymentAmount) > 0)}
-              onClick={async () => {
-                if (!paymentAccount || paying) return;
-                if (!paymentAccount.supplierId) {
-                  toast.error("Seleccione el proveedor de esta cuenta antes de registrar el abono");
-                  return;
-                }
-                setPaying(true);
-                try {
-                  await recordSupplierPayment(
-                    paymentAccount.id,
-                    Number(paymentAmount),
-                    paymentDate,
-                    paymentNote,
-                    paymentAccount.paid,
-                  );
-                  setPaymentAccount(null);
-                  toast.success("Abono registrado correctamente");
-                  await refresh();
-                } catch (e) {
-                  toast.error(e instanceof Error ? e.message : "No se pudo registrar el abono");
-                } finally {
-                  setPaying(false);
-                }
-              }}
-            >
-              {paying ? "Guardando…" : "Guardar abono"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
       {/* Proveedor */}
       <Dialog open={!!supplier} onOpenChange={(open) => !open && setSupplier(null)}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
@@ -531,7 +389,6 @@ function ProveedoresPage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Proveedor">
                 <Select
-                  disabled={!!(purchase.sourceCostId || purchase.sourceLaborId)}
                   value={purchase.supplierId}
                   onValueChange={(v) => setPurchase({ ...purchase, supplierId: v })}
                 >
@@ -549,7 +406,6 @@ function ProveedoresPage() {
               </Field>
               <Field label="Obra asociada">
                 <Select
-                  disabled={!!(purchase.sourceCostId || purchase.sourceLaborId)}
                   value={purchase.projectId || "ninguna"}
                   onValueChange={(v) =>
                     setPurchase({ ...purchase, projectId: v === "ninguna" ? "" : v })
@@ -570,7 +426,6 @@ function ProveedoresPage() {
               </Field>
               <Field label="Concepto" className="sm:col-span-2">
                 <Input
-                  disabled={!!(purchase.sourceCostId || purchase.sourceLaborId)}
                   value={purchase.concept}
                   onChange={(e) => setPurchase({ ...purchase, concept: e.target.value })}
                 />
@@ -578,7 +433,6 @@ function ProveedoresPage() {
               <Field label="Fecha">
                 <Input
                   type="date"
-                  disabled={!!(purchase.sourceCostId || purchase.sourceLaborId)}
                   value={purchase.date}
                   onChange={(e) => setPurchase({ ...purchase, date: e.target.value })}
                 />
@@ -594,13 +448,17 @@ function ProveedoresPage() {
                 <Input
                   type="number"
                   min={0}
-                  disabled={!!(purchase.sourceCostId || purchase.sourceLaborId)}
                   value={purchase.total}
                   onChange={(e) => setPurchase({ ...purchase, total: Number(e.target.value) })}
                 />
               </Field>
               <Field label="Valor pagado (USD)">
-                <Input type="number" min={0} value={purchase.paid} readOnly />
+                <Input
+                  type="number"
+                  min={0}
+                  value={purchase.paid}
+                  onChange={(e) => setPurchase({ ...purchase, paid: Number(e.target.value) })}
+                />
               </Field>
               <Field label="Observaciones" className="sm:col-span-2">
                 <Textarea
@@ -610,7 +468,6 @@ function ProveedoresPage() {
                 />
               </Field>
               <p className="sm:col-span-2 text-sm text-muted-foreground">
-                El total pagado se actualiza desde «Registrar abono», con proveedor y fecha real.
                 Saldo pendiente: {currency(Math.max(purchase.total - purchase.paid, 0))} · estado{" "}
                 {purchaseStatus(purchase)}
               </p>

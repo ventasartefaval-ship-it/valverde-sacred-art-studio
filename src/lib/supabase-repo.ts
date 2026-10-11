@@ -11,7 +11,6 @@ import type {
   ArtModel,
   Client,
   CommissionPayment,
-  HistoricalCommission,
   ContactLogEntry,
   DeliveryRecord,
   Expense,
@@ -38,8 +37,6 @@ const s = (v: string | null | undefined) => v ?? "";
 const n = (v: number | null | undefined) => Number(v ?? 0);
 
 export interface StoreData {
-  supplierPayments?: import("./supplier-payments").SupplierPayment[];
-  supplierPaymentsError?: string;
   clients: Client[];
   projects: Project[];
   expenses: Expense[];
@@ -48,7 +45,6 @@ export interface StoreData {
   techSheets: TechSheet[];
   sellers: Seller[];
   commissionPayments: CommissionPayment[];
-  historicalCommissions: HistoricalCommission[];
   laborEntries: LaborEntry[];
   inventory: InventoryItem[];
   movements: InventoryMovement[];
@@ -67,7 +63,6 @@ export const emptyData: StoreData = {
   techSheets: [],
   sellers: [],
   commissionPayments: [],
-  historicalCommissions: [],
   laborEntries: [],
   inventory: [],
   movements: [],
@@ -99,7 +94,6 @@ export async function loadAll(): Promise<StoreData> {
     costs,
     labor,
     commissions,
-    historicalCommissions,
     materials,
     movements,
     molds,
@@ -120,7 +114,6 @@ export async function loadAll(): Promise<StoreData> {
     all("cost_entries"),
     all("labor_entries"),
     all("commission_payments"),
-    all("historical_commissions"),
     all("materials"),
     all("inventory_movements"),
     all("molds"),
@@ -161,21 +154,8 @@ export async function loadAll(): Promise<StoreData> {
       const project: Project = {
         id: r.id,
         code: s(r.code),
-        ...(r.sale_method ? { saleMethod: r.sale_method } : {}),
-        ...(r.project_kind ? { projectKind: r.project_kind } : {}),
-        ...(r.sketch_requirement
-          ? {
-              sketchRequirement: r.sketch_requirement,
-              sketchJustification: s(r.sketch_justification),
-            }
-          : {}),
-        ...(r.quality_checks ? { qualityChecks: r.quality_checks } : {}),
-        ...(r.critical_documents ? { criticalDocuments: r.critical_documents } : {}),
         clientId: s(r.client_id),
         quoteId: s(r.quote_id),
-        dimensions: s(r.dimensions),
-        salesOrigin: r.sales_origin ?? "Sin especificar",
-        salesOriginDetail: s(r.sales_origin_detail),
         sellerId: s(r.seller_id),
         moldId: s(r.mold_id),
         name: r.name,
@@ -184,12 +164,11 @@ export async function loadAll(): Promise<StoreData> {
         price: n(r.price),
         advance: n(r.advance),
         startDate: s(r.start_date),
-        dueDate: s(r.promised_date) || s(r.due_date),
-        promisedDate: s(r.promised_date) || s(r.due_date),
+        dueDate: s(r.due_date),
+        promisedDate: s(r.promised_date),
         status: r.status,
         phase: r.phase,
         commissionRate: n(r.commission_rate),
-        commissionBasis: r.commission_basis === "profit" ? "profit" : "collections",
         estimatedCost: n(r.estimated_cost),
         notes: s(r.notes),
         payments: payments
@@ -233,8 +212,6 @@ export async function loadAll(): Promise<StoreData> {
       return project;
     }),
     expenses: costs.map<Expense>((r) => ({
-      ...(r.production_step_id ? { productionStepId: r.production_step_id } : {}),
-      scope: r.scope ?? "production",
       id: r.id,
       projectId: s(r.project_id),
       date: s(r.date),
@@ -256,9 +233,6 @@ export async function loadAll(): Promise<StoreData> {
       code: s(r.code),
       clientId: s(r.client_id),
       sellerId: s(r.seller_id),
-      salesOrigin: r.sales_origin ?? "Sin especificar",
-      salesOriginDetail: s(r.sales_origin_detail),
-      dimensions: s(r.dimensions),
       workName: r.work_name,
       workType: r.work_type,
       description: s(r.description),
@@ -306,10 +280,16 @@ export async function loadAll(): Promise<StoreData> {
       phone: s(r.phone),
       notes: s(r.notes),
     })),
-    historicalCommissions: historicalCommissions.map(mapHistoricalCommission),
-    commissionPayments: commissions.map(mapCommissionPayment),
+    commissionPayments: commissions.map<CommissionPayment>((r) => ({
+      id: r.id,
+      sellerId: s(r.seller_id),
+      projectId: s(r.project_id),
+      date: s(r.date),
+      amount: n(r.amount),
+      method: r.method,
+      note: s(r.note),
+    })),
     laborEntries: labor.map<LaborEntry>((r) => ({
-      ...(r.production_step_id ? { productionStepId: r.production_step_id } : {}),
       id: r.id,
       projectId: s(r.project_id),
       person: s(r.person),
@@ -356,17 +336,6 @@ export async function loadAll(): Promise<StoreData> {
       productionDays: n(r.production_days),
     })),
     productionSteps: steps.map<ProductionStep>((r) => ({
-      ...(r.progress_percent != null ? { progress: n(r.progress_percent) } : {}),
-      ...(r.start_date !== undefined
-        ? {
-            startDate: s(r.start_date),
-            description: s(r.description),
-            materials: s(r.materials),
-            estimatedCost: n(r.estimated_cost),
-            mandatory: !!r.mandatory,
-            definitive: !!r.definitive,
-          }
-        : {}),
       id: r.id,
       projectId: s(r.project_id),
       order: n(r.step_order),
@@ -387,10 +356,6 @@ export async function loadAll(): Promise<StoreData> {
       notes: s(r.notes),
     })),
     purchases: purchases.map<Purchase>((r) => ({
-      cancelledAt: s(r.cancelled_at),
-      cancellationReason: s(r.cancellation_reason),
-      sourceCostId: s(r.source_cost_id),
-      sourceLaborId: s(r.source_labor_id),
       id: r.id,
       code: s(r.code),
       supplierId: s(r.supplier_id),
@@ -463,20 +428,10 @@ const historyRows = (clients: Client[]) =>
   );
 
 const projectRow = (p: Project) => ({
-  ...(p.saleMethod !== undefined ? { sale_method: p.saleMethod || null } : {}),
-  ...(p.projectKind !== undefined ? { project_kind: p.projectKind } : {}),
-  ...(p.sketchRequirement !== undefined
-    ? { sketch_requirement: p.sketchRequirement, sketch_justification: p.sketchJustification ?? "" }
-    : {}),
-  ...(p.qualityChecks !== undefined ? { quality_checks: p.qualityChecks } : {}),
-  ...(p.criticalDocuments !== undefined ? { critical_documents: p.criticalDocuments } : {}),
   id: p.id,
   code: d(p.code),
   client_id: d(p.clientId),
   quote_id: d(p.quoteId),
-  dimensions: d(p.dimensions),
-  sales_origin: p.salesOrigin && p.salesOrigin !== "Sin especificar" ? p.salesOrigin : null,
-  sales_origin_detail: d(p.salesOriginDetail),
   seller_id: d(p.sellerId),
   mold_id: d(p.moldId),
   name: p.name,
@@ -485,12 +440,11 @@ const projectRow = (p: Project) => ({
   price: p.price,
   advance: p.advance,
   start_date: d(p.startDate),
-  due_date: d(p.promisedDate || p.dueDate),
-  promised_date: d(p.promisedDate || p.dueDate),
+  due_date: d(p.dueDate),
+  promised_date: d(p.promisedDate),
   status: p.status,
   phase: p.phase ?? "Pendiente",
   commission_rate: p.commissionRate ?? 0,
-  commission_basis: p.commissionBasis ?? "collections",
   estimated_cost: p.estimatedCost ?? 0,
   notes: p.notes,
 });
@@ -548,9 +502,6 @@ const quoteRow = (q: Quote) => ({
   code: d(q.code),
   client_id: d(q.clientId),
   seller_id: d(q.sellerId),
-  sales_origin: q.salesOrigin && q.salesOrigin !== "Sin especificar" ? q.salesOrigin : null,
-  sales_origin_detail: d(q.salesOriginDetail),
-  dimensions: d(q.dimensions),
   work_name: q.workName,
   work_type: q.workType,
   description: q.description,
@@ -569,8 +520,6 @@ const quoteRow = (q: Quote) => ({
 });
 
 const expenseRow = (e: Expense) => ({
-  ...(e.productionStepId !== undefined ? { production_step_id: d(e.productionStepId) } : {}),
-  ...(e.scope === "operating" ? { scope: "operating" } : {}),
   id: e.id,
   project_id: d(e.projectId),
   date: d(e.date),
@@ -589,7 +538,6 @@ const expenseRow = (e: Expense) => ({
 });
 
 const laborRow = (l: LaborEntry) => ({
-  ...(l.productionStepId !== undefined ? { production_step_id: d(l.productionStepId) } : {}),
   id: l.id,
   project_id: d(l.projectId),
   person: l.person,
@@ -605,7 +553,6 @@ const laborRow = (l: LaborEntry) => ({
 
 const commissionRow = (c: CommissionPayment) => ({
   id: c.id,
-  historical_commission_id: d(c.historicalCommissionId),
   seller_id: c.sellerId,
   project_id: d(c.projectId),
   date: d(c.date),
@@ -637,13 +584,6 @@ const movementRow = (m: InventoryMovement) => ({
 });
 
 const stepRow = (x: ProductionStep) => ({
-  ...(x.progress !== undefined ? { progress_percent: x.progress } : {}),
-  ...(x.startDate !== undefined ? { start_date: d(x.startDate) } : {}),
-  ...(x.description !== undefined ? { description: x.description } : {}),
-  ...(x.materials !== undefined ? { materials: x.materials } : {}),
-  ...(x.estimatedCost !== undefined ? { estimated_cost: x.estimatedCost } : {}),
-  ...(x.mandatory !== undefined ? { mandatory: x.mandatory } : {}),
-  ...(x.definitive !== undefined ? { definitive: x.definitive } : {}),
   id: x.id,
   project_id: x.projectId,
   step_order: x.order,
@@ -726,24 +666,6 @@ const sellerRow = (x: Seller) => ({
   notes: x.notes,
 });
 
-/** Guarda exclusivamente la conversión, en una transacción de la base de datos. */
-export async function persistQuoteConversion(
-  quote: Quote,
-  project: Project,
-  steps: ProductionStep[],
-) {
-  const { data, error } = await (supabase as any).rpc("convert_quote_to_project", {
-    p_expected_quote: quoteRow(quote),
-    p_project: projectRow(project),
-    p_steps: steps.map(stepRow),
-  });
-  if (error) throw new Error(error.message);
-  if (typeof data !== "string" || !data) {
-    throw new Error("No se recibió la confirmación. Recargue los datos antes de reintentar.");
-  }
-  return data;
-}
-
 /**
  * Guarda en la base solo lo que cambió entre el estado anterior y el nuevo.
  * El orden respeta las relaciones: primero catálogos, luego obras y sus hijos.
@@ -762,8 +684,7 @@ export async function syncData(prev: StoreData, next: StoreData) {
   await apply("clients", diffRows(prev.clients.map(clientRow), next.clients.map(clientRow)));
 
   // Cotizaciones antes de las obras (la obra referencia su cotización de origen).
-  const quotesNoProject = (list: Quote[]) =>
-    list.map((q) => ({ ...quoteRow(q), project_id: null }));
+  const quotesNoProject = (list: Quote[]) => list.map((q) => ({ ...quoteRow(q), project_id: null }));
   await apply("quotes", diffRows(quotesNoProject(prev.quotes), quotesNoProject(next.quotes)));
 
   await apply("projects", diffRows(prev.projects.map(projectRow), next.projects.map(projectRow)));
@@ -782,103 +703,23 @@ export async function syncData(prev: StoreData, next: StoreData) {
     apply("customer_payments", diffRows(paymentRows(prev.projects), paymentRows(next.projects))),
     apply("project_files", diffRows(fileRows(prev.projects), fileRows(next.projects))),
     apply("delivery_records", diffRows(deliveryRows(prev.projects), deliveryRows(next.projects))),
-    apply(
-      "production_steps",
-      diffRows(prev.productionSteps.map(stepRow), next.productionSteps.map(stepRow)),
-    ),
+    apply("production_steps", diffRows(prev.productionSteps.map(stepRow), next.productionSteps.map(stepRow))),
     apply("contact_history", diffRows(historyRows(prev.clients), historyRows(next.clients))),
     apply("cost_entries", diffRows(prev.expenses.map(expenseRow), next.expenses.map(expenseRow))),
-    apply(
-      "labor_entries",
-      diffRows(prev.laborEntries.map(laborRow), next.laborEntries.map(laborRow)),
-    ),
+    apply("labor_entries", diffRows(prev.laborEntries.map(laborRow), next.laborEntries.map(laborRow))),
     apply(
       "commission_payments",
-      diffRows(
-        prev.commissionPayments.map(commissionRow),
-        next.commissionPayments.map(commissionRow),
-      ),
+      diffRows(prev.commissionPayments.map(commissionRow), next.commissionPayments.map(commissionRow)),
     ),
-    apply(
-      "inventory_movements",
-      diffRows(prev.movements.map(movementRow), next.movements.map(movementRow)),
-    ),
-    apply(
-      "supplier_purchases",
-      diffRows(prev.purchases.map(purchaseRow), next.purchases.map(purchaseRow)),
-    ),
+    apply("inventory_movements", diffRows(prev.movements.map(movementRow), next.movements.map(movementRow))),
+    apply("supplier_purchases", diffRows(prev.purchases.map(purchaseRow), next.purchases.map(purchaseRow))),
   ]);
 }
 
-function mapHistoricalCommission(r: any): HistoricalCommission {
-  return {
-    id: r.id,
-    sellerId: s(r.seller_id),
-    clientId: s(r.client_id),
-    projectId: s(r.project_id),
-    clientReference: s(r.client_reference),
-    workReference: s(r.work_reference),
-    generatedOn: s(r.generated_on),
-    total: n(r.total),
-    openingPaid: n(r.opening_paid),
-    notes: s(r.notes),
-  };
-}
-function mapCommissionPayment(r: any): CommissionPayment {
-  return {
-    id: r.id,
-    sellerId: s(r.seller_id),
-    projectId: s(r.project_id),
-    historicalCommissionId: s(r.historical_commission_id),
-    date: s(r.date),
-    amount: n(r.amount),
-    method: r.method,
-    note: s(r.note),
-  };
-}
-export async function persistHistoricalCommission(
-  h: HistoricalCommission,
-): Promise<HistoricalCommission> {
-  const entry = {
-    id: h.id,
-    seller_id: h.sellerId,
-    client_id: d(h.clientId),
-    project_id: d(h.projectId),
-    client_reference: h.clientReference.trim(),
-    work_reference: h.workReference.trim(),
-    generated_on: h.generatedOn,
-    total: h.total,
-    opening_paid: h.openingPaid,
-    notes: h.notes.trim(),
-  };
-  const { data, error } = await (supabase as any).rpc("register_historical_commission", {
-    p_entry: entry,
-  });
-  if (error) throw new Error(error.message);
-  if (!data || data.id !== h.id)
-    throw new Error("La base de datos no confirmó el registro histórico.");
-  return mapHistoricalCommission(data);
-}
-export async function persistCommissionPayment(
-  payment: CommissionPayment,
-): Promise<CommissionPayment> {
-  const { data, error } = await (supabase as any).rpc("register_commission_payment", {
-    p_payment: commissionRow(payment),
-  });
-  if (error) throw new Error(error.message);
-  if (!data || data.id !== payment.id) throw new Error("La base de datos no confirmó el pago.");
-  return mapCommissionPayment(data);
-}
-export async function removeCommissionPayment(id: string): Promise<void> {
-  const { error } = await tbl("commission_payments").delete().eq("id", id);
-  if (error) throw new Error(error.message);
-}
-
-/** Check additive migration before allowing a new operating expense. */
-export async function ensureOperatingCostsReady(): Promise<void> {
-  const { error } = await tbl("cost_entries").select("scope").limit(1);
-  if (error)
-    throw new Error(
-      "No se pudo comprobar la configuración de gastos operativos. Falta aplicar la migración o recuperar la conexión.",
-    );
+/** Comprueba en la base que un registro existe (tras guardarlo) y devuelve su id. */
+export async function verifyRow(table: "cost_entries" | "labor_entries", id: string) {
+  const { data, error } = await tbl(table).select("id").eq("id", id).maybeSingle();
+  if (error) throw new Error(`${table} (verificar): ${error.message}`);
+  if (!data) throw new Error("El registro no aparece en la base de datos después de guardarlo.");
+  return data.id as string;
 }

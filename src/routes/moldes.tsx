@@ -1,5 +1,3 @@
-import { PhotoGallery } from "@/components/photos/PhotoGallery";
-import { RecordTable } from "@/components/RecordTable";
 import { createFileRoute } from "@tanstack/react-router";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -75,9 +73,9 @@ function moldTone(status: MoldStatus) {
 function MoldesPage() {
   const { molds, techSheets, projects, saveMold, deleteMold, saveProject } = useStore();
   const [editing, setEditing] = useState<Mold | null>(null);
-  const [errors, setErrors] = useState<
-    Partial<Record<"name" | "cost" | "estimatedCopies", string>>
-  >({});
+  const [errors, setErrors] = useState<Partial<Record<"name" | "cost" | "estimatedCopies", string>>>(
+    {},
+  );
   const [applyTo, setApplyTo] = useState<Mold | null>(null);
   const [projectId, setProjectId] = useState("");
 
@@ -137,19 +135,8 @@ function MoldesPage() {
         </TabsList>
 
         <TabsContent value="moldes" className="mt-6">
-          <RecordTable
-            label="Moldes"
-            rows={molds}
-            rowKey={(m) => m.id}
-            columns={[
-              { title: "Molde", value: (m) => m.name },
-              { title: "Medidas", value: (m) => m.size },
-              { title: "Estado", value: (m) => m.status },
-              { title: "Costo", value: (m) => currency(m.cost) },
-              { title: "Copias realizadas", value: (m) => m.copiesMade },
-              { title: "Copias previstas", value: (m) => m.estimatedCopies },
-            ]}
-            renderDetails={(m) => {
+          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            {molds.map((m) => {
               const used = m.estimatedCopies ? (m.copiesMade / m.estimatedCopies) * 100 : 0;
               const linked = projects.filter((p) => p.moldId === m.id);
               return (
@@ -163,12 +150,6 @@ function MoldesPage() {
                     className="h-40 w-full object-cover"
                   />
                   <CardContent className="space-y-4 px-5">
-                    <PhotoGallery
-                      kind="mold"
-                      entityId={m.id}
-                      title="Fotografías del molde"
-                      initialCategory="Molde"
-                    />
                     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
                       <div className="min-w-0">
                         <p className="font-display truncate text-lg">{m.name}</p>
@@ -254,31 +235,15 @@ function MoldesPage() {
                   </CardContent>
                 </Card>
               );
-            }}
-          />
+            })}
+          </div>
         </TabsContent>
 
         <TabsContent value="fichas" className="mt-6">
-          <RecordTable
-            label="Fichas técnicas"
-            rows={techSheets}
-            rowKey={(t) => t.id}
-            columns={[
-              { title: "Ficha", value: (t) => t.name },
-              { title: "Medidas", value: (t) => t.size },
-              { title: "Acabado", value: (t) => t.finishing },
-              { title: "Costo promedio", value: (t) => currency(t.averageCost) },
-              { title: "Jornadas", value: (t) => t.workDays },
-            ]}
-            renderDetails={(t) => (
+          <div className="grid gap-5 lg:grid-cols-2">
+            {techSheets.map((t) => (
               <Card key={t.id}>
                 <CardContent className="space-y-4 px-5">
-                  <PhotoGallery
-                    kind="sheet"
-                    entityId={t.id}
-                    title="Fotografías de la ficha técnica"
-                    initialCategory="Detalles técnicos"
-                  />
                   <div>
                     <p className="tracking-brand text-[0.6rem] text-muted-foreground">
                       Ficha técnica de producción
@@ -326,8 +291,8 @@ function MoldesPage() {
                   <p className="text-sm text-muted-foreground italic">{t.finishing}</p>
                 </CardContent>
               </Card>
-            )}
-          />
+            ))}
+          </div>
         </TabsContent>
       </Tabs>
 

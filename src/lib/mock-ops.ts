@@ -121,12 +121,7 @@ export const mockPurchases: Purchase[] = [
 export function buildSteps(
   projectId: string,
   workType: WorkType,
-  options?: {
-    done?: number;
-    inProgress?: boolean;
-    startDate?: string | undefined;
-    responsible?: string;
-  },
+  options?: { done?: number; inProgress?: boolean; startDate?: string | undefined; responsible?: string },
 ): ProductionStep[] {
   const names = STAGE_TEMPLATES[workType] ?? STAGE_TEMPLATES.Otro;
   const done = options?.done ?? 0;
@@ -143,9 +138,6 @@ export function buildSteps(
     return {
       id: `${projectId}-step-${index + 1}`,
       projectId,
-      definitive: !/Diseño|Boceto|Aprobación|Diagnóstico|Elaboración del arte/i.test(name),
-      mandatory: /Refuerzo|Uniones|Resane|Lijado|Secado|Acabado|Control|Protección/i.test(name),
-      startDate: options?.startDate ?? "",
       order: index + 1,
       name,
       responsible: options?.responsible ?? "Fabricio Valverde",
@@ -211,13 +203,13 @@ export function withProjectOps(projects: Project[]): Project[] {
   return projects.map((p, index) => {
     const delivery = p.delivery ?? mockDeliveries[p.id];
     return {
-      ...p,
-      code: p.code ?? `PRO-2026-${String(index + 1).padStart(4, "0")}`,
-      ...(delivery ? { delivery } : {}),
-      payments: (p.payments ?? []).map((x, i) => ({
-        ...x,
-        code: x.code ?? `PAG-2026-${String(index * 10 + i + 1).padStart(4, "0")}`,
-      })),
+    ...p,
+    code: p.code ?? `PRO-2026-${String(index + 1).padStart(4, "0")}`,
+    ...(delivery ? { delivery } : {}),
+    payments: (p.payments ?? []).map((x, i) => ({
+      ...x,
+      code: x.code ?? `PAG-2026-${String(index * 10 + i + 1).padStart(4, "0")}`,
+    })),
     };
   });
 }

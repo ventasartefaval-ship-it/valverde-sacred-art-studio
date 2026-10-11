@@ -1,4 +1,3 @@
-import { supplierBalance } from "./supplier-account";
 import {
   createContext,
   useCallback,
@@ -11,13 +10,8 @@ import {
 } from "react";
 import { toast } from "sonner";
 
-import { projectProductionCosts, type CommissionCostData } from "./project-costs";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  commissionAccounts,
-  commissionTotals,
-  validateCommissionPayment,
-  validateHistoricalCommission,
   commissionGenerated,
   commissionPaid,
   commissionStatus,
@@ -34,22 +28,12 @@ import {
 } from "./codes";
 import { buildSteps } from "./mock-ops";
 import { quoteMath } from "./quote";
-import {
-  emptyData,
-  loadAll,
-  persistQuoteConversion,
-  persistHistoricalCommission,
-  persistCommissionPayment,
-  removeCommissionPayment,
-  syncData,
-  type StoreData,
-} from "./supabase-repo";
+import { emptyData, loadAll, syncData, verifyRow, type StoreData } from "./supabase-repo";
 import {
   STATUS_PROGRESS,
   type ArtModel,
   type Client,
   type CommissionPayment,
-  type HistoricalCommission,
   type DeliveryRecord,
   type Expense,
   type InventoryItem,
@@ -82,43 +66,46 @@ interface StoreValue extends Data {
   saveClient: (client: Client) => void;
   deleteClient: (id: string) => void;
   addContactLog: (clientId: string, entry: Client["history"][number]) => void;
-  saveProject: (project: Project) => Promise<void>;
+  saveProject: (project: Project) => void;
   deleteProject: (id: string) => void;
   addPayment: (projectId: string, payment: Payment) => void;
   deletePayment: (projectId: string, paymentId: string) => void;
   addProjectFile: (projectId: string, file: ProjectFile) => void;
   deleteProjectFile: (projectId: string, fileId: string) => void;
-  saveExpense: (expense: Expense) => Promise<void>;
-  deleteExpense: (id: string) => Promise<void>;
+  saveExpense: (expense: Expense) => void;
+  deleteExpense: (id: string) => void;
   saveQuote: (quote: Quote) => void;
   deleteQuote: (id: string) => void;
-  convertingQuoteId: string | null;
-  convertQuoteToProject: (quoteId: string) => Promise<Project | null>;
+  convertQuoteToProject: (quoteId: string) => Project | null;
   saveMold: (mold: Mold) => void;
   deleteMold: (id: string) => void;
   saveSeller: (seller: Seller) => void;
   deleteSeller: (id: string) => void;
-  addHistoricalCommission: (entry: HistoricalCommission) => Promise<void>;
-  addCommissionPayment: (payment: CommissionPayment) => Promise<void>;
-  deleteCommissionPayment: (id: string) => Promise<void>;
-  saveLaborEntry: (entry: LaborEntry) => Promise<void>;
-  deleteLaborEntry: (id: string) => Promise<void>;
+  addCommissionPayment: (payment: CommissionPayment) => void;
+  deleteCommissionPayment: (id: string) => void;
+  saveLaborEntry: (entry: LaborEntry) => void;
+  /**
+   * Guarda un costo o una mano de obra y espera la confirmación de la base.
+   * Usa el id recibido como clave: reintentarlo nunca crea un duplicado.
+   * Devuelve el id comprobado en la base; lanza error si no se guardó.
+   */
+  recordCost: (
+    entry:
+      { table: "cost_entries"; expense: Expense } | { table: "labor_entries"; labor: LaborEntry },
+  ) => Promise<string>;
+  deleteLaborEntry: (id: string) => void;
   saveInventoryItem: (item: InventoryItem) => void;
   deleteInventoryItem: (id: string) => void;
   addMovement: (movement: InventoryMovement) => void;
   deleteMovement: (id: string) => void;
-  saveProductionStep: (step: ProductionStep) => Promise<void>;
-  deleteProductionStep: (id: string) => Promise<void>;
-  seedProductionSteps: (
-    projectId: string,
-    workType: WorkType,
-    startDate?: string,
-  ) => Promise<boolean>;
+  saveProductionStep: (step: ProductionStep) => void;
+  deleteProductionStep: (id: string) => void;
+  seedProductionSteps: (projectId: string, workType: WorkType, startDate?: string) => void;
   saveSupplier: (supplier: Supplier) => void;
   deleteSupplier: (id: string) => void;
   savePurchase: (purchase: Purchase) => void;
   deletePurchase: (id: string) => void;
-  setProjectDelivery: (projectId: string, delivery: DeliveryRecord) => Promise<void>;
+  setProjectDelivery: (projectId: string, delivery: DeliveryRecord) => void;
 }
 
 const StoreContext = createContext<StoreValue | null>(null);
@@ -141,9 +128,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [convertingQuoteId, setConvertingQuoteId] = useState<string | null>(null);
-  const conversionInFlight = useRef(false);
-  const commissionInFlight = useRef(false);
   const authed = !!userId;
 
   const commit = useCallback((next: Data) => {
@@ -200,14 +184,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [commit],
   );
 
-  const persistConfirmedChange = useCallback(
-    async (next: Data) => {
-      await syncData(dataRef.current, next);
-      await refresh();
-    },
-    [refresh],
-  );
-
   const value = useMemo<StoreValue>(() => {
     const upsert = <T extends { id: string }>(list: T[], item: T) =>
       list.some((x) => x.id === item.id)
@@ -254,13 +230,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ),
         }),
       saveProject: (project) =>
-        persistConfirmedChange({
+        persist({
           ...data,
           projects: upsert(data.projects, {
             ...syncAdvance(project),
-            commissionBasis: data.projects.some((p) => p.id === project.id)
-              ? (data.projects.find((p) => p.id === project.id)?.commissionBasis ?? "collections")
-              : "profit",
             code: project.code || nextProjectCode(data.projects),
           }),
         }),
@@ -314,7 +287,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ),
         }),
       saveExpense: (expense) =>
-        persistConfirmedChange({
+        persist({
           ...data,
           expenses: upsert(data.expenses, {
             ...expense,
@@ -322,7 +295,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           }),
         }),
       deleteExpense: (id) =>
-        persistConfirmedChange({ ...data, expenses: data.expenses.filter((e) => e.id !== id) }),
+        persist({ ...data, expenses: data.expenses.filter((e) => e.id !== id) }),
       saveQuote: (quote) =>
         persist({
           ...data,
@@ -332,14 +305,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           }),
         }),
       deleteQuote: (id) => persist({ ...data, quotes: data.quotes.filter((q) => q.id !== id) }),
-      convertingQuoteId,
-      convertQuoteToProject: async (quoteId) => {
-        if (conversionInFlight.current) throw new Error("Ya hay una conversión en curso.");
-        if (!userId || loading || loadError) {
-          throw new Error("Espere a que se carguen los datos del taller.");
-        }
-        const snapshot = dataRef.current;
-        const quote = snapshot.quotes.find((q) => q.id === quoteId);
+      convertQuoteToProject: (quoteId) => {
+        const quote = data.quotes.find((q) => q.id === quoteId);
         if (!quote || quote.status !== "Aceptada" || quote.projectId) return null;
         const math = quoteMath(quote);
         const today = new Date().toISOString().slice(0, 10);
@@ -348,13 +315,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const dueISO = due.toISOString().slice(0, 10);
         const project: Project = {
           id: uid("p"),
-          code: "", // La transacción asigna el código definitivo sin colisiones entre conversiones.
+          code: nextProjectCode(data.projects),
           quoteId: quote.id,
-          projectKind: "commission",
-          sketchRequirement: "required",
           clientId: quote.clientId,
           name: quote.workName,
-          image: snapshot.projects[0]?.image ?? "",
+          image: data.projects[0]?.image ?? "",
           workType: quote.workType,
           price: Math.round(math.finalPrice),
           advance: 0,
@@ -366,11 +331,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           files: [],
           estimatedCost: Math.round(math.totalCost),
           sellerId: quote.sellerId ?? "",
-          dimensions: quote.dimensions ?? "",
-          salesOrigin: quote.salesOrigin ?? "Sin especificar",
-          salesOriginDetail: quote.salesOriginDetail ?? "",
           commissionRate: math.commissionPercent,
-          commissionBasis: "profit",
           status: "Presupuesto",
           notes: `${quote.description}\n\nOrigen: cotización ${quote.code} · costo real ${Math.round(
             math.realCost,
@@ -378,113 +339,63 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             math.advance,
           )}.`,
         };
-        const steps = buildSteps(project.id, project.workType, { startDate: today }).map(
-          (step) => ({
-            ...step,
-            id: uid("step"),
-          }),
-        );
-        conversionInFlight.current = true;
-        setConvertingQuoteId(quoteId);
-        try {
-          project.code = await persistQuoteConversion(quote, project, steps);
-          // No se publica ningún cambio local antes de la confirmación de la transacción.
-          const current = dataRef.current;
-          commit({
-            ...current,
-            projects: upsert(current.projects, project),
-            productionSteps: [
-              ...steps,
-              ...current.productionSteps.filter((s) => s.projectId !== project.id),
-            ],
-            quotes: current.quotes.map((q) =>
-              q.id === quoteId ? { ...q, projectId: project.id } : q,
-            ),
-          });
-          return project;
-        } finally {
-          conversionInFlight.current = false;
-          setConvertingQuoteId(null);
-        }
+        persist({
+          ...data,
+          projects: [project, ...data.projects],
+          productionSteps: [
+            ...buildSteps(project.id, project.workType, { startDate: today }),
+            ...data.productionSteps,
+          ],
+          quotes: data.quotes.map((q) => (q.id === quoteId ? { ...q, projectId: project.id } : q)),
+        });
+        return project;
       },
       saveMold: (mold) => persist({ ...data, molds: upsert(data.molds, mold) }),
       deleteMold: (id) => persist({ ...data, molds: data.molds.filter((m) => m.id !== id) }),
       saveSeller: (seller) => persist({ ...data, sellers: upsert(data.sellers, seller) }),
       deleteSeller: (id) => persist({ ...data, sellers: data.sellers.filter((s) => s.id !== id) }),
-      addHistoricalCommission: async (entry) => {
-        if (commissionInFlight.current) throw new Error("Hay un guardado de comisión en curso.");
-        const current = dataRef.current;
-        const issue = validateHistoricalCommission(
-          entry,
-          current.projects,
-          current.sellers,
-          current,
-        );
-        if (issue) throw new Error(issue);
-        commissionInFlight.current = true;
-        try {
-          const saved = await persistHistoricalCommission(entry);
-          commit({
-            ...dataRef.current,
-            historicalCommissions: upsert(dataRef.current.historicalCommissions, saved),
-          });
-        } finally {
-          commissionInFlight.current = false;
-        }
-      },
-      addCommissionPayment: async (payment) => {
-        if (commissionInFlight.current) throw new Error("Hay un guardado de comisión en curso.");
-        const current = dataRef.current;
-        if (!current.commissionPayments.some((p) => p.id === payment.id)) {
-          const issue = validateCommissionPayment(
-            payment,
-            commissionAccounts(
-              current.projects,
-              current.commissionPayments,
-              current.sellers,
-              current.historicalCommissions,
-              current,
-            ),
-          );
-          if (issue) throw new Error(issue);
-        }
-        commissionInFlight.current = true;
-        try {
-          const saved = await persistCommissionPayment(payment);
-          commit({
-            ...dataRef.current,
-            commissionPayments: upsert(dataRef.current.commissionPayments, saved),
-          });
-        } finally {
-          commissionInFlight.current = false;
-        }
-      },
-      deleteCommissionPayment: async (id) => {
-        if (commissionInFlight.current) throw new Error("Hay un guardado de comisión en curso.");
-        commissionInFlight.current = true;
-        try {
-          await removeCommissionPayment(id);
-          commit({
-            ...dataRef.current,
-            commissionPayments: dataRef.current.commissionPayments.filter((x) => x.id !== id),
-          });
-        } finally {
-          commissionInFlight.current = false;
-        }
-      },
+      addCommissionPayment: (payment) =>
+        persist({ ...data, commissionPayments: [payment, ...data.commissionPayments] }),
+      deleteCommissionPayment: (id) =>
+        persist({
+          ...data,
+          commissionPayments: data.commissionPayments.filter((x) => x.id !== id),
+        }),
       saveLaborEntry: (entry) =>
-        persistConfirmedChange({
+        persist({
           ...data,
           laborEntries: upsert(data.laborEntries, {
             ...entry,
             amount: Number((entry.quantity * entry.rate).toFixed(2)),
           }),
         }),
+      recordCost: async (entry) => {
+        const prev = dataRef.current;
+        const next: Data =
+          entry.table === "cost_entries"
+            ? {
+                ...prev,
+                expenses: upsert(prev.expenses, {
+                  ...entry.expense,
+                  amount: Number((entry.expense.quantity * entry.expense.unitCost).toFixed(2)),
+                }),
+              }
+            : {
+                ...prev,
+                laborEntries: upsert(prev.laborEntries, {
+                  ...entry.labor,
+                  amount: Number((entry.labor.quantity * entry.labor.rate).toFixed(2)),
+                }),
+              };
+        const id = entry.table === "cost_entries" ? entry.expense.id : entry.labor.id;
+        await syncData(prev, next);
+        const verified = await verifyRow(entry.table, id);
+        commit(next);
+        await refresh();
+        return verified;
+      },
       deleteLaborEntry: (id) =>
-        persistConfirmedChange({
-          ...data,
-          laborEntries: data.laborEntries.filter((l) => l.id !== id),
-        }),
+        persist({ ...data, laborEntries: data.laborEntries.filter((l) => l.id !== id) }),
       saveInventoryItem: (item) => persist({ ...data, inventory: upsert(data.inventory, item) }),
       deleteInventoryItem: (id) =>
         persist({
@@ -515,34 +426,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       deleteMovement: (id) =>
         persist({ ...data, movements: data.movements.filter((m) => m.id !== id) }),
       saveProductionStep: (step) =>
-        persistConfirmedChange({
-          ...dataRef.current,
-          productionSteps: upsert(dataRef.current.productionSteps, step),
-        }),
+        persist({ ...data, productionSteps: upsert(data.productionSteps, step) }),
       deleteProductionStep: (id) =>
-        persistConfirmedChange({
-          ...dataRef.current,
-          productionSteps: dataRef.current.productionSteps.filter((s) => s.id !== id),
-        }),
-      seedProductionSteps: async (projectId, workType, startDate) => {
-        if (dataRef.current.productionSteps.some((step) => step.projectId === projectId)) {
-          toast.error(
-            "La obra ya tiene etapas. Se conservan sus responsables y avances; añada las etapas nuevas individualmente.",
-          );
-          return false;
-        }
-        await persistConfirmedChange({
-          ...dataRef.current,
+        persist({ ...data, productionSteps: data.productionSteps.filter((s) => s.id !== id) }),
+      seedProductionSteps: (projectId, workType, startDate) =>
+        persist({
+          ...data,
           productionSteps: [
             ...buildSteps(projectId, workType, { startDate }).map((s) => ({
               ...s,
               id: uid("step"),
             })),
-            ...dataRef.current.productionSteps,
+            ...data.productionSteps.filter((s) => s.projectId !== projectId),
           ],
-        });
-        return true;
-      },
+        }),
       saveSupplier: (supplier) =>
         persist({
           ...data,
@@ -568,27 +465,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       deletePurchase: (id) =>
         persist({ ...data, purchases: data.purchases.filter((c) => c.id !== id) }),
       setProjectDelivery: (projectId, delivery) =>
-        persistConfirmedChange({
-          ...dataRef.current,
-          projects: dataRef.current.projects.map((p) =>
-            p.id === projectId ? { ...p, delivery } : p,
-          ),
+        persist({
+          ...data,
+          projects: data.projects.map((p) => (p.id === projectId ? { ...p, delivery } : p)),
         }),
     };
-  }, [
-    data,
-    authed,
-    hydrated,
-    loading,
-    loadError,
-    userEmail,
-    userId,
-    convertingQuoteId,
-    refresh,
-    commit,
-    persist,
-    persistConfirmedChange,
-  ]);
+  }, [data, authed, hydrated, loading, loadError, userEmail, refresh, commit, persist]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
@@ -664,11 +546,10 @@ export function stepsProgress(steps: ProductionStep[], projectId: string) {
 /* ---------- compras y cuentas por pagar ---------- */
 
 export function purchaseBalance(c: Purchase) {
-  return supplierBalance(c);
+  return Math.max(c.total - c.paid, 0);
 }
 
 export function purchaseStatus(c: Purchase): PurchaseStatus {
-  if (c.cancelledAt) return "Anulada";
   if (c.paid <= 0) return "Pendiente";
   if (c.paid >= c.total) return "Pagado";
   return "Pago parcial";
@@ -718,8 +599,6 @@ export function cashFlow(
   purchases: Purchase[],
   commissionPayments: CommissionPayment[],
   sellers: Seller[],
-  historicalCommissions: HistoricalCommission[] = [],
-  costs?: CommissionCostData,
 ): CashFlowResult {
   const entries: CashFlowResult["entries"] = [];
 
@@ -764,9 +643,8 @@ export function cashFlow(
     });
   });
 
-  const totals = commissionTotals(
-    commissionAccounts(projects, commissionPayments, sellers, historicalCommissions, costs),
-  );
+  const generated = projects.reduce((s, p) => s + commissionGenerated(p, sellers), 0);
+  const paidAll = commissionPayments.reduce((s, x) => s + x.amount, 0);
   const paidOut = paidPurchases + paidCommissions;
 
   return {
@@ -778,7 +656,7 @@ export function cashFlow(
     net: collected - paidOut,
     receivable: projects.reduce((s, p) => s + projectBalance(p), 0),
     payable: accountsPayable(purchases),
-    pendingCommissions: totals.pending,
+    pendingCommissions: Math.max(generated - paidAll, 0),
     entries: entries.sort((a, b) => b.date.localeCompare(a.date)),
   };
 }
@@ -807,9 +685,13 @@ export function projectFinance(
   laborEntries: LaborEntry[],
   sellers: Seller[],
 ): ProjectFinance {
-  const costs = { expenses, molds, laborEntries };
-  const { materials, labor, moldShare, indirect, production } = projectProductionCosts(p, costs);
-  const commission = commissionGenerated(p, sellers, costs);
+  const materials = projectExpenses(expenses, p.id);
+  const labor = projectLabor(laborEntries, p.id);
+  const mold = p.moldId ? molds.find((m) => m.id === p.moldId) : undefined;
+  const moldShare = mold ? moldCostPerCopy(mold) : 0;
+  const indirect = (materials + labor) * 0.12;
+  const commission = commissionGenerated(p, sellers);
+  const production = materials + labor + moldShare + indirect;
   const totalCost = production + commission;
   const estimatedCost = p.estimatedCost ?? 0;
   const variance = totalCost - estimatedCost;
@@ -842,7 +724,6 @@ export function useMetrics() {
     molds,
     sellers,
     commissionPayments,
-    historicalCommissions,
     laborEntries,
     inventory,
     purchases,
@@ -890,17 +771,12 @@ export function useMetrics() {
     .filter((p) => p.dueDate < today)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 
-  const {
-    generated: commissionGeneratedTotal,
-    paid: commissionPaidTotal,
-    pending: commissionPendingTotal,
-  } = commissionTotals(
-    commissionAccounts(projects, commissionPayments, sellers, historicalCommissions, {
-      expenses,
-      molds,
-      laborEntries,
-    }),
+  const commissionGeneratedTotal = projects.reduce(
+    (s, p) => s + commissionGenerated(p, sellers),
+    0,
   );
+  const commissionPaidTotal = commissionPayments.reduce((s, x) => s + x.amount, 0);
+  const commissionPendingTotal = Math.max(commissionGeneratedTotal - commissionPaidTotal, 0);
   const commissionMonth = commissionPayments
     .filter((x) => x.date.slice(0, 7) === month)
     .reduce((s, x) => s + x.amount, 0);
@@ -919,8 +795,6 @@ export function useMetrics() {
     purchases,
     commissionPayments,
     sellers,
-    historicalCommissions,
-    { expenses, molds, laborEntries },
   );
   const stepsInProgress = productionSteps.filter((s) => s.status === "En proceso");
   const stoppedSteps = productionSteps.filter((s) => s.status === "Detenida");

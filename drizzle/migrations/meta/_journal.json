@@ -8,55 +8,6 @@
       "when": 1789997838059,
       "tag": "0000_valverde_sacrum_core_schema",
       "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1790214192048,
-      "tag": "0001_atomic_quote_conversion",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1790380800000,
-      "tag": "0002_valverde_knowledge",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1790380800001,
-      "tag": "0003_valverde_knowledge_admin",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1790380800002,
-      "tag": "0004_historical_commissions",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "7",
-      "when": 1790380800003,
-      "tag": "0005_project_profit_commissions",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "7",
-      "when": 1790380800004,
-      "tag": "0006_provisional_profit_commissions",
-      "breakpoints": true
-    },
-    {
-      "idx": 7,
-      "version": "7",
-      "when": 1790380800005,
-      "tag": "0007_real_cost_commissions",
-      "breakpoints": true
     }
   ]
 }

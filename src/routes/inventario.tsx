@@ -1,6 +1,3 @@
-import { ArtworkInventory } from "@/components/projects/ArtworkInventory";
-import { PhotoGallery } from "@/components/photos/PhotoGallery";
-import { RecordTable } from "@/components/RecordTable";
 import { createFileRoute } from "@tanstack/react-router";
 import { AlertTriangle, ArrowDownLeft, ArrowUpRight, Pencil, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -58,8 +55,7 @@ export const Route = createFileRoute("/inventario")({
       { property: "og:title", content: "Inventario de materiales · Valverde Sacrum Manager" },
       {
         property: "og:description",
-        content:
-          "Entradas y salidas de resina, fibra, silicona y acabados con consumo por proyecto.",
+        content: "Entradas y salidas de resina, fibra, silicona y acabados con consumo por proyecto.",
       },
     ],
   }),
@@ -139,9 +135,7 @@ function InventarioPage() {
     }
     addMovement(movement);
     toast.success(
-      movement.type === "Entrada"
-        ? "Compra registrada en inventario"
-        : "Consumo imputado a la obra",
+      movement.type === "Entrada" ? "Compra registrada en inventario" : "Consumo imputado a la obra",
       { description: `${itemName(movement.itemId)} · ${movement.quantity}` },
     );
     setMovement(null);
@@ -149,7 +143,7 @@ function InventarioPage() {
 
   return (
     <AppShell
-      title="Inventario"
+      title="Inventario de materiales"
       subtitle={`${inventory.length} materiales · valor en stock ${currency(stockValue)} · ${
         lowStock.length
       } con stock bajo`}
@@ -170,7 +164,6 @@ function InventarioPage() {
               })
             }
           >
-            <ArtworkInventory />
             <ArrowDownLeft className="size-4" />{" "}
             <span className="hidden sm:inline">Entrada / Salida</span>
           </Button>
@@ -193,47 +186,26 @@ function InventarioPage() {
             <div className="min-w-0">
               <p className="font-display text-lg">Stock bajo</p>
               <p className="text-sm text-muted-foreground">
-                {lowStock.map((i) => `${i.material} (${i.availableQty} ${i.unit})`).join(" · ")}
+                {lowStock
+                  .map((i) => `${i.material} (${i.availableQty} ${i.unit})`)
+                  .join(" · ")}
               </p>
             </div>
           </CardContent>
         </Card>
       )}
 
-      <RecordTable
-        label="Inventario"
-        rows={inventory}
-        rowKey={(i) => i.id}
-        columns={[
-          { title: "Material", value: (i) => i.material },
-          { title: "Proveedor", value: (i) => i.supplier },
-          { title: "Disponible", value: (i) => `${i.availableQty} ${i.unit}` },
-          { title: "Mínimo", value: (i) => i.minStock },
-          { title: "Costo unitario", value: (i) => currency(i.unitCost) },
-          {
-            title: "Estado",
-            value: (i) => (i.availableQty <= i.minStock ? "Stock bajo" : "Disponible"),
-          },
-        ]}
-        renderDetails={(i) => {
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {inventory.map((i) => {
           const low = i.availableQty <= i.minStock;
           const pct = i.purchasedQty > 0 ? Math.round((i.availableQty / i.purchasedQty) * 100) : 0;
           return (
             <Card key={i.id} className="gap-0 py-5">
               <CardContent className="px-5">
-                <PhotoGallery
-                  kind="inventory"
-                  entityId={i.id}
-                  title="Fotos del artículo"
-                  initialCategory="Identificación"
-                />
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
                   <p className="truncate text-sm font-medium">{i.material}</p>
                   {low && (
-                    <Badge
-                      variant="outline"
-                      className="border-destructive/50 text-[0.6rem] text-destructive"
-                    >
+                    <Badge variant="outline" className="border-destructive/50 text-[0.6rem] text-destructive">
                       Stock bajo
                     </Badge>
                   )}
@@ -241,7 +213,8 @@ function InventarioPage() {
                 <p className="truncate text-xs text-muted-foreground">{i.supplier}</p>
                 <div className="gold-rule my-3" />
                 <p className="font-display text-2xl">
-                  {i.availableQty} <span className="text-sm text-muted-foreground">{i.unit}</span>
+                  {i.availableQty}{" "}
+                  <span className="text-sm text-muted-foreground">{i.unit}</span>
                 </p>
                 <Progress value={pct} className="mt-3 h-1.5" />
                 <dl className="mt-3 space-y-1.5 text-xs">
@@ -311,8 +284,8 @@ function InventarioPage() {
               </CardContent>
             </Card>
           );
-        }}
-      />
+        })}
+      </div>
 
       <div className="mt-8 grid gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-2 overflow-hidden">

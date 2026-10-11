@@ -1,5 +1,3 @@
-import { ConversationMemory } from "@/components/valverde/ConversationMemory";
-import { useStore } from "@/lib/store";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -133,19 +131,10 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <StoreProvider>
-        {/* Required: nested routes render here. Removing <ScopedConversation /> breaks all child routes. */}
-        <ScopedConversation />
+        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+        <Outlet />
         <Toaster position="top-right" />
       </StoreProvider>
     </QueryClientProvider>
-  );
-}
-
-function ScopedConversation() {
-  const { userEmail, authed } = useStore();
-  return (
-    <ConversationMemory key={authed ? userEmail : "signed-out"}>
-      <Outlet />
-    </ConversationMemory>
   );
 }

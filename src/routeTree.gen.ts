@@ -10,33 +10,23 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as CerebroValverdeRouteImport } from './routes/cerebro-valverde'
 import { Route as ClientesRouteImport } from './routes/clientes'
 import { Route as CotizadorRouteImport } from './routes/cotizador'
-import { Route as DocumentosRouteImport } from './routes/documentos'
 import { Route as FlujoCajaRouteImport } from './routes/flujo-caja'
 import { Route as GastosRouteImport } from './routes/gastos'
-import { Route as GestionComercialRouteImport } from './routes/gestion-comercial'
 import { Route as InventarioRouteImport } from './routes/inventario'
 import { Route as ModelosRouteImport } from './routes/modelos'
 import { Route as MoldesRouteImport } from './routes/moldes'
-import { Route as NotasRouteImport } from './routes/notas'
 import { Route as ProduccionRouteImport } from './routes/produccion'
 import { Route as ProveedoresRouteImport } from './routes/proveedores'
 import { Route as ProyectosRouteImport } from './routes/proyectos'
 import { Route as RentabilidadRouteImport } from './routes/rentabilidad'
 import { Route as ValverdeIaRouteImport } from './routes/valverde-ia'
 import { Route as VendedoresRouteImport } from './routes/vendedores'
-import { Route as VentasRouteImport } from './routes/ventas'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CerebroValverdeRoute = CerebroValverdeRouteImport.update({
-  id: '/cerebro-valverde',
-  path: '/cerebro-valverde',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ClientesRoute = ClientesRouteImport.update({
@@ -49,11 +39,6 @@ const CotizadorRoute = CotizadorRouteImport.update({
   path: '/cotizador',
   getParentRoute: () => rootRouteImport,
 } as any)
-const DocumentosRoute = DocumentosRouteImport.update({
-  id: '/documentos',
-  path: '/documentos',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const FlujoCajaRoute = FlujoCajaRouteImport.update({
   id: '/flujo-caja',
   path: '/flujo-caja',
@@ -62,11 +47,6 @@ const FlujoCajaRoute = FlujoCajaRouteImport.update({
 const GastosRoute = GastosRouteImport.update({
   id: '/gastos',
   path: '/gastos',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const GestionComercialRoute = GestionComercialRouteImport.update({
-  id: '/gestion-comercial',
-  path: '/gestion-comercial',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InventarioRoute = InventarioRouteImport.update({
@@ -82,11 +62,6 @@ const ModelosRoute = ModelosRouteImport.update({
 const MoldesRoute = MoldesRouteImport.update({
   id: '/moldes',
   path: '/moldes',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const NotasRoute = NotasRouteImport.update({
-  id: '/notas',
-  path: '/notas',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProduccionRoute = ProduccionRouteImport.update({
@@ -119,162 +94,122 @@ const VendedoresRoute = VendedoresRouteImport.update({
   path: '/vendedores',
   getParentRoute: () => rootRouteImport,
 } as any)
-const VentasRoute = VentasRouteImport.update({
-  id: '/ventas',
-  path: '/ventas',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/cerebro-valverde': typeof CerebroValverdeRoute
   '/clientes': typeof ClientesRoute
   '/cotizador': typeof CotizadorRoute
-  '/documentos': typeof DocumentosRoute
   '/flujo-caja': typeof FlujoCajaRoute
   '/gastos': typeof GastosRoute
-  '/gestion-comercial': typeof GestionComercialRoute
   '/inventario': typeof InventarioRoute
   '/modelos': typeof ModelosRoute
   '/moldes': typeof MoldesRoute
-  '/notas': typeof NotasRoute
   '/produccion': typeof ProduccionRoute
   '/proveedores': typeof ProveedoresRoute
   '/proyectos': typeof ProyectosRoute
   '/rentabilidad': typeof RentabilidadRoute
   '/valverde-ia': typeof ValverdeIaRoute
   '/vendedores': typeof VendedoresRoute
-  '/ventas': typeof VentasRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/cerebro-valverde': typeof CerebroValverdeRoute
   '/clientes': typeof ClientesRoute
   '/cotizador': typeof CotizadorRoute
-  '/documentos': typeof DocumentosRoute
   '/flujo-caja': typeof FlujoCajaRoute
   '/gastos': typeof GastosRoute
-  '/gestion-comercial': typeof GestionComercialRoute
   '/inventario': typeof InventarioRoute
   '/modelos': typeof ModelosRoute
   '/moldes': typeof MoldesRoute
-  '/notas': typeof NotasRoute
   '/produccion': typeof ProduccionRoute
   '/proveedores': typeof ProveedoresRoute
   '/proyectos': typeof ProyectosRoute
   '/rentabilidad': typeof RentabilidadRoute
   '/valverde-ia': typeof ValverdeIaRoute
   '/vendedores': typeof VendedoresRoute
-  '/ventas': typeof VentasRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/cerebro-valverde': typeof CerebroValverdeRoute
   '/clientes': typeof ClientesRoute
   '/cotizador': typeof CotizadorRoute
-  '/documentos': typeof DocumentosRoute
   '/flujo-caja': typeof FlujoCajaRoute
   '/gastos': typeof GastosRoute
-  '/gestion-comercial': typeof GestionComercialRoute
   '/inventario': typeof InventarioRoute
   '/modelos': typeof ModelosRoute
   '/moldes': typeof MoldesRoute
-  '/notas': typeof NotasRoute
   '/produccion': typeof ProduccionRoute
   '/proveedores': typeof ProveedoresRoute
   '/proyectos': typeof ProyectosRoute
   '/rentabilidad': typeof RentabilidadRoute
   '/valverde-ia': typeof ValverdeIaRoute
   '/vendedores': typeof VendedoresRoute
-  '/ventas': typeof VentasRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/cerebro-valverde'
     | '/clientes'
     | '/cotizador'
-    | '/documentos'
     | '/flujo-caja'
     | '/gastos'
-    | '/gestion-comercial'
     | '/inventario'
     | '/modelos'
     | '/moldes'
-    | '/notas'
     | '/produccion'
     | '/proveedores'
     | '/proyectos'
     | '/rentabilidad'
     | '/valverde-ia'
     | '/vendedores'
-    | '/ventas'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/cerebro-valverde'
     | '/clientes'
     | '/cotizador'
-    | '/documentos'
     | '/flujo-caja'
     | '/gastos'
-    | '/gestion-comercial'
     | '/inventario'
     | '/modelos'
     | '/moldes'
-    | '/notas'
     | '/produccion'
     | '/proveedores'
     | '/proyectos'
     | '/rentabilidad'
     | '/valverde-ia'
     | '/vendedores'
-    | '/ventas'
   id:
     | '__root__'
     | '/'
-    | '/cerebro-valverde'
     | '/clientes'
     | '/cotizador'
-    | '/documentos'
     | '/flujo-caja'
     | '/gastos'
-    | '/gestion-comercial'
     | '/inventario'
     | '/modelos'
     | '/moldes'
-    | '/notas'
     | '/produccion'
     | '/proveedores'
     | '/proyectos'
     | '/rentabilidad'
     | '/valverde-ia'
     | '/vendedores'
-    | '/ventas'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  CerebroValverdeRoute: typeof CerebroValverdeRoute
   ClientesRoute: typeof ClientesRoute
   CotizadorRoute: typeof CotizadorRoute
-  DocumentosRoute: typeof DocumentosRoute
   FlujoCajaRoute: typeof FlujoCajaRoute
   GastosRoute: typeof GastosRoute
-  GestionComercialRoute: typeof GestionComercialRoute
   InventarioRoute: typeof InventarioRoute
   ModelosRoute: typeof ModelosRoute
   MoldesRoute: typeof MoldesRoute
-  NotasRoute: typeof NotasRoute
   ProduccionRoute: typeof ProduccionRoute
   ProveedoresRoute: typeof ProveedoresRoute
   ProyectosRoute: typeof ProyectosRoute
   RentabilidadRoute: typeof RentabilidadRoute
   ValverdeIaRoute: typeof ValverdeIaRoute
   VendedoresRoute: typeof VendedoresRoute
-  VentasRoute: typeof VentasRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -284,13 +219,6 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/cerebro-valverde': {
-      id: '/cerebro-valverde'
-      path: '/cerebro-valverde'
-      fullPath: '/cerebro-valverde'
-      preLoaderRoute: typeof CerebroValverdeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/clientes': {
@@ -307,13 +235,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CotizadorRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/documentos': {
-      id: '/documentos'
-      path: '/documentos'
-      fullPath: '/documentos'
-      preLoaderRoute: typeof DocumentosRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/flujo-caja': {
       id: '/flujo-caja'
       path: '/flujo-caja'
@@ -326,13 +247,6 @@ declare module '@tanstack/react-router' {
       path: '/gastos'
       fullPath: '/gastos'
       preLoaderRoute: typeof GastosRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/gestion-comercial': {
-      id: '/gestion-comercial'
-      path: '/gestion-comercial'
-      fullPath: '/gestion-comercial'
-      preLoaderRoute: typeof GestionComercialRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/inventario': {
@@ -354,13 +268,6 @@ declare module '@tanstack/react-router' {
       path: '/moldes'
       fullPath: '/moldes'
       preLoaderRoute: typeof MoldesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/notas': {
-      id: '/notas'
-      path: '/notas'
-      fullPath: '/notas'
-      preLoaderRoute: typeof NotasRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/produccion': {
@@ -405,36 +312,24 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VendedoresRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/ventas': {
-      id: '/ventas'
-      path: '/ventas'
-      fullPath: '/ventas'
-      preLoaderRoute: typeof VentasRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  CerebroValverdeRoute: CerebroValverdeRoute,
   ClientesRoute: ClientesRoute,
   CotizadorRoute: CotizadorRoute,
-  DocumentosRoute: DocumentosRoute,
   FlujoCajaRoute: FlujoCajaRoute,
   GastosRoute: GastosRoute,
-  GestionComercialRoute: GestionComercialRoute,
   InventarioRoute: InventarioRoute,
   ModelosRoute: ModelosRoute,
   MoldesRoute: MoldesRoute,
-  NotasRoute: NotasRoute,
   ProduccionRoute: ProduccionRoute,
   ProveedoresRoute: ProveedoresRoute,
   ProyectosRoute: ProyectosRoute,
   RentabilidadRoute: RentabilidadRoute,
   ValverdeIaRoute: ValverdeIaRoute,
   VendedoresRoute: VendedoresRoute,
-  VentasRoute: VentasRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

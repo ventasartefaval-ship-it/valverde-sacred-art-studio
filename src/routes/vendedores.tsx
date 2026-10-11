@@ -1,6 +1,3 @@
-import { useCommissionAdmin } from "@/lib/commission-access";
-import { CommissionHistory } from "@/components/CommissionHistory";
-import { RecordTable } from "@/components/RecordTable";
 import { createFileRoute } from "@tanstack/react-router";
 import { HandCoins, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -37,17 +34,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { projectCommissionCosts } from "@/lib/project-costs";
-import { longDate } from "@/lib/format";
-import {
-  sellerReport,
-  commissionAccounts,
-  commissionToday,
-  commissionCurrency as currency,
-  validateCommissionPayment,
-  type CommissionAccount,
-} from "@/lib/commissions";
-import { HistoricalCommissionDialog } from "@/components/commissions/HistoricalCommissionDialog";
+import { currency, longDate, todayISO } from "@/lib/format";
+import { sellerReport } from "@/lib/commissions";
 import {
   commissionGenerated,
   commissionPaid,
@@ -70,7 +58,7 @@ export const Route = createFileRoute("/vendedores")({
       {
         name: "description",
         content:
-          "Comisiones sobre utilidad en proyectos nuevos, con reglas anteriores e históricos conservados.",
+          "Comisiones del taller generadas solo sobre el dinero efectivamente cobrado, con pagos de comisión e informes por vendedor.",
       },
       { property: "og:title", content: "Vendedores y Comisiones · Valverde Sacrum Manager" },
       {
@@ -104,74 +92,21 @@ function VendedoresPage() {
     clients,
     quotes,
     commissionPayments,
-    historicalCommissions,
-    expenses,
-    molds,
-    laborEntries,
-    loading,
-    loadError,
     saveSeller,
     deleteSeller,
     addCommissionPayment,
     deleteCommissionPayment,
   } = useStore();
 
-  const commissionAdmin = useCommissionAdmin();
-  const [historicalOpen, setHistoricalOpen] = useState(false);
-  const [paymentBusy, setPaymentBusy] = useState(false);
-  const [paymentError, setPaymentError] = useState("");
   const [editing, setEditing] = useState<Seller | null>(null);
   const [payment, setPayment] = useState<CommissionPayment | null>(null);
   const [errors, setErrors] = useState<Partial<Record<"name" | "rate", string>>>({});
 
   const reports = useMemo(
-    () =>
-      sellers.map((s) =>
-        sellerReport(s, projects, commissionPayments, sellers, historicalCommissions, {
-          expenses,
-          molds,
-          laborEntries,
-        }),
-      ),
-    [sellers, projects, commissionPayments, historicalCommissions, expenses, molds, laborEntries],
+    () => sellers.map((s) => sellerReport(s, projects, commissionPayments, sellers)),
+    [sellers, projects, commissionPayments],
   );
 
-  const accounts = useMemo(
-    () =>
-      commissionAccounts(projects, commissionPayments, sellers, historicalCommissions, {
-        expenses,
-        molds,
-        laborEntries,
-      }),
-    [projects, commissionPayments, sellers, historicalCommissions, expenses, molds, laborEntries],
-  );
-  const pendingAccounts = accounts.filter(
-    (a) => a.pending > 0 && sellers.some((s) => s.id === a.sellerId),
-  );
-  const selectedAccount = payment
-    ? accounts.find(
-        (a) =>
-          a.key ===
-          (payment.historicalCommissionId
-            ? `historical:${payment.historicalCommissionId}`
-            : `project:${payment.projectId}`),
-      )
-    : undefined;
-  const openPayment = (sellerId = "", account?: CommissionAccount) => {
-    const options = pendingAccounts.filter((a) => !sellerId || a.sellerId === sellerId);
-    const chosen = account ?? (sellerId && options.length === 1 ? options[0] : undefined);
-    setPaymentError("");
-    setPayment({
-      id: uid("cp"),
-      sellerId: chosen?.sellerId || sellerId,
-      projectId: chosen?.projectId || "",
-      historicalCommissionId: chosen?.historicalCommissionId || "",
-      date: commissionToday(),
-      amount: chosen?.pending || 0,
-      method: "Transferencia",
-      note: "",
-    });
-  };
   const projectName = (id: string) => projects.find((p) => p.id === id)?.name ?? "Sin obra";
   const sellerName = (id: string) => sellers.find((s) => s.id === id)?.name ?? "Sin vendedor";
 
@@ -191,30 +126,23 @@ function VendedoresPage() {
       return;
     }
     saveSeller(editing);
-    toast.success("Vendedor guardado", {
-      description: `${editing.name} · ${editing.commissionRate}%`,
-    });
+    toast.success("Vendedor guardado", { description: `${editing.name} · ${editing.commissionRate}%` });
     setEditing(null);
   };
 
-  const submitPayment = async () => {
-    if (!payment || paymentBusy) return;
-    const issue = validateCommissionPayment(payment, accounts);
-    if (issue) {
-      setPaymentError(issue);
+  const submitPayment = () => {
+    if (!payment) return;
+    if (payment.amount <= 0) {
+      toast.error("El monto de la comisión debe ser mayor a cero");
       return;
     }
-    setPaymentBusy(true);
-    setPaymentError("");
-    try {
-      await addCommissionPayment(payment);
-      toast.success("Pago de comisión registrado", { description: currency(payment.amount) });
-      setPayment(null);
-    } catch (err) {
-      setPaymentError(err instanceof Error ? err.message : "No se pudo guardar el pago.");
-    } finally {
-      setPaymentBusy(false);
+    if (!payment.sellerId || !payment.projectId) {
+      toast.error("Seleccione vendedor y proyecto");
+      return;
     }
+    addCommissionPayment(payment);
+    toast.success("Pago de comisión registrado", { description: currency(payment.amount) });
+    setPayment(null);
   };
 
   return (
@@ -228,12 +156,19 @@ function VendedoresPage() {
           <Button
             size="sm"
             variant="outline"
-            aria-label="Pagar comisión"
-            disabled={loading || !!loadError || paymentBusy || !pendingAccounts.length}
-            onClick={() => openPayment()}
+            onClick={() =>
+              setPayment({
+                id: uid("cp"),
+                sellerId: sellers[0]?.id ?? "",
+                projectId: projects[0]?.id ?? "",
+                date: todayISO(),
+                amount: 0,
+                method: "Transferencia",
+                note: "",
+              })
+            }
           >
-            <HandCoins className="size-4" />{" "}
-            <span className="hidden sm:inline">Pagar comisión</span>
+            <HandCoins className="size-4" /> <span className="hidden sm:inline">Pagar comisión</span>
           </Button>
           <Button
             size="sm"
@@ -251,49 +186,20 @@ function VendedoresPage() {
         <CardContent className="px-5">
           <p className="font-display text-lg">Regla de comisiones del taller</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            En proyectos nuevos, la comisión se calcula sobre la utilidad: valor de venta menos
-            costos reales registrados = utilidad; sobre esa utilidad se aplica el porcentaje del
-            vendedor. Se incluyen gastos, mano de obra y costo proporcional del molde asociado. No
-            se usan estimados ni indirectos automáticos. Sin costos registrados, queda pendiente de
-            costos. Si no hay ganancia, la comisión es cero. Las comisiones históricas mantienen sus
-            importes manuales.
+            La comisión se genera únicamente sobre el dinero <strong>efectivamente cobrado</strong>,
+            nunca sobre el saldo pendiente. Ejemplo: obra de {currency(3000)} al 15% — si el cliente
+            paga {currency(1000)} se genera {currency(150)}; cuando paga {currency(2000)} más, se
+            generan {currency(300)} adicionales. Es un costo comercial, distinto de los costos de
+            producción.
           </p>
         </CardContent>
       </Card>
 
-      <CommissionHistory onPayment={openPayment} />
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-display text-xl">Comisiones pendientes por vendedor</h2>
-        <Button
-          variant="outline"
-          disabled={!commissionAdmin || loading || !!loadError || !sellers.length || paymentBusy}
-          onClick={() => setHistoricalOpen(true)}
-        >
-          <Plus className="size-4" />
-          Registrar comisión pendiente
-        </Button>
-      </div>
-      {!sellers.length && (
-        <p className="mt-3 text-sm text-muted-foreground">
-          Registre un vendedor para ingresar sus comisiones pendientes.
-        </p>
-      )}
-      <RecordTable
-        label="Vendedores y comisiones"
-        rows={reports}
-        rowKey={(r) => r.seller.id}
-        columns={[
-          { title: "Vendedor", value: (r) => r.seller.name },
-          { title: "Estado", value: (r) => r.status },
-          { title: "Generada", value: (r) => currency(r.generated) },
-          { title: "Pagada", value: (r) => currency(r.paid) },
-          { title: "Pendiente", value: (r) => currency(r.pending) },
-        ]}
-        renderDetails={(r) => {
+      <div className="mt-6 grid gap-5 xl:grid-cols-2">
+        {reports.map((r) => {
           const assignedClients = clients.filter((c) => c.sellerId === r.seller.id);
           const assignedQuotes = quotes.filter((q) => q.sellerId === r.seller.id);
-          const progress =
-            r.generated > 0 ? Math.round(((r.generated - r.pending) / r.generated) * 100) : 0;
+          const progress = r.generated > 0 ? Math.round((r.paid / r.generated) * 100) : 0;
           return (
             <Card key={r.seller.id}>
               <CardContent className="space-y-4 px-5">
@@ -302,8 +208,7 @@ function VendedoresPage() {
                     <p className="font-display truncate text-xl">{r.seller.name}</p>
                     <p className="truncate text-xs text-muted-foreground">{r.seller.role}</p>
                     <p className="mt-1 text-xs text-gold">
-                      Comisión {r.seller.commissionRate}% según la regla de cada obra ·{" "}
-                      {r.seller.phone}
+                      Comisión {r.seller.commissionRate}% sobre cobros · {r.seller.phone}
                     </p>
                   </div>
                   <Badge variant="outline" className={`shrink-0 text-xs ${statusTone(r.status)}`}>
@@ -348,21 +253,12 @@ function VendedoresPage() {
                   </div>
                 </dl>
 
-                <Progress value={Math.min(progress, 100)} className="h-1.5" />
+                <Progress value={progress} className="h-1.5" />
 
                 {r.projects.length > 0 && (
                   <ul className="space-y-2 text-xs">
                     {r.projects.map((p) => {
-                      const gen = commissionGenerated(p, sellers, {
-                        expenses,
-                        molds,
-                        laborEntries,
-                      });
-                      const costBasis = projectCommissionCosts(p, {
-                        expenses,
-                        molds,
-                        laborEntries,
-                      });
+                      const gen = commissionGenerated(p, sellers);
                       const paid = commissionPaid(p.id, commissionPayments);
                       return (
                         <li
@@ -371,19 +267,9 @@ function VendedoresPage() {
                         >
                           <div className="min-w-0">
                             <p className="truncate">{p.name}</p>
-                            <p>
-                              Comisión del proyecto: {p.commissionRate ?? r.seller.commissionRate}%
-                            </p>
-                            <p className="text-muted-foreground">
-                              {p.commissionBasis === "profit"
-                                ? costBasis.pendingCosts
-                                  ? "Pendiente de costos reales"
-                                  : `venta ${currency(p.price)} − costos reales ${currency(costBasis.amount)} = utilidad ${currency(p.price - costBasis.amount)}`
-                                : `cobrado ${currency(projectCollected(p))}`}{" "}
-                              · generada {currency(gen)} · pagada {currency(paid)} ·{" "}
-                              {p.commissionBasis === "profit" && costBasis.pendingCosts
-                                ? "Pendiente de costos"
-                                : commissionStatus(gen, paid)}
+                            <p className="truncate text-muted-foreground">
+                              cobrado {currency(projectCollected(p))} · generada {currency(gen)} ·
+                              pagada {currency(paid)} · {commissionStatus(gen, paid)}
                             </p>
                           </div>
                           <p className="shrink-0 text-gold">{currency(Math.max(gen - paid, 0))}</p>
@@ -407,8 +293,17 @@ function VendedoresPage() {
                   <Button
                     size="sm"
                     variant="ghost"
-                    disabled={loading || !!loadError || paymentBusy || r.pending <= 0}
-                    onClick={() => openPayment(r.seller.id)}
+                    onClick={() =>
+                      setPayment({
+                        id: uid("cp"),
+                        sellerId: r.seller.id,
+                        projectId: r.projects[0]?.id ?? projects[0]?.id ?? "",
+                        date: todayISO(),
+                        amount: Math.round(r.pending),
+                        method: "Transferencia",
+                        note: "",
+                      })
+                    }
                   >
                     <HandCoins className="size-4" /> Pagar comisión
                   </Button>
@@ -416,14 +311,7 @@ function VendedoresPage() {
                     size="sm"
                     variant="ghost"
                     className="text-destructive hover:text-destructive"
-                    disabled={!commissionAdmin}
                     onClick={() => {
-                      if (historicalCommissions.some((h) => h.sellerId === r.seller.id)) {
-                        toast.error(
-                          "Este vendedor tiene comisiones históricas registradas y debe conservarse.",
-                        );
-                        return;
-                      }
                       deleteSeller(r.seller.id);
                       toast.success("Vendedor eliminado");
                     }}
@@ -434,87 +322,8 @@ function VendedoresPage() {
               </CardContent>
             </Card>
           );
-        }}
-      />
-
-      <Card className="mt-8 overflow-hidden">
-        <CardHeader>
-          <CardTitle className="font-display text-lg">Comisiones históricas</CardTitle>
-        </CardHeader>
-        <CardContent className="px-0">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Vendedor / referencia</TableHead>
-                  <TableHead>Generación</TableHead>
-                  <TableHead className="text-right">Total generado</TableHead>
-                  <TableHead className="text-right">Abonos previos</TableHead>
-                  <TableHead className="text-right">Total pagado</TableHead>
-                  <TableHead className="text-right">Saldo pendiente</TableHead>
-                  <TableHead>Estado</TableHead>
-                  <TableHead />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {historicalCommissions.map((h) => {
-                  const account = accounts.find((a) => a.historicalCommissionId === h.id)!;
-                  return (
-                    <TableRow key={h.id}>
-                      <TableCell>
-                        <p>{sellerName(h.sellerId)}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {h.clientReference ||
-                            clients.find((c) => c.id === h.clientId)?.name ||
-                            "Sin cliente relacionado"}
-                        </p>
-                        <p className="text-xs">
-                          {h.workReference ||
-                            (h.projectId ? projectName(h.projectId) : "Sin obra relacionada")}
-                        </p>
-                        {h.notes && (
-                          <p className="max-w-72 whitespace-pre-wrap text-xs text-muted-foreground">
-                            {h.notes}
-                          </p>
-                        )}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">{longDate(h.generatedOn)}</TableCell>
-                      <TableCell className="text-right">{currency(account.generated)}</TableCell>
-                      <TableCell className="text-right">{currency(h.openingPaid)}</TableCell>
-                      <TableCell className="text-right">{currency(account.paid)}</TableCell>
-                      <TableCell className="text-right text-gold">
-                        {currency(account.pending)}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className={statusTone(account.status)}>
-                          {account.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={paymentBusy || account.pending <= 0 || loading || !!loadError}
-                          onClick={() => openPayment(h.sellerId, account)}
-                        >
-                          Pagar comisión
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-                {!historicalCommissions.length && (
-                  <TableRow>
-                    <TableCell colSpan={8} className="text-muted-foreground">
-                      No hay comisiones históricas registradas.
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
+        })}
+      </div>
 
       <Card className="mt-8 overflow-hidden">
         <CardHeader>
@@ -540,9 +349,7 @@ function VendedoresPage() {
                     <TableCell className="whitespace-nowrap">{longDate(x.date)}</TableCell>
                     <TableCell>{sellerName(x.sellerId)}</TableCell>
                     <TableCell className="max-w-56 truncate text-muted-foreground">
-                      {x.historicalCommissionId
-                        ? `Histórica · ${historicalCommissions.find((h) => h.id === x.historicalCommissionId)?.workReference || "Sin obra"}`
-                        : projectName(x.projectId)}
+                      {projectName(x.projectId)}
                     </TableCell>
                     <TableCell className="text-right whitespace-nowrap">
                       {currency(x.amount)}
@@ -559,19 +366,9 @@ function VendedoresPage() {
                         variant="ghost"
                         aria-label="Eliminar pago de comisión"
                         className="text-destructive hover:text-destructive"
-                        disabled={!commissionAdmin || paymentBusy}
-                        onClick={async () => {
-                          setPaymentBusy(true);
-                          try {
-                            await deleteCommissionPayment(x.id);
-                            toast.success("Pago de comisión eliminado");
-                          } catch (err) {
-                            toast.error(
-                              err instanceof Error ? err.message : "No se pudo eliminar el pago.",
-                            );
-                          } finally {
-                            setPaymentBusy(false);
-                          }
+                        onClick={() => {
+                          deleteCommissionPayment(x.id);
+                          toast.success("Pago de comisión eliminado");
                         }}
                       >
                         <Trash2 className="size-4" />
@@ -594,8 +391,7 @@ function VendedoresPage() {
                 : "Nuevo vendedor"}
             </DialogTitle>
             <DialogDescription>
-              El porcentaje se aplica a la utilidad en proyectos nuevos. Las obras anteriores
-              conservan su regla sobre cobros.
+              El porcentaje se aplica solo al dinero cobrado de cada obra.
             </DialogDescription>
           </DialogHeader>
           {editing && (
@@ -624,7 +420,6 @@ function VendedoresPage() {
                   min={0}
                   max={60}
                   step="0.5"
-                  disabled={!commissionAdmin}
                   value={editing.commissionRate}
                   onChange={(e) =>
                     setEditing({ ...editing, commissionRate: Number(e.target.value) })
@@ -659,9 +454,7 @@ function VendedoresPage() {
         </DialogContent>
       </Dialog>
 
-      {historicalOpen && <HistoricalCommissionDialog onClose={() => setHistoricalOpen(false)} />}
-
-      <Dialog open={!!payment} onOpenChange={(o) => !o && !paymentBusy && setPayment(null)}>
+      <Dialog open={!!payment} onOpenChange={(o) => !o && setPayment(null)}>
         <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="font-display text-2xl">Pago de comisión</DialogTitle>
@@ -670,23 +463,14 @@ function VendedoresPage() {
             </DialogDescription>
           </DialogHeader>
           {payment && (
-            <fieldset disabled={paymentBusy} className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="commission-payment-seller">Vendedor</Label>
+                <Label>Vendedor</Label>
                 <Select
                   value={payment.sellerId}
-                  disabled={paymentBusy}
-                  onValueChange={(v) =>
-                    setPayment({
-                      ...payment,
-                      sellerId: v,
-                      projectId: "",
-                      historicalCommissionId: "",
-                      amount: 0,
-                    })
-                  }
+                  onValueChange={(v) => setPayment({ ...payment, sellerId: v })}
                 >
-                  <SelectTrigger id="commission-payment-seller" className="w-full">
+                  <SelectTrigger className="w-full">
                     <SelectValue placeholder="Seleccione" />
                   </SelectTrigger>
                   <SelectContent>
@@ -699,54 +483,36 @@ function VendedoresPage() {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="commission-payment-target">Comisión / obra</Label>
-                <select
-                  id="commission-payment-target"
-                  className="w-full rounded-sm border bg-background p-2 text-sm"
-                  value={selectedAccount?.key || ""}
-                  onChange={(e) => {
-                    const account = accounts.find((a) => a.key === e.target.value);
-                    setPayment({
-                      ...payment,
-                      projectId: account?.projectId || "",
-                      historicalCommissionId: account?.historicalCommissionId || "",
-                      amount: account?.pending || 0,
-                    });
-                  }}
+                <Label>Proyecto</Label>
+                <Select
+                  value={payment.projectId}
+                  onValueChange={(v) => setPayment({ ...payment, projectId: v })}
                 >
-                  <option value="">Seleccione una comisión pendiente</option>
-                  {pendingAccounts
-                    .filter((a) => a.sellerId === payment.sellerId)
-                    .map((a) => (
-                      <option key={a.key} value={a.key}>
-                        {a.historicalCommissionId ? "Histórica · " : "Obra · "}
-                        {a.label} · saldo {currency(a.pending)}
-                      </option>
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Seleccione" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {projects.map((p) => (
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.name}
+                      </SelectItem>
                     ))}
-                </select>
+                  </SelectContent>
+                </Select>
               </div>
-              <p className="text-sm text-gold sm:col-span-2">
-                Saldo disponible:{" "}
-                {selectedAccount ? currency(selectedAccount.pending) : "Seleccione una comisión"}.
-                Puede registrar un abono parcial.
-              </p>
               <div className="space-y-2">
-                <Label htmlFor="commission-payment-date">Fecha</Label>
+                <Label>Fecha</Label>
                 <Input
-                  id="commission-payment-date"
                   type="date"
                   value={payment.date}
                   onChange={(e) => setPayment({ ...payment, date: e.target.value })}
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="commission-payment-amount">Monto (USD)</Label>
+                <Label>Monto (USD)</Label>
                 <Input
                   type="number"
-                  id="commission-payment-amount"
-                  min={0.01}
-                  step="0.01"
-                  max={selectedAccount?.pending}
+                  min={0}
                   value={payment.amount}
                   onChange={(e) => setPayment({ ...payment, amount: Number(e.target.value) })}
                 />
@@ -776,22 +542,14 @@ function VendedoresPage() {
                   onChange={(e) => setPayment({ ...payment, note: e.target.value })}
                 />
               </div>
-            </fieldset>
-          )}
-          {paymentError && (
-            <p role="alert" className="text-sm text-destructive">
-              {paymentError}
-            </p>
+            </div>
           )}
           <DialogFooter>
-            <Button variant="ghost" disabled={paymentBusy} onClick={() => setPayment(null)}>
+            <Button variant="ghost" onClick={() => setPayment(null)}>
               Cancelar
             </Button>
-            <Button
-              disabled={paymentBusy || loading || !!loadError}
-              onClick={() => void submitPayment()}
-            >
-              <Plus className="size-4" /> {paymentBusy ? "Guardando…" : "Registrar pago"}
+            <Button onClick={submitPayment}>
+              <Plus className="size-4" /> Registrar pago
             </Button>
           </DialogFooter>
         </DialogContent>

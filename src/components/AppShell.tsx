@@ -1,15 +1,10 @@
-import { AssistantDock } from "@/components/valverde/AssistantDock";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
-  FileText,
-  NotebookPen,
-  MapPin,
   LayoutDashboard,
   Users,
   Hammer,
   Receipt,
   Sparkle,
-  BookOpen,
   Calculator,
   Boxes,
   ClipboardList,
@@ -35,7 +30,6 @@ const NAV = [
   { to: "/", label: "Inicio", icon: LayoutDashboard },
   { to: "/clientes", label: "Clientes", icon: Users },
   { to: "/cotizador", label: "Cotizador", icon: Calculator },
-  { to: "/ventas", label: "Ventas y metas", icon: Wallet },
   { to: "/proyectos", label: "Proyectos", icon: Hammer },
   { to: "/produccion", label: "Órdenes de Trabajo", icon: ClipboardList },
   { to: "/gastos", label: "Costos y Gastos", icon: Receipt },
@@ -44,13 +38,9 @@ const NAV = [
   { to: "/moldes", label: "Moldes y Fichas", icon: Boxes },
   { to: "/inventario", label: "Inventario", icon: PackageSearch },
   { to: "/modelos", label: "Modelos y Obras", icon: Images },
-  { to: "/documentos", label: "Documentos", icon: FileText },
-  { to: "/notas", label: "Notas y pendientes", icon: NotebookPen },
-  { to: "/gestion-comercial", label: "Gestión comercial", icon: MapPin },
   { to: "/vendedores", label: "Vendedores y Comisiones", icon: HandCoins },
   { to: "/rentabilidad", label: "Rentabilidad", icon: PieChart },
   { to: "/valverde-ia", label: "Valverde IA", icon: Sparkle },
-  { to: "/cerebro-valverde", label: "Cerebro Valverde", icon: BookOpen },
 ] as const;
 
 const BOTTOM_NAV = [
@@ -121,7 +111,7 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-background">
-      <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col overflow-y-auto border-r border-border bg-sidebar px-5 py-7 lg:flex">
+      <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r border-border bg-sidebar px-5 py-7 lg:flex">
         <Brand />
         <div className="gold-rule mt-5 mb-6" />
         <NavLinks />
@@ -172,7 +162,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="px-4 pt-6 pb-44 sm:px-6 lg:pb-28">
+        <main className="px-4 pt-6 pb-28 sm:px-6 lg:pb-12">
           {loadError ? (
             <div className="mb-6 rounded-sm border border-destructive/40 bg-destructive/5 p-4">
               <p className="text-sm font-medium text-destructive">
@@ -190,7 +180,6 @@ export function AppShell({
         </main>
       </div>
 
-      {pathname !== "/valverde-ia" && <AssistantDock />}
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 backdrop-blur lg:hidden">
         <div className="grid grid-cols-5">
           {BOTTOM_NAV.map(({ to, label, icon: Icon }) => {
