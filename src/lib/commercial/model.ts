@@ -14,6 +14,7 @@ export type PlaceDraft = {
   sector: string;
   address: string;
   phone: string;
+  email: string;
   maps_url: string;
   source_url: string;
   latitude: number | null;
@@ -33,6 +34,7 @@ export const blankPlace = (): PlaceDraft => ({
   sector: "",
   address: "",
   phone: "",
+  email: "",
   maps_url: "",
   source_url: "",
   latitude: null,
@@ -70,6 +72,8 @@ export function validatePlace(p: PlaceDraft): string | null {
   )
     return "Las coordenadas no son válidas.";
   if (p.maps_url && !safeMapsUrl(p.maps_url)) return "Use un enlace HTTPS de Google Maps.";
+  const email = (p.email ?? "").trim();
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "El correo electrónico no es válido.";
   return null;
 }
 export function directionsUrl(p: PlaceDraft): string | null {

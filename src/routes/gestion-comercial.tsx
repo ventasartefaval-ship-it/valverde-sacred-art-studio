@@ -74,7 +74,9 @@ function Workspace() {
       places.filter(
         (p) =>
           (!search ||
-            `${p.name} ${p.address}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())) &&
+            `${p.name} ${p.address} ${p.email}`
+              .toLocaleLowerCase()
+              .includes(search.toLocaleLowerCase())) &&
           (!sector || p.sector === sector) &&
           (!vicariate || p.vicariate === vicariate) &&
           (!seller || p.seller_id === seller) &&
@@ -173,9 +175,10 @@ function Workspace() {
         </a>
       </div>
       <p className="text-sm text-muted-foreground">
-        Directorio de la Arquidiócesis consultado el 27/09/2026. Sectores y vicarías según la
-        fuente. Incorporar no duplica ni reemplaza fichas existentes. Las parroquias se registran
-        como prospectos; puede vincular un cliente cuando corresponda.
+        Directorio de la Arquidiócesis consultado el 11/10/2026. Sectores, vicarías y correos
+        según la fuente (correos publicados, sin comprobar actividad del buzón). Incorporar no
+        duplica ni reemplaza fichas existentes. Las parroquias se registran como prospectos;
+        puede vincular un cliente cuando corresponda.
       </p>
       {error ? (
         <p role="alert" className="text-destructive">
@@ -185,7 +188,7 @@ function Workspace() {
         <p>Cargando directorio…</p>
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-4">
             <div className="rounded border p-4">{places.length} iglesias y parroquias</div>
             <div className="rounded border p-4">
               {places.filter((p) => p.latitude !== null).length} ubicaciones confirmadas
@@ -193,11 +196,15 @@ function Workspace() {
             <div className="rounded border p-4">
               {places.filter((p) => p.status === "Seguimiento").length} con seguimiento
             </div>
+            <div className="rounded border p-4">
+              {places.filter((p) => p.email).length} con correo ·{" "}
+              {places.filter((p) => !p.email).length} pendientes
+            </div>
           </div>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
             <Input
               aria-label="Buscar iglesia"
-              placeholder="Buscar iglesia o dirección"
+              placeholder="Buscar iglesia, dirección o correo"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -298,6 +305,15 @@ function Workspace() {
                         <p className="text-xs font-normal text-muted-foreground">
                           {p.address || "Dirección pendiente"}
                         </p>
+                        <p className="text-xs font-normal">
+                          {p.email ? (
+                            <a className="underline" href={`mailto:${p.email}`}>
+                              {p.email}
+                            </a>
+                          ) : (
+                            <span className="text-muted-foreground">Correo pendiente</span>
+                          )}
+                        </p>
                       </td>
                       <td className="p-3">
                         {p.sector || "Sin sector"}
@@ -351,6 +367,21 @@ function Workspace() {
               <div className="grid gap-3 sm:grid-cols-2">
                 {field("name", "Nombre *")}
                 {field("phone", "Teléfono")}
+                <label className="grid gap-1 text-sm">
+                  Correo electrónico
+                  <Input
+                    type="email"
+                    value={draft.email}
+                    onChange={(e) => setDraft({ ...draft, email: e.target.value })}
+                  />
+                  {draft.email.trim() ? (
+                    <a className="text-xs underline" href={`mailto:${draft.email.trim()}`}>
+                      Redactar correo
+                    </a>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">Correo pendiente</span>
+                  )}
+                </label>
                 {field("sector", "Sector")}
                 {field("vicariate", "Vicaría")}
                 {field("address", "Dirección")}
