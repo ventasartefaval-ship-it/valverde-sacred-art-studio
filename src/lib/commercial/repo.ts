@@ -7,17 +7,18 @@ const table = () => (supabase as any).from("commercial_places");
 export async function loadPlaces(): Promise<Place[]> {
   const { data, error } = await table()
     .select(
-      "id,updated_at,source_id,name,vicariate,sector,address,phone,maps_url,source_url,latitude,longitude,seller_id,client_id,status,notes,next_visit,visits",
+      "id,updated_at,source_id,name,vicariate,sector,address,phone,email,maps_url,source_url,latitude,longitude,seller_id,client_id,status,notes,next_visit,visits",
     )
     .order("name");
   if (error)
     throw new Error("No se pudo cargar Gestión comercial. Revise la conexión y vuelva a intentar.");
-  return data;
+  return (data as Place[]).map((p) => ({ ...p, email: p.email ?? "" }));
 }
 export async function savePlace(draft: PlaceDraft, previous?: Place): Promise<void> {
-  const invalid = validatePlace(draft);
+  const trimmed = { ...draft, email: (draft.email ?? "").trim() };
+  const invalid = validatePlace(trimmed);
   if (invalid) throw new Error(invalid);
-  const value = { ...draft, name: draft.name.trim() };
+  const value = { ...trimmed, name: draft.name.trim() };
   const query = previous
     ? table().update(value).eq("id", previous.id).eq("updated_at", previous.updated_at)
     : table().insert(value);
