@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useStore } from "@/lib/store";
+import { MailWorkspace } from "@/components/commercial/MailWorkspace";
 import { CommercialMap } from "@/components/commercial/CommercialMap";
 import {
   blankPlace,
@@ -18,6 +19,7 @@ import {
 import { loadPlaces, savePlace, importDirectory, directoryCount } from "@/lib/commercial/repo";
 
 export const Route = createFileRoute("/gestion-comercial")({
+  ssr: false,
   head: () => ({ meta: [{ title: "Gestión comercial · Valverde Sacrum Manager" }] }),
   component: Page,
 });
@@ -143,6 +145,10 @@ function Workspace() {
   }
   return (
     <div className="space-y-5">
+      <details>
+        <summary className="cursor-pointer font-medium">Correo comercial · Borradores y seguimiento</summary>
+        <MailWorkspace places={places} />
+      </details>
       <div className="flex flex-wrap gap-2">
         <Button
           onClick={() => {
