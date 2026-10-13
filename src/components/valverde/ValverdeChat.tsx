@@ -1,6 +1,9 @@
-import {CostDraftCard,type DraftState} from './CostDraftCard';
-import {parseCostIntent} from '@/lib/valverde/cost-intent';
-import {Dialog,DialogContent,DialogTitle} from '@/components/ui/dialog';
+import { isProjectCommand, PROJECT_VOICE_DRAFT } from "@/lib/valverde/project-command";
+import { parseVoiceCommand, type CommandDraft } from "@/lib/valverde/voice-commands";
+import { VoiceCommandReview } from "./VoiceCommandReview";
+import { CostDraftCard, type DraftState } from "./CostDraftCard";
+import { parseCostIntent } from "@/lib/valverde/cost-intent";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { SalesCommandDialog } from "./SalesCommandDialog";
 import {
   isSalesQuestion,
@@ -65,17 +68,58 @@ import emblema from "@/assets/valverde-ia-emblema.png";
 
 export function ValverdeChat() {
   const store = useStore();
-  const [costDraft,setCostDraft]=useState<DraftState|null>(null);
-  async function confirmCost(){
-    if(!costDraft||costDraft.status==='saving'||costDraft.status==='saved')return;
-    const d=costDraft.draft;setCostDraft({...costDraft,status:'saving'});
+  const [command, setCommand] = useState<CommandDraft | null>(null);
+  const [costDraft, setCostDraft] = useState<DraftState | null>(null);
+  async function confirmCost() {
+    if (!costDraft || costDraft.status === "saving" || costDraft.status === "saved") return;
+    const d = costDraft.draft;
+    setCostDraft({ ...costDraft, status: "saving" });
     try {
-      if(d.kind==='mano_obra') await store.saveLaborEntry({id:d.id,projectId:d.projectId,person:d.person,role:d.role||'Otros',stage:'D. Mano de obra',date:d.date,quantity:1,unit:'Jornada',rate:d.amount,amount:d.amount,notes:d.concept+' · registrado con Valverde IA'});
-      else await store.saveExpense({id:d.id,scope:d.kind==='operativo'?'operating':'production',projectId:d.kind==='operativo'?'':d.projectId,date:d.date,stage:d.stage||'F. Otros',category:d.kind==='operativo'?d.category:d.stage?.slice(3)||'Otros',concept:d.concept,quantity:1,unit:'Unidad',unitCost:d.amount,amount:d.amount,supplier:d.person,notes:'Registrado con Valverde IA'});
-      const {data,error}=await (supabase as any).from(d.kind==='mano_obra'?'labor_entries':'cost_entries').select('id').eq('id',d.id).single();
-      if(error||!data)throw new Error(error?.message||'No se pudo comprobar el registro');
-      await store.refresh();setCostDraft({...costDraft,status:'saved',savedId:d.id});
-    }catch(e){setCostDraft({...costDraft,status:'error',error:e instanceof Error?e.message:'No se pudo guardar'});}
+      if (d.kind === "mano_obra")
+        await store.saveLaborEntry({
+          id: d.id,
+          projectId: d.projectId,
+          person: d.person,
+          role: d.role || "Otros",
+          stage: "D. Mano de obra",
+          date: d.date,
+          quantity: 1,
+          unit: "Jornada",
+          rate: d.amount,
+          amount: d.amount,
+          notes: d.concept + " · registrado con Valverde IA",
+        });
+      else
+        await store.saveExpense({
+          id: d.id,
+          scope: d.kind === "operativo" ? "operating" : "production",
+          projectId: d.kind === "operativo" ? "" : d.projectId,
+          date: d.date,
+          stage: d.stage || "F. Otros",
+          category: d.kind === "operativo" ? d.category : d.stage?.slice(3) || "Otros",
+          concept: d.concept,
+          quantity: 1,
+          unit: "Unidad",
+          unitCost: d.amount,
+          amount: d.amount,
+          supplier: d.person,
+          notes: "Registrado con Valverde IA",
+        });
+      const { data, error } = await (supabase as any)
+        .from(d.kind === "mano_obra" ? "labor_entries" : "cost_entries")
+        .select("id")
+        .eq("id", d.id)
+        .single();
+      if (error || !data) throw new Error(error?.message || "No se pudo comprobar el registro");
+      await store.refresh();
+      setCostDraft({ ...costDraft, status: "saved", savedId: d.id });
+    } catch (e) {
+      setCostDraft({
+        ...costDraft,
+        status: "error",
+        error: e instanceof Error ? e.message : "No se pudo guardar",
+      });
+    }
   }
 
   const [salesCommand, setSalesCommand] = useState<string | null>(null);
@@ -96,9 +140,31 @@ export function ValverdeChat() {
   const [querying, setQuerying] = useState(false);
   async function send(question: string) {
     if (!question.trim() || inFlight.current || loading) return;
+    if (command) return;
+    if (isProjectCommand(question)) {
+      sessionStorage.setItem(PROJECT_VOICE_DRAFT, question);
+      window.location.assign("/proyectos?voz=1");
+      return;
+    }
+    const proposal = parseVoiceCommand(question, {
+      today,
+      supplierNames: store.suppliers.map((s) => s.name),
+    });
+    const costIntent = parseCostIntent(question, {
+      projects: store.projects,
+      knownPeople: [
+        ...store.suppliers.map((p) => p.name),
+        ...store.laborEntries.map((p) => p.person),
+      ],
+      today,
+    });
     inFlight.current = true;
     setQuerying(true);
-    if (isSalesQuestion(question)) {
+    if (
+      saleCommand(question) ||
+      targetCommand(question) ||
+      (isSalesQuestion(question) && !proposal && costIntent.kind === "none")
+    ) {
       try {
         if (saleCommand(question) || targetCommand(question)) {
           setSalesCommand(question);
@@ -149,11 +215,35 @@ export function ValverdeChat() {
       }
       return;
     }
-    const costIntent=parseCostIntent(question,{projects:store.projects,knownPeople:[...store.suppliers.map(p=>p.name),...store.laborEntries.map(p=>p.person)],today});
-    if(costIntent.kind!=='none'){
-      if(costIntent.kind==='draft')setCostDraft({draft:{...costIntent.draft,id:crypto.randomUUID()},notes:costIntent.notes,status:'pending'});
-      else setMessages(prev=>[...prev,{id:crypto.randomUUID(),question,answer:{kind:'missing',sources:[],text:costIntent.message},scope:'taller',at:new Date().toLocaleString('es-EC')}]);
-      setInput('');inFlight.current=false;setQuerying(false);return;
+    if (proposal && proposal.kind !== "expense") {
+      setCommand(proposal);
+      setInput("");
+      inFlight.current = false;
+      setQuerying(false);
+      return;
+    }
+    if (costIntent.kind !== "none") {
+      if (costIntent.kind === "draft")
+        setCostDraft({
+          draft: { ...costIntent.draft, id: crypto.randomUUID() },
+          notes: costIntent.notes,
+          status: "pending",
+        });
+      else
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: crypto.randomUUID(),
+            question,
+            answer: { kind: "missing", sources: [], text: costIntent.message },
+            scope: "taller",
+            at: new Date().toLocaleString("es-EC"),
+          },
+        ]);
+      setInput("");
+      inFlight.current = false;
+      setQuerying(false);
+      return;
     }
     if (isLoanQuestion(question)) {
       let answer: Answer;
@@ -199,7 +289,8 @@ export function ValverdeChat() {
       !isDeliveryQuestion(question) &&
       isDocumentQuestion(question, documentContext) &&
       !/resumen de cotizaciones/i.test(question);
-    const queryScope = isDeliveryQuestion(question) || documentQuery || projectQuery
+    const queryScope =
+      isDeliveryQuestion(question) || documentQuery || projectQuery
         ? "taller"
         : previousFinancialQuery && isFinancialFollowup(question)
           ? "taller"
@@ -409,7 +500,26 @@ export function ValverdeChat() {
   }
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
-      {costDraft&&<Dialog open onOpenChange={v=>{if(!v&&costDraft.status!=='saving')setCostDraft(null)}}><DialogContent className="max-h-[90dvh] overflow-y-auto"><DialogTitle>Revisar costo</DialogTitle><CostDraftCard state={costDraft} projects={store.projects} onChange={draft=>setCostDraft({...costDraft,draft})} onConfirm={confirmCost} onCancel={()=>setCostDraft(null)}/></DialogContent></Dialog>}
+      {command && <VoiceCommandReview initial={command} onClose={() => setCommand(null)} />}
+      {costDraft && (
+        <Dialog
+          open
+          onOpenChange={(v) => {
+            if (!v && costDraft.status !== "saving") setCostDraft(null);
+          }}
+        >
+          <DialogContent className="max-h-[90dvh] overflow-y-auto">
+            <DialogTitle>Revisar costo</DialogTitle>
+            <CostDraftCard
+              state={costDraft}
+              projects={store.projects}
+              onChange={(draft) => setCostDraft({ ...costDraft, draft })}
+              onConfirm={confirmCost}
+              onCancel={() => setCostDraft(null)}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
       {salesCommand && (
         <SalesCommandDialog
           question={salesCommand}
@@ -421,6 +531,40 @@ export function ValverdeChat() {
           }}
         />
       )}
+      <details className="rounded-sm border p-3">
+        <summary className="cursor-pointer text-sm">Comandos de voz</summary>
+        <p className="mt-2 text-sm">
+          El dictado completa el texto. Revise y pulse Enviar. Las respuestas aparecen por escrito.
+        </p>
+        <ul className="mt-2 list-disc space-y-2 pl-5 text-sm">
+          <li>
+            Consulta: Resumen de proyectos; Cuentas por pagar; Comisiones pendientes; Busca la
+            cotizacion.
+          </li>
+          <li>
+            Costos: Registra un costo de 80 dolares por resina para San Sebastian; Registra mano de
+            obra de 80 dolares a Tulio por lijado; Registra un gasto operativo de 25 dolares en
+            transporte.
+          </li>
+          <li>
+            Salida: Registra un pago de 85 dolares al proveedor Tulio hoy en efectivo. Seleccione la
+            cuenta pendiente exacta.
+          </li>
+          <li>
+            Entrada: Registra un cobro de 85 dolares del cliente hoy en efectivo. Seleccione el
+            proyecto. Si solo dice abono, confirme el sentido del dinero.
+          </li>
+          <li>Altas: Crea un cliente; Crea un proyecto. Complete la ficha.</li>
+          <li>
+            Ventas y metas: Registra una venta; Mi meta de ventas es $5000 para octubre de 2026;
+            Establece la meta de noviembre de 2026 en $6000. Requieren la cuenta administradora.
+          </li>
+        </ul>
+        <p className="mt-2 text-sm">
+          Revise los datos antes de confirmar. La ficha de pagos, cobros y clientes comprueba si el
+          servicio permite guardar. Un borrador no es un registro guardado.
+        </p>
+      </details>
       <details className="rounded-sm border p-3">
         <summary className="cursor-pointer text-sm">Fuentes y opciones de consulta</summary>
         <p className="text-sm">

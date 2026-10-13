@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import ts from 'typescript';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+const exports={};
+vm.runInNewContext(ts.transpileModule(readFileSync('src/lib/valverde/project-command.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports,require:()=>({normalizeCommand:s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim()})});
+const clients=[{id:'real-id',name:'Padre Julio',organization:'María Reina'}];
+test('creación distingue pagos y consultas',()=>{assert.equal(exports.isProjectCommand('Crea un proyecto San José'),true);assert.equal(exports.isProjectCommand('Registra un abono para el proyecto San José'),false);});
+test('nombre, cliente por ID, precio y trabajo',()=>{const d=exports.projectVoiceDraft('Crea un proyecto San José, escultura para Padre Julio, precio 2500 dólares',clients);assert.equal(d.name,'San José');assert.equal(d.clientId,'real-id');assert.equal(d.price,2500);assert.equal(d.workType,'Escultura');});
+test('cliente ambiguo requiere selección',()=>{assert.equal(exports.projectVoiceDraft('Crea un proyecto San José para Padre Julio',[...clients,{...clients[0],id:'another'}]).clientId,'');});
+test('producción propia sin cliente inventado',()=>{const d=exports.projectVoiceDraft('Crea un proyecto Virgen, producción propia',clients);assert.equal(d.projectKind,'own');assert.equal(d.clientId,'');});
+test('fechas explícitas y datos faltantes',()=>{const d=exports.projectVoiceDraft('Crea un proyecto Mural, inicio 2026-10-11, entrega 2026-11-01',[]);assert.equal(d.dueDate,'2026-11-01');assert.equal(exports.projectVoiceDraft('Crea un proyecto Virgen',[]).dueDate,'');});
+test('duplicados normalizados por cliente',()=>{assert.equal(exports.duplicateVoiceProject({name:'San Jose',clientId:'a'},[{name:'San José',clientId:'a'}]),true);});

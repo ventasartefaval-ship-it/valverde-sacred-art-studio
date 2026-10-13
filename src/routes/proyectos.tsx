@@ -1,3 +1,8 @@
+import {
+  PROJECT_VOICE_DRAFT,
+  projectVoiceDraft,
+  duplicateVoiceProject,
+} from "@/lib/valverde/project-command";
 import { SaleRegistrationDialog } from "@/components/SaleRegistrationDialog";
 import { ProjectDeliveries } from "@/components/ProjectDeliveries";
 import { ProjectSettings } from "@/components/projects/ProjectSettings";
@@ -12,7 +17,7 @@ import { salesOriginSummary } from "@/lib/sales-origin";
 import { SalesOriginFields } from "@/components/SalesOriginFields";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { LayoutGrid, Pencil, Plus, Rows3, Search, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/AppShell";
@@ -80,10 +85,12 @@ export const Route = createFileRoute("/proyectos")({
   validateSearch: (
     search: Record<string, unknown>,
   ): {
+    voz?: string | undefined;
     proyecto?: string | undefined;
     pestana?: string | undefined;
     foto?: string | undefined;
   } => ({
+    voz: search["voz"] === "1" ? "1" : undefined,
     proyecto: typeof search["proyecto"] === "string" ? search["proyecto"] : undefined,
     pestana:
       typeof search["pestana"] === "string" &&
@@ -147,6 +154,7 @@ function ProyectosPage() {
   const management = useProjectManagement();
   const navigate = Route.useNavigate();
   const {
+    loading,
     projects,
     clients,
     expenses,
@@ -165,6 +173,18 @@ function ProyectosPage() {
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("todos");
   const [editing, setEditing] = useState<Project | null>(null);
+  const [voiceDraft, setVoiceDraft] = useState(false);
+  const [savingVoice, setSavingVoice] = useState(false);
+  const voiceOpened = useRef(false);
+  const voiceSaving = useRef(false);
+  useEffect(() => {
+    if (loading || search.voz !== "1" || voiceOpened.current) return;
+    const instruction = sessionStorage.getItem(PROJECT_VOICE_DRAFT);
+    if (!instruction) return;
+    voiceOpened.current = true;
+    setEditing({ ...emptyProject(""), ...projectVoiceDraft(instruction, clients) });
+    setVoiceDraft(true);
+  }, [loading, search.voz, clients]);
   const [errors, setErrors] = useState<
     Partial<Record<"name" | "clientId" | "price" | "advance" | "dueDate", string>>
   >({});
@@ -209,7 +229,7 @@ function ProyectosPage() {
   }, [projects, clients, query, statusFilter]);
 
   const submit = async () => {
-    if (!editing) return;
+    if (!editing || voiceSaving.current) return;
     const next: Partial<Record<"name" | "clientId" | "price" | "advance" | "dueDate", string>> = {};
     if (!editing.name.trim()) next.name = "Indique el nombre de la obra.";
     if (!editing.clientId && editing.projectKind !== "own")
@@ -220,18 +240,39 @@ function ProyectosPage() {
       next.advance = "El anticipo no puede superar el precio acordado.";
     if (editing.dueDate < editing.startDate)
       next.dueDate = "La entrega no puede ser anterior al inicio.";
+    if (voiceDraft) {
+      if (!editing.startDate || !editing.dueDate) next.dueDate = "Indique inicio y entrega.";
+      if (
+        duplicateVoiceProject(
+          editing,
+          projects.filter((p) => p.id !== editing.id),
+        )
+      )
+        next.name = "Ya existe un proyecto con ese nombre y cliente. Revíselo antes de crear otro.";
+    }
     setErrors(next);
     if (Object.keys(next).length) {
       toast.error("Revise los campos marcados");
       return;
     }
     try {
+      if (voiceDraft) {
+        voiceSaving.current = true;
+        setSavingVoice(true);
+      }
       await saveProject(editing);
+      if (voiceDraft) {
+        sessionStorage.removeItem(PROJECT_VOICE_DRAFT);
+        setVoiceDraft(false);
+      }
       await management.refetch();
       toast.success("Proyecto guardado", { description: editing.name });
       setEditing(null);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));
+    } finally {
+      voiceSaving.current = false;
+      setSavingVoice(false);
     }
   };
 
@@ -529,7 +570,21 @@ function ProyectosPage() {
                 </TabsList>
                 <TabsContent value="general" className="space-y-4">
                   <ProjectSettings project={detail} />
-                  {detail.projectKind === "own" ? <Button asChild variant="outline"><Link to="/inventario">Gestionar venta en Inventario</Link></Button> : <Button variant="outline" onClick={() => { openDetail(null); setSaleProject(detail); }}>Registrar venta</Button>}
+                  {detail.projectKind === "own" ? (
+                    <Button asChild variant="outline">
+                      <Link to="/inventario">Gestionar venta en Inventario</Link>
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        openDetail(null);
+                        setSaleProject(detail);
+                      }}
+                    >
+                      Registrar venta
+                    </Button>
+                  )}
                   <Button
                     size="sm"
                     variant="outline"
@@ -899,15 +954,40 @@ function ProyectosPage() {
       </Dialog>
 
       {/* Form dialog */}
-      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
+      <Dialog
+        open={!!editing}
+        onOpenChange={(o) => {
+          if (!o && !savingVoice) {
+            setEditing(null);
+            setVoiceDraft(false);
+            sessionStorage.removeItem(PROJECT_VOICE_DRAFT);
+          }
+        }}
+      >
         <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="font-display text-2xl">
               {editing && projects.some((p) => p.id === editing.id) ? "Editar obra" : "Nueva obra"}
             </DialogTitle>
-            <DialogDescription>El saldo pendiente se calcula automáticamente.</DialogDescription>
+            <DialogDescription>
+              {voiceDraft
+                ? "Datos preparados desde tu instrucción. Revisa los campos completados y completa solo lo que falta. Confirma para crear el proyecto; no se registran cobros."
+                : "El saldo pendiente se calcula automáticamente."}
+            </DialogDescription>
           </DialogHeader>
 
+          {voiceDraft && editing && (
+            <p className="text-sm">
+              {editing.saleMethod === "whatsapp"
+                ? "Modalidad: Compra por WhatsApp. "
+                : editing.saleMethod === "quote"
+                  ? "Modalidad: Con cotización. "
+                  : ""}
+              {!editing.clientId && editing.projectKind !== "own"
+                ? "Cliente sin coincidencia única: selecciona el registro correcto."
+                : ""}
+            </p>
+          )}
           {editing && (
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2 sm:col-span-2">
@@ -1218,10 +1298,24 @@ function ProyectosPage() {
           )}
 
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setEditing(null)}>
+            <Button
+              variant="ghost"
+              disabled={savingVoice}
+              onClick={() => {
+                setEditing(null);
+                setVoiceDraft(false);
+                sessionStorage.removeItem(PROJECT_VOICE_DRAFT);
+              }}
+            >
               Cancelar
             </Button>
-            <Button onClick={submit}>Guardar obra</Button>
+            <Button disabled={savingVoice} onClick={submit}>
+              {savingVoice
+                ? "Guardando…"
+                : voiceDraft
+                  ? "Confirmar y crear proyecto"
+                  : "Guardar obra"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

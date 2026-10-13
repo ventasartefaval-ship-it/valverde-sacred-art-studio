@@ -70,16 +70,9 @@ export function ProjectSettings({ project }: { project: Project }) {
       </p>
       <label className="grid gap-1 text-sm">
         Modalidad de venta
-        <select
-          className="rounded border bg-background p-2"
-          value={draft.saleMethod ?? ""}
-          onChange={(e) =>
-            setDraft({ ...draft, saleMethod: e.target.value as Project["saleMethod"] })
-          }
-        >
-          <option value="" disabled>
-            Sin especificar
-          </option>
+        <select className="rounded border bg-background p-2" value={draft.saleMethod ?? ""}
+          onChange={(e) => setDraft({ ...draft, saleMethod: e.target.value as Project["saleMethod"] })}>
+          <option value="" disabled>Sin especificar</option>
           <option value="quote">Con cotización</option>
           <option value="whatsapp">Compra por WhatsApp</option>
         </select>
@@ -127,18 +120,16 @@ export function ProjectSettings({ project }: { project: Project }) {
       </fieldset>
       <fieldset className="grid gap-2">
         <legend className="mb-2 font-medium">Documentación crítica requerida para esta obra</legend>
-        {["Cotización", "Contrato", "Factura (referencia)", "Acta de entrega-recepción"].map(
-          (c) => (
-            <label key={c} className="flex gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={draft.criticalDocuments?.includes(c) ?? false}
-                onChange={(e) => toggle("criticalDocuments", c, e.target.checked)}
-              />
-              {c === "Factura (referencia)" ? "Factura" : c}
-            </label>
-          ),
-        )}
+        {["Cotización", "Contrato", "Factura (referencia)", "Acta de entrega-recepción"].map((c) => (
+          <label key={c} className="flex gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={draft.criticalDocuments?.includes(c) ?? false}
+              onChange={(e) => toggle("criticalDocuments", c, e.target.checked)}
+            />
+            {c === "Factura (referencia)" ? "Factura" : c}
+          </label>
+        ))}
       </fieldset>
       <Button
         disabled={busy || !!management.error || management.isPending}

@@ -220,9 +220,7 @@ export function SketchApproval({ project }: { project: Project }) {
                   ))}
                   {photos
                     .filter(
-                      (p) =>
-                        p.id !== current.photo_id &&
-                        ["Evidencia de aprobación", "Captura de WhatsApp"].includes(p.category),
+                      (p) => p.id !== current.photo_id && ["Evidencia de aprobación", "Captura de WhatsApp"].includes(p.category),
                     )
                     .map((p) => (
                       <option key={p.id} value={`photo:${p.id}`}>
@@ -232,9 +230,8 @@ export function SketchApproval({ project }: { project: Project }) {
                 </select>
               </label>
               <p className="text-xs text-muted-foreground">
-                Adjunte la confirmación en Galería como «Evidencia de aprobación» o «Captura de
-                WhatsApp», o en Documentos vinculada a este proyecto. El boceto solo no acredita
-                aceptación.
+                Adjunte la confirmación en Galería como «Evidencia de aprobación» o «Captura de WhatsApp», o en Documentos
+                vinculada a este proyecto. El boceto solo no acredita aceptación.
               </p>
               <Button
                 disabled={busy || !evidence || !date || !project.clientId}

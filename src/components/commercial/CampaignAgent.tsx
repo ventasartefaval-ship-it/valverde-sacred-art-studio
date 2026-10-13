@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import type { CampaignSnapshot, CampaignSummary } from "@/lib/commercial/mail/campaigns.server";
+import type {
+  CampaignSnapshot,
+  CampaignSummary,
+} from "@/lib/commercial/mail/campaigns.server";
 
 const ACCOUNT_HOSTS = [
   "accounts.zoho.com",
@@ -13,8 +16,12 @@ const ACCOUNT_HOSTS = [
 ];
 export function CampaignAgent({ userEmail }: { userEmail: string }) {
   const [connected, setConnected] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [localOnly, setLocalOnly] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("Conecte Zoho Campaigns para activar el agente de envío.");
+  const [message, setMessage] = useState(
+    "Conecte Zoho Campaigns para activar el agente de envío.",
+  );
   const [campaigns, setCampaigns] = useState<CampaignSummary[]>([]);
   const [selected, setSelected] = useState("");
   const [snapshot, setSnapshot] = useState<CampaignSnapshot | null>(null);
@@ -22,23 +29,29 @@ export function CampaignAgent({ userEmail }: { userEmail: string }) {
   const [blocked, setBlocked] = useState("");
   async function request(action: string, body?: object) {
     const { data } = await supabase.auth.getSession();
-    if (!data.session) throw new Error("Inicie sesión en Valverde Sacrum Manager.");
-    const response = await fetch(`/api/commercial-mail/zoho/campaigns/${action}`, {
-      method: "POST",
-      credentials: "same-origin",
-      headers: {
-        Authorization: `Bearer ${data.session.access_token}`,
-        "Content-Type": "application/json",
+    if (!data.session)
+      throw new Error("Inicie sesión en Valverde Sacrum Manager.");
+    const response = await fetch(
+      `/api/commercial-mail/zoho/campaigns/${action}`,
+      {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          Authorization: `Bearer ${data.session.access_token}`,
+          "Content-Type": "application/json",
+        },
+        ...(body ? { body: JSON.stringify(body) } : {}),
       },
-      ...(body ? { body: JSON.stringify(body) } : {}),
-    });
+    );
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "No se pudo consultar Zoho Campaigns.");
+    if (!response.ok && !(action === "status" && result.setupPending))
+      throw new Error(result.error || "No se pudo consultar Zoho Campaigns.");
     return result;
   }
   useEffect(() => {
     let active = true;
     setConnected(false);
+    setReady(false);
     setCampaigns([]);
     setSelected("");
     setSnapshot(null);
@@ -48,21 +61,29 @@ export function CampaignAgent({ userEmail }: { userEmail: string }) {
       .then((result) => {
         if (!active) return;
         setConnected(result.connected);
+        setReady(!result.setupPending);
+        setLocalOnly(!!result.localOnly);
         setMessage(
-          result.connected
-            ? "Agente conectado a Zoho Campaigns."
-            : "Conecte Zoho Campaigns para activar el agente de envío.",
+          result.setupPending
+            ? result.error || "Agente pendiente de configurar en el servidor."
+            : result.connected
+              ? "Agente conectado a Zoho Campaigns."
+              : "Conecte Zoho Campaigns para activar el agente de envío.",
         );
       })
       .catch(() => {
         if (active)
-          setMessage("Agente disponible en la versión local con el servidor configurado.");
+          setMessage(
+            "No se pudo verificar el agente. Compruebe la configuración del servidor.",
+          );
       });
     return () => {
       active = false;
     };
   }, [userEmail]);
-  async function action(kind: "start" | "list" | "prepare" | "send" | "disconnect") {
+  async function action(
+    kind: "start" | "list" | "prepare" | "send" | "disconnect",
+  ) {
     setBusy(true);
     try {
       if (kind === "start") {
@@ -82,7 +103,9 @@ export function CampaignAgent({ userEmail }: { userEmail: string }) {
         setSnapshot(null);
         setApproval("");
         setBlocked("");
-        setSelected(result.campaigns.length === 1 ? result.campaigns[0].key : "");
+        setSelected(
+          result.campaigns.length === 1 ? result.campaigns[0].key : "",
+        );
         setMessage(
           result.campaigns.length
             ? "Seleccione la campaña preparada en Zoho."
@@ -103,7 +126,10 @@ export function CampaignAgent({ userEmail }: { userEmail: string }) {
       } else if (kind === "send") {
         const currentApproval = approval;
         setApproval(""); // No reintentar si se pierde la respuesta de red.
-        const result = await request("send", { approval: currentApproval, authorized: true });
+        const result = await request("send", {
+          approval: currentApproval,
+          authorized: true,
+        });
         setMessage(result.message);
         setBlocked(
           result.attempt?.state === "rejected"
@@ -129,26 +155,49 @@ export function CampaignAgent({ userEmail }: { userEmail: string }) {
     }
   }
   return (
-    <div className="space-y-3 rounded border p-3" aria-label="Agente de envío comercial">
+    <div
+      className="space-y-3 rounded border p-3"
+      aria-label="Agente de envío comercial"
+    >
       <h3 className="font-medium">Agente de envío · Zoho Campaigns</h3>
       <p className="text-sm" role="status">
         {message}
       </p>
       <p className="text-sm text-muted-foreground">
-        Solicita el envío de la campaña que revise y autorice aquí. Zoho controla su revisión, las
-        bajas y la entrega. La conexión local dura una hora y se pierde al reiniciar el servidor. No
-        necesita un modelo de IA para enviar.
+        Solicita el envío de la campaña que revise y autorice aquí. Zoho
+        controla su revisión, las bajas y la entrega. Cada envío necesita su
+        autorización; no se repite automáticamente.
+        {localOnly &&
+          " La conexión de prueba local dura una hora y se pierde al reiniciar el servidor."}
+        {!localOnly &&
+          ready &&
+          " La conexión se conserva de forma privada en el servidor y está disponible desde el teléfono."}
+        No necesita un modelo de IA para enviar.
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button disabled={busy} variant="outline" onClick={() => action("start")}>
-          {connected ? "Renovar conexión de Campaigns" : "Conectar agente de envío"}
+        <Button
+          disabled={busy || !ready}
+          variant="outline"
+          onClick={() => action("start")}
+        >
+          {connected
+            ? "Renovar conexión de Campaigns"
+            : "Conectar agente de envío"}
         </Button>
         {connected && (
           <>
-            <Button disabled={busy} variant="outline" onClick={() => action("list")}>
+            <Button
+              disabled={busy}
+              variant="outline"
+              onClick={() => action("list")}
+            >
               Consultar campañas
             </Button>
-            <Button disabled={busy} variant="outline" onClick={() => action("disconnect")}>
+            <Button
+              disabled={busy}
+              variant="outline"
+              onClick={() => action("disconnect")}
+            >
               Desconectar agente
             </Button>
           </>
@@ -183,7 +232,11 @@ export function CampaignAgent({ userEmail }: { userEmail: string }) {
               </option>
             ))}
           </select>
-          <Button variant="outline" disabled={busy || !selected} onClick={() => action("prepare")}>
+          <Button
+            variant="outline"
+            disabled={busy || !selected}
+            onClick={() => action("prepare")}
+          >
             Revisar envío
           </Button>
         </div>
@@ -198,7 +251,8 @@ export function CampaignAgent({ userEmail }: { userEmail: string }) {
           </p>
           <p>Asunto: {snapshot.subject}</p>
           <p>
-            Destinatarios: {snapshot.count} · {snapshot.lists.map((l) => l.name).join(", ")}
+            Destinatarios: {snapshot.count} ·{" "}
+            {snapshot.lists.map((l) => l.name).join(", ")}
           </p>
           {snapshot.preview && (
             <a
@@ -211,7 +265,10 @@ export function CampaignAgent({ userEmail }: { userEmail: string }) {
             </a>
           )}
           {blocked && <p role="alert">{blocked}</p>}
-          <Button disabled={busy || !approval || !!blocked} onClick={() => action("send")}>
+          <Button
+            disabled={busy || !approval || !!blocked}
+            onClick={() => action("send")}
+          >
             Enviar esta campaña a {snapshot.count} destinatarios
           </Button>
         </div>

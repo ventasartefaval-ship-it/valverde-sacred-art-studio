@@ -37,6 +37,8 @@ test("Google Maps permite solo enlaces seguros y coordenadas explícitas", () =>
 });
 test("directorio oficial no duplica parroquias ni incluye datos comerciales inventados", () => {
   const rows = JSON.parse(readFileSync("src/lib/commercial/directory.json", "utf8"));
+  assert.equal(rows.length, 163);
+  assert.equal(rows.filter((r) => r.email).length, 92);
   assert.equal(new Set(rows.map((r) => r.source_id)).size, rows.length);
   for (const r of rows) {
     assert.ok(r.name);

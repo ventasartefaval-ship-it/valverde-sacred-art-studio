@@ -1,6 +1,7 @@
 [
   {
     "source_id": "arquidiocesis:35",
+    "email": "",
     "name": "Sagrada Familia",
     "vicariate": "Sagrado Corazón de Jesús (Centro)",
     "sector": "Centro",
@@ -13,6 +14,7 @@
   },
   {
     "source_id": "arquidiocesis:90",
+    "email": "",
     "name": "Santa Cena",
     "vicariate": "San Juan Pablo II (Norte)",
     "sector": "Norte",
@@ -25,6 +27,7 @@
   },
   {
     "source_id": "arquidiocesis:131",
+    "email": "",
     "name": "María Stella Maris",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -37,6 +40,7 @@
   },
   {
     "source_id": "arquidiocesis:145",
+    "email": "parroquiacristoreyguayaquil@gmail.com",
     "name": "Santuario Cristo del Consuelo",
     "vicariate": "Cristo del Consuelo (Suroeste)",
     "sector": "Suroeste",
@@ -49,6 +53,7 @@
   },
   {
     "source_id": "arquidiocesis:99",
+    "email": "",
     "name": "Santa Narcisa de Jesús",
     "vicariate": "San Juan XXIII (Noroeste)",
     "sector": "Noroeste",
@@ -61,6 +66,7 @@
   },
   {
     "source_id": "arquidiocesis:5",
+    "email": "pastoraldelsantuario@schoenstatt.ec",
     "name": "Santuario de Schoenstatt",
     "vicariate": "San Juan Pablo II (Norte)",
     "sector": "Norte",
@@ -73,6 +79,7 @@
   },
   {
     "source_id": "arquidiocesis:44",
+    "email": "stodomingogye@hotmail.com",
     "name": "Santo Domingo de Guzmán",
     "vicariate": "Sagrado Corazón de Jesús (Centro)",
     "sector": "Centro",
@@ -85,6 +92,7 @@
   },
   {
     "source_id": "arquidiocesis:29",
+    "email": "secretariavocacional@gmail.com",
     "name": "Seminario Mayor Francisco Xavier de Garaycoa",
     "vicariate": "San Pablo VI (vía a la Costa)",
     "sector": "vía a la Costa",
@@ -97,6 +105,7 @@
   },
   {
     "source_id": "arquidiocesis:148",
+    "email": "",
     "name": "Santa Teresita del Niño Jesús - Isla Trinitaria",
     "vicariate": "Cristo del Consuelo (Suroeste)",
     "sector": "Suroeste",
@@ -109,6 +118,7 @@
   },
   {
     "source_id": "arquidiocesis:25",
+    "email": "sanpioxgye.comunicaciones@gmail.com",
     "name": "San Pío X",
     "vicariate": "San Juan Pablo II (Norte)",
     "sector": "Norte",
@@ -121,6 +131,7 @@
   },
   {
     "source_id": "arquidiocesis:50",
+    "email": "parroquiaperpetuosocorro@yahoo.com",
     "name": "Nuestra Señora del Perpetuo Socorro",
     "vicariate": "Sagrado Corazón de Jesús (Centro)",
     "sector": "Centro",
@@ -133,6 +144,7 @@
   },
   {
     "source_id": "arquidiocesis:106",
+    "email": "",
     "name": "San Pío de Pietrelcina",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -145,6 +157,7 @@
   },
   {
     "source_id": "arquidiocesis:162",
+    "email": "parroquiacristoreyguayaquil@gmail.com",
     "name": "Cristo Rey",
     "vicariate": "Cristo del Consuelo (Suroeste)",
     "sector": "Suroeste",
@@ -157,6 +170,7 @@
   },
   {
     "source_id": "arquidiocesis:15",
+    "email": "",
     "name": "Santa Teresita del Niño Jesús - Entre Ríos",
     "vicariate": "San Juan Pablo II (Norte)",
     "sector": "Norte",
@@ -169,6 +183,7 @@
   },
   {
     "source_id": "arquidiocesis:6",
+    "email": "",
     "name": "Santo Tomás de Aquino",
     "vicariate": "Santa Narcisa de Jesús (vía a Daule)",
     "sector": "vía a Daule",
@@ -181,6 +196,7 @@
   },
   {
     "source_id": "arquidiocesis:156",
+    "email": "psansimonapostolguayaquil@gmail.com",
     "name": "San Simón Apóstol",
     "vicariate": "Cristo del Consuelo (Suroeste)",
     "sector": "Suroeste",
@@ -193,6 +209,7 @@
   },
   {
     "source_id": "arquidiocesis:24",
+    "email": "",
     "name": "San Miguel Febres Cordero",
     "vicariate": "San Juan Pablo II (Norte)",
     "sector": "Norte",
@@ -205,6 +222,7 @@
   },
   {
     "source_id": "arquidiocesis:102",
+    "email": "",
     "name": "San Bernardino de Siena",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -217,6 +235,7 @@
   },
   {
     "source_id": "arquidiocesis:114",
+    "email": "",
     "name": "Verbo Divino",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -229,6 +248,7 @@
   },
   {
     "source_id": "arquidiocesis:41",
+    "email": "murialdoparr19@hotmail.com",
     "name": "San Leonardo Murialdo",
     "vicariate": "Sagrado Corazón de Jesús (Centro)",
     "sector": "Centro",
@@ -241,6 +261,7 @@
   },
   {
     "source_id": "arquidiocesis:84",
+    "email": "",
     "name": "San Marcos Evangelista",
     "vicariate": "San Pablo VI (vía a la Costa)",
     "sector": "vía a la Costa",
@@ -253,6 +274,7 @@
   },
   {
     "source_id": "arquidiocesis:125",
+    "email": "psmj.gye@gmail.com",
     "name": "Santa Marianita de Jesús",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -265,6 +287,7 @@
   },
   {
     "source_id": "arquidiocesis:153",
+    "email": "",
     "name": "San Jerónimo Emiliani",
     "vicariate": "Cristo del Consuelo (Suroeste)",
     "sector": "Suroeste",
@@ -277,6 +300,7 @@
   },
   {
     "source_id": "arquidiocesis:139",
+    "email": "pfrandefatima@hotmail.com",
     "name": "Nuestra Señora de Fátima",
     "vicariate": "Cristo del Consuelo (Suroeste)",
     "sector": "Suroeste",
@@ -289,6 +313,7 @@
   },
   {
     "source_id": "arquidiocesis:48",
+    "email": "Iglesia.santiago.apostol.praderas@gmail.com",
     "name": "Santiago Apóstol de las Praderas",
     "vicariate": "Sagrado Corazón de Jesús (Centro)",
     "sector": "Centro",
@@ -301,6 +326,7 @@
   },
   {
     "source_id": "arquidiocesis:13",
+    "email": "",
     "name": "Niña María",
     "vicariate": "San Juan Pablo II (Norte)",
     "sector": "Norte",
@@ -313,6 +339,7 @@
   },
   {
     "source_id": "arquidiocesis:63",
+    "email": "santothomasgye@gmail.com",
     "name": "Santo Tomás Moro",
     "vicariate": "Santa Narcisa de Jesús (vía a Daule)",
     "sector": "vía a Daule",
@@ -325,6 +352,7 @@
   },
   {
     "source_id": "arquidiocesis:8",
+    "email": "",
     "name": "Santa Isabel de la Trinidad",
     "vicariate": "San Juan Pablo II (Norte)",
     "sector": "Norte",
@@ -335,6 +363,7 @@
   },
   {
     "source_id": "arquidiocesis:76",
+    "email": "santamariadelparaiso@gmail.com",
     "name": "Santa María del Paraíso",
     "vicariate": "San Pablo VI (vía a la Costa)",
     "sector": "vía a la Costa",
@@ -347,6 +376,7 @@
   },
   {
     "source_id": "arquidiocesis:42",
+    "email": "",
     "name": "Santa Gema",
     "vicariate": "Sagrado Corazón de Jesús (Centro)",
     "sector": "Centro",
@@ -359,6 +389,7 @@
   },
   {
     "source_id": "arquidiocesis:67",
+    "email": "",
     "name": "San Pedro de Alcántara",
     "vicariate": "Santa Narcisa de Jesús (vía a Daule)",
     "sector": "vía a Daule",
@@ -371,6 +402,7 @@
   },
   {
     "source_id": "arquidiocesis:118",
+    "email": "sanpascualbailongye@gmail.com",
     "name": "San Pascual Bailón",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -383,6 +415,7 @@
   },
   {
     "source_id": "arquidiocesis:51",
+    "email": "parroquiasanagustinguayaquil@gmail.com",
     "name": "San Agustín",
     "vicariate": "Sagrado Corazón de Jesús (Centro)",
     "sector": "Centro",
@@ -395,6 +428,7 @@
   },
   {
     "source_id": "arquidiocesis:19",
+    "email": "",
     "name": "San Mateo Apóstol",
     "vicariate": "San Juan Pablo II (Norte)",
     "sector": "Norte",
@@ -407,6 +441,7 @@
   },
   {
     "source_id": "arquidiocesis:7",
+    "email": "santaisabelsauces6@gmail.com",
     "name": "Santa Isabel Madre del Precursor",
     "vicariate": "San Juan Pablo II (Norte)",
     "sector": "Norte",
@@ -419,6 +454,7 @@
   },
   {
     "source_id": "arquidiocesis:130",
+    "email": "",
     "name": "San José Carpintero",
     "vicariate": "Cristo del Consuelo (Suroeste)",
     "sector": "Suroeste",
@@ -431,6 +467,7 @@
   },
   {
     "source_id": "arquidiocesis:52",
+    "email": "",
     "name": "Santa Laura Montoya",
     "vicariate": "San Juan XXIII (Noroeste)",
     "sector": "Noroeste",
@@ -441,6 +478,7 @@
   },
   {
     "source_id": "arquidiocesis:132",
+    "email": "",
     "name": "San Luis Rey de Francia",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -453,6 +491,7 @@
   },
   {
     "source_id": "arquidiocesis:89",
+    "email": "",
     "name": "Santa Teresa de Jesús",
     "vicariate": "Santa Narcisa de Jesús (vía a Daule)",
     "sector": "vía a Daule",
@@ -465,6 +504,7 @@
   },
   {
     "source_id": "arquidiocesis:107",
+    "email": "",
     "name": "San Luis Gonzaga",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -477,6 +517,7 @@
   },
   {
     "source_id": "arquidiocesis:100",
+    "email": "parroquiajuanpablo2@gmail.com",
     "name": "San Juan Pablo II",
     "vicariate": "San Juan XXIII (Noroeste)",
     "sector": "Noroeste",
@@ -489,6 +530,7 @@
   },
   {
     "source_id": "arquidiocesis:172",
+    "email": "p.eclesiastica.corbiniano@gmail.com",
     "name": "San Corbiniano",
     "vicariate": "San Juan XXIII (Noroeste)",
     "sector": "Noroeste",
@@ -501,6 +543,7 @@
   },
   {
     "source_id": "arquidiocesis:31",
+    "email": "",
     "name": "San Pablo Apóstol",
     "vicariate": "Sagrado Corazón de Jesús (Centro)",
     "sector": "Centro",
@@ -513,6 +556,7 @@
   },
   {
     "source_id": "arquidiocesis:11",
+    "email": "chiquinquiravergeles@gmail.com",
     "name": "Nuestra Señora de Chiquinquirá",
     "vicariate": "San Juan Pablo II (Norte)",
     "sector": "Norte",
@@ -525,6 +569,7 @@
   },
   {
     "source_id": "arquidiocesis:105",
+    "email": "",
     "name": "San Juan Bautista",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -537,6 +582,7 @@
   },
   {
     "source_id": "arquidiocesis:143",
+    "email": "moreiraquimisc@gmail.com",
     "name": "Santa Martha",
     "vicariate": "Cristo del Consuelo (Suroeste)",
     "sector": "Suroeste",
@@ -549,6 +595,7 @@
   },
   {
     "source_id": "arquidiocesis:158",
+    "email": "parroquiasantanagye@gmail.com",
     "name": "Santa Ana",
     "vicariate": "Cristo del Consuelo (Suroeste)",
     "sector": "Suroeste",
@@ -561,6 +608,7 @@
   },
   {
     "source_id": "arquidiocesis:16",
+    "email": "iglesiamiguelarcangel@gmail.com",
     "name": "San Miguel Arcángel",
     "vicariate": "San Juan Pablo II (Norte)",
     "sector": "Norte",
@@ -573,6 +621,7 @@
   },
   {
     "source_id": "arquidiocesis:129",
+    "email": "",
     "name": "Santa María Madre de Dios",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -585,6 +634,7 @@
   },
   {
     "source_id": "arquidiocesis:108",
+    "email": "",
     "name": "Santa Faz",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -597,6 +647,7 @@
   },
   {
     "source_id": "arquidiocesis:88",
+    "email": "",
     "name": "Santos Joaquín y Ana",
     "vicariate": "Santa Narcisa de Jesús (vía a Daule)",
     "sector": "vía a Daule",
@@ -609,6 +660,7 @@
   },
   {
     "source_id": "arquidiocesis:120",
+    "email": "iglesiapompeyagye@outlook.com",
     "name": "Nuestra Señora del Rosario de Pompeya",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -621,6 +673,7 @@
   },
   {
     "source_id": "arquidiocesis:80",
+    "email": "",
     "name": "San Andrés Apóstol",
     "vicariate": "San Pablo VI (vía a la Costa)",
     "sector": "vía a la Costa",
@@ -633,6 +686,7 @@
   },
   {
     "source_id": "arquidiocesis:94",
+    "email": "parroquiasanarnoldojanssen@hotmail.com",
     "name": "San Arnoldo Janssen",
     "vicariate": "San Juan XXIII (Noroeste)",
     "sector": "Noroeste",
@@ -645,6 +699,7 @@
   },
   {
     "source_id": "arquidiocesis:154",
+    "email": "cristonigeria33@gmail.com",
     "name": "San Francisco de Sales",
     "vicariate": "Cristo del Consuelo (Suroeste)",
     "sector": "Suroeste",
@@ -657,6 +712,7 @@
   },
   {
     "source_id": "arquidiocesis:33",
+    "email": "parroquiasantisimo@outlook.com",
     "name": "Santísimo Sacramento",
     "vicariate": "Sagrado Corazón de Jesús (Centro)",
     "sector": "Centro",
@@ -669,6 +725,7 @@
   },
   {
     "source_id": "arquidiocesis:57",
+    "email": "socialmedia@sanignaciodeloyola.org",
     "name": "San Ignacio de Loyola",
     "vicariate": "Santa Narcisa de Jesús (vía a Daule)",
     "sector": "vía a Daule",
@@ -681,6 +738,7 @@
   },
   {
     "source_id": "arquidiocesis:62",
+    "email": "pajesusbuenpastor@gmail.com",
     "name": "Jesús el Buen Pastor",
     "vicariate": "Santa Narcisa de Jesús (vía a Daule)",
     "sector": "vía a Daule",
@@ -693,6 +751,7 @@
   },
   {
     "source_id": "arquidiocesis:81",
+    "email": "parroquia@samconline.org",
     "name": "San Antonio María Claret",
     "vicariate": "San Pablo VI (vía a la Costa)",
     "sector": "vía a la Costa",
@@ -705,6 +764,7 @@
   },
   {
     "source_id": "arquidiocesis:163",
+    "email": "parroquiasanvicentedepaulcc@gmail.com",
     "name": "San Vicente de Paúl",
     "vicariate": "Cristo del Consuelo (Suroeste)",
     "sector": "Suroeste",
@@ -717,6 +777,7 @@
   },
   {
     "source_id": "arquidiocesis:68",
+    "email": "",
     "name": "Jesucristo Pan de Vida",
     "vicariate": "Santa Narcisa de Jesús (vía a Daule)",
     "sector": "vía a Daule",
@@ -729,6 +790,7 @@
   },
   {
     "source_id": "arquidiocesis:166",
+    "email": "",
     "name": "San Felipe Apóstol",
     "vicariate": "Santa Narcisa de Jesús (vía a Daule)",
     "sector": "vía a Daule",
@@ -739,6 +801,7 @@
   },
   {
     "source_id": "arquidiocesis:104",
+    "email": "",
     "name": "San Eduardo",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -751,6 +814,7 @@
   },
   {
     "source_id": "arquidiocesis:147",
+    "email": "pss.cc2009@hotmail.com",
     "name": "Sagrados Corazones",
     "vicariate": "Cristo del Consuelo (Suroeste)",
     "sector": "Suroeste",
@@ -763,6 +827,7 @@
   },
   {
     "source_id": "arquidiocesis:160",
+    "email": "espiritusantoclaret@gmail.com",
     "name": "Espíritu Santo",
     "vicariate": "Cristo del Consuelo (Suroeste)",
     "sector": "Suroeste",
@@ -775,6 +840,7 @@
   },
   {
     "source_id": "arquidiocesis:79",
+    "email": "",
     "name": "San Jerónimo",
     "vicariate": "San Pablo VI (vía a la Costa)",
     "sector": "vía a la Costa",
@@ -787,6 +853,7 @@
   },
   {
     "source_id": "arquidiocesis:169",
+    "email": "parroquiasagrario593@gmail.com",
     "name": "El Sagrario",
     "vicariate": "Sagrado Corazón de Jesús (Centro)",
     "sector": "Centro",
@@ -799,6 +866,7 @@
   },
   {
     "source_id": "arquidiocesis:47",
+    "email": "parroquiasangabrieldolorosagye@gmail.com",
     "name": "San Gabriel de la Dolorosa",
     "vicariate": "Sagrado Corazón de Jesús (Centro)",
     "sector": "Centro",
@@ -811,6 +879,7 @@
   },
   {
     "source_id": "arquidiocesis:126",
+    "email": "sanjuandelacruzguayaquil@gmail.com",
     "name": "San Juan de la Cruz",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -823,6 +892,7 @@
   },
   {
     "source_id": "arquidiocesis:122",
+    "email": "faustinomendez67@gmail.com",
     "name": "Santa Isabel Reina de Hungría",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -835,6 +905,7 @@
   },
   {
     "source_id": "arquidiocesis:171",
+    "email": "",
     "name": "Nuestra Señora de la Encarnación",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -847,6 +918,7 @@
   },
   {
     "source_id": "arquidiocesis:113",
+    "email": "peclesiasticasfj1975@gmail.com",
     "name": "San Francisco Javier",
     "vicariate": "Santa Narcisa de Jesús (vía a Daule)",
     "sector": "vía a Daule",
@@ -859,6 +931,7 @@
   },
   {
     "source_id": "arquidiocesis:167",
+    "email": "pelbuenpastor@hotmail.com",
     "name": "El Buen Pastor",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -871,6 +944,7 @@
   },
   {
     "source_id": "arquidiocesis:151",
+    "email": "psanjosedelasmalvinas@gmail.com",
     "name": "San José de las Malvinas",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -883,6 +957,7 @@
   },
   {
     "source_id": "arquidiocesis:97",
+    "email": "preciosisimasangredecristo2014@gmail.com",
     "name": "Preciosísima Sangre de Nuestro Señor Jesucristo",
     "vicariate": "San Juan XXIII (Noroeste)",
     "sector": "Noroeste",
@@ -895,6 +970,7 @@
   },
   {
     "source_id": "arquidiocesis:157",
+    "email": "Iglsagradocorazon@gmail.com",
     "name": "Nuestra Señora del Sagrado Corazón",
     "vicariate": "Cristo del Consuelo (Suroeste)",
     "sector": "Suroeste",
@@ -907,6 +983,7 @@
   },
   {
     "source_id": "arquidiocesis:49",
+    "email": "basilicalamercedguay@yahoo.com",
     "name": "Nuestra Señora de la Merced",
     "vicariate": "Sagrado Corazón de Jesús (Centro)",
     "sector": "Centro",
@@ -919,6 +996,7 @@
   },
   {
     "source_id": "arquidiocesis:159",
+    "email": "parroquia.n.lourdes@hotmail.com",
     "name": "Nuestra Señora de Lourdes",
     "vicariate": "Cristo del Consuelo (Suroeste)",
     "sector": "Suroeste",
@@ -931,6 +1009,7 @@
   },
   {
     "source_id": "arquidiocesis:46",
+    "email": "",
     "name": "Nuestra Señora del Santísimo Rosario",
     "vicariate": "Sagrado Corazón de Jesús (Centro)",
     "sector": "Centro",
@@ -943,6 +1022,7 @@
   },
   {
     "source_id": "arquidiocesis:14",
+    "email": "",
     "name": "Nuestra Señora de Loreto",
     "vicariate": "San Juan Pablo II (Norte)",
     "sector": "Norte",
@@ -955,6 +1035,7 @@
   },
   {
     "source_id": "arquidiocesis:23",
+    "email": "",
     "name": "Padre Misericordioso",
     "vicariate": "San Juan Pablo II (Norte)",
     "sector": "Norte",
@@ -967,6 +1048,7 @@
   },
   {
     "source_id": "arquidiocesis:117",
+    "email": "glesiaparroquialjgp@gmail.com",
     "name": "Jesús del Gran Poder",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -979,6 +1061,7 @@
   },
   {
     "source_id": "arquidiocesis:74",
+    "email": "",
     "name": "Nuestra Señora de la Nube",
     "vicariate": "Santa Narcisa de Jesús (vía a Daule)",
     "sector": "vía a Daule",
@@ -991,6 +1074,7 @@
   },
   {
     "source_id": "arquidiocesis:53",
+    "email": "p_laconsolata@hotmail.com",
     "name": "Nuestra Señora de la Consolata",
     "vicariate": "San Juan XXIII (Noroeste)",
     "sector": "Noroeste",
@@ -1003,6 +1087,7 @@
   },
   {
     "source_id": "arquidiocesis:65",
+    "email": "sanjuandiegonsdeguadalupe@gmail.com",
     "name": "San Juan Diego de Guadalupe",
     "vicariate": "Santa Narcisa de Jesús (vía a Daule)",
     "sector": "vía a Daule",
@@ -1015,6 +1100,7 @@
   },
   {
     "source_id": "arquidiocesis:12",
+    "email": "",
     "name": "Padre Eterno",
     "vicariate": "San Juan Pablo II (Norte)",
     "sector": "Norte",
@@ -1027,6 +1113,7 @@
   },
   {
     "source_id": "arquidiocesis:69",
+    "email": "",
     "name": "Nuestra Señora de los Remedios",
     "vicariate": "Santa Narcisa de Jesús (vía a Daule)",
     "sector": "vía a Daule",
@@ -1039,6 +1126,7 @@
   },
   {
     "source_id": "arquidiocesis:170",
+    "email": "SantuarioMisericordia.ec@gmail.com",
     "name": "Santuario del Señor de la Divina Misericordia",
     "vicariate": "San Pablo VI (vía a la Costa)",
     "sector": "vía a la Costa",
@@ -1051,6 +1139,7 @@
   },
   {
     "source_id": "arquidiocesis:21",
+    "email": "czestochowa.gye@gmail.com",
     "name": "Nuestra Señora de Czestochowa",
     "vicariate": "San Juan Pablo II (Norte)",
     "sector": "Norte",
@@ -1063,6 +1152,7 @@
   },
   {
     "source_id": "arquidiocesis:136",
+    "email": "",
     "name": "Nuestra Señora de Guadalupe",
     "vicariate": "Cristo del Consuelo (Suroeste)",
     "sector": "Suroeste",
@@ -1075,6 +1165,7 @@
   },
   {
     "source_id": "arquidiocesis:164",
+    "email": "",
     "name": "Nuestra Señora del Divino Amor",
     "vicariate": "Cristo del Consuelo (Suroeste)",
     "sector": "Suroeste",
@@ -1087,6 +1178,7 @@
   },
   {
     "source_id": "arquidiocesis:152",
+    "email": "cari_38del_cobre@outlook.com",
     "name": "Nuestra Señora de la Caridad del Cobre",
     "vicariate": "Cristo del Consuelo (Suroeste)",
     "sector": "Suroeste",
@@ -1099,6 +1191,7 @@
   },
   {
     "source_id": "arquidiocesis:40",
+    "email": "franciscanosecuador@hotmail.com",
     "name": "Nuestra Señora de los Ángeles",
     "vicariate": "Sagrado Corazón de Jesús (Centro)",
     "sector": "Centro",
@@ -1111,6 +1204,7 @@
   },
   {
     "source_id": "arquidiocesis:128",
+    "email": "",
     "name": "Santísima Trinidad de las Acacias",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -1123,6 +1217,7 @@
   },
   {
     "source_id": "arquidiocesis:119",
+    "email": "",
     "name": "Nuestra Señora del Quinche",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -1135,6 +1230,7 @@
   },
   {
     "source_id": "arquidiocesis:140",
+    "email": "",
     "name": "Santísima Virgen Salud de los Enfermos",
     "vicariate": "Cristo del Consuelo (Suroeste)",
     "sector": "Suroeste",
@@ -1147,6 +1243,7 @@
   },
   {
     "source_id": "arquidiocesis:72",
+    "email": "psanlucasmucholote@gmail.com",
     "name": "San Lucas Evangelista",
     "vicariate": "Santa Narcisa de Jesús (vía a Daule)",
     "sector": "vía a Daule",
@@ -1159,6 +1256,7 @@
   },
   {
     "source_id": "arquidiocesis:17",
+    "email": "psantiagoelmenor@gmail.com",
     "name": "Santiago Apóstol el Menor",
     "vicariate": "San Juan Pablo II (Norte)",
     "sector": "Norte",
@@ -1171,6 +1269,7 @@
   },
   {
     "source_id": "arquidiocesis:20",
+    "email": "mariarosamisticap@gmail.com",
     "name": "María Rosa Mística",
     "vicariate": "San Juan Pablo II (Norte)",
     "sector": "Norte",
@@ -1183,6 +1282,7 @@
   },
   {
     "source_id": "arquidiocesis:70",
+    "email": "parroquianuestrasenorademonteb@gmail.com",
     "name": "Nuestra Señora de Montebello",
     "vicariate": "Santa Narcisa de Jesús (vía a Daule)",
     "sector": "vía a Daule",
@@ -1195,6 +1295,7 @@
   },
   {
     "source_id": "arquidiocesis:144",
+    "email": "parroquiantrasradelcisnegye@gmail.com",
     "name": "Nuestra Señora del Cisne",
     "vicariate": "Cristo del Consuelo (Suroeste)",
     "sector": "Suroeste",
@@ -1207,6 +1308,7 @@
   },
   {
     "source_id": "arquidiocesis:87",
+    "email": "",
     "name": "Madre Admirable",
     "vicariate": "Santa Narcisa de Jesús (vía a Daule)",
     "sector": "vía a Daule",
@@ -1219,6 +1321,7 @@
   },
   {
     "source_id": "arquidiocesis:92",
+    "email": "",
     "name": "Señor de la Justicia",
     "vicariate": "San Juan XXIII (Noroeste)",
     "sector": "Noroeste",
@@ -1231,6 +1334,7 @@
   },
   {
     "source_id": "arquidiocesis:37",
+    "email": "psbe2011@hotmail.com",
     "name": "Señor de la Buena Esperanza",
     "vicariate": "Sagrado Corazón de Jesús (Centro)",
     "sector": "Centro",
@@ -1243,6 +1347,7 @@
   },
   {
     "source_id": "arquidiocesis:75",
+    "email": "secretaria@parroquiamariareina.org",
     "name": "María Reina",
     "vicariate": "San Pablo VI (vía a la Costa)",
     "sector": "vía a la Costa",
@@ -1255,6 +1360,7 @@
   },
   {
     "source_id": "arquidiocesis:71",
+    "email": "",
     "name": "María Madre de los Huérfanos",
     "vicariate": "Santa Narcisa de Jesús (vía a Daule)",
     "sector": "vía a Daule",
@@ -1267,6 +1373,7 @@
   },
   {
     "source_id": "arquidiocesis:28",
+    "email": "cristoredentor.pa@hotmail.com",
     "name": "Cristo Redentor",
     "vicariate": "Sagrado Corazón de Jesús (Centro)",
     "sector": "Centro",
@@ -1279,6 +1386,7 @@
   },
   {
     "source_id": "arquidiocesis:83",
+    "email": "secretariaceibos@gmail.com",
     "name": "María Madre de la Iglesia",
     "vicariate": "San Pablo VI (vía a la Costa)",
     "sector": "vía a la Costa",
@@ -1291,6 +1399,7 @@
   },
   {
     "source_id": "arquidiocesis:3",
+    "email": "iglesiasanjoseobrero8@gmail.com",
     "name": "San José Obrero",
     "vicariate": "San Juan XXIII (Noroeste)",
     "sector": "Noroeste",
@@ -1303,6 +1412,7 @@
   },
   {
     "source_id": "arquidiocesis:4",
+    "email": "",
     "name": "La Asunción",
     "vicariate": "Sagrado Corazón de Jesús (Centro)",
     "sector": "Centro",
@@ -1315,6 +1425,7 @@
   },
   {
     "source_id": "arquidiocesis:116",
+    "email": "sanvicenteferrerguayaquil@hotmail.com",
     "name": "San Vicente Ferrer",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -1327,6 +1438,7 @@
   },
   {
     "source_id": "arquidiocesis:45",
+    "email": "parroquiainmaculadaconcepcion2019@hotmail.com",
     "name": "Inmaculada Concepción",
     "vicariate": "Sagrado Corazón de Jesús (Centro)",
     "sector": "Centro",
@@ -1339,6 +1451,7 @@
   },
   {
     "source_id": "arquidiocesis:9",
+    "email": "parroquiabeata@gmail.com",
     "name": "Beata Mercedes de Jesús",
     "vicariate": "San Juan Pablo II (Norte)",
     "sector": "Norte",
@@ -1351,6 +1464,7 @@
   },
   {
     "source_id": "arquidiocesis:36",
+    "email": "parroquiasanjuanboscogye@gmail.com",
     "name": "San Juan Bosco",
     "vicariate": "Sagrado Corazón de Jesús (Centro)",
     "sector": "Centro",
@@ -1363,6 +1477,7 @@
   },
   {
     "source_id": "arquidiocesis:137",
+    "email": "cpernocaucho@yahoo.com",
     "name": "San Martín de Porres",
     "vicariate": "Cristo del Consuelo (Suroeste)",
     "sector": "Suroeste",
@@ -1375,6 +1490,7 @@
   },
   {
     "source_id": "arquidiocesis:54",
+    "email": "parroquia.alvarodelportillo@gmail.com",
     "name": "Beato Álvaro del Portillo",
     "vicariate": "San Juan XXIII (Noroeste)",
     "sector": "Noroeste",
@@ -1387,6 +1503,7 @@
   },
   {
     "source_id": "arquidiocesis:138",
+    "email": "",
     "name": "Ascensión del Señor",
     "vicariate": "Cristo del Consuelo (Suroeste)",
     "sector": "Suroeste",
@@ -1399,6 +1516,7 @@
   },
   {
     "source_id": "arquidiocesis:64",
+    "email": "",
     "name": "Corpus Christi",
     "vicariate": "Santa Narcisa de Jesús (vía a Daule)",
     "sector": "vía a Daule",
@@ -1411,6 +1529,7 @@
   },
   {
     "source_id": "arquidiocesis:150",
+    "email": "",
     "name": "Santa María Magdalena",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -1423,6 +1542,7 @@
   },
   {
     "source_id": "arquidiocesis:2",
+    "email": "",
     "name": "Nuestra Señora de la Alborada",
     "vicariate": "San Juan Pablo II (Norte)",
     "sector": "Norte",
@@ -1435,6 +1555,7 @@
   },
   {
     "source_id": "arquidiocesis:61",
+    "email": "sanjuanbautistadepascuales@gmail.com",
     "name": "San Juan Bautista de Pascuales",
     "vicariate": "Santa Narcisa de Jesús (vía a Daule)",
     "sector": "vía a Daule",
@@ -1447,6 +1568,7 @@
   },
   {
     "source_id": "arquidiocesis:39",
+    "email": "rec-robertolarreategui@hotmail.com",
     "name": "Nuestra Señora de Monserrate",
     "vicariate": "Sagrado Corazón de Jesús (Centro)",
     "sector": "Centro",
@@ -1459,6 +1581,7 @@
   },
   {
     "source_id": "arquidiocesis:73",
+    "email": "santuario_smmg@outlook.com",
     "name": "Santa María Madre de Guayaquil",
     "vicariate": "Santa Narcisa de Jesús (vía a Daule)",
     "sector": "vía a Daule",
@@ -1471,6 +1594,7 @@
   },
   {
     "source_id": "arquidiocesis:149",
+    "email": "",
     "name": "Nuestra Señora de la Elevación",
     "vicariate": "Cristo del Consuelo (Suroeste)",
     "sector": "Suroeste",
@@ -1483,6 +1607,7 @@
   },
   {
     "source_id": "arquidiocesis:26",
+    "email": "divino_ninomucholote2@outlook.com",
     "name": "Parroquia Divino Niño",
     "vicariate": "San Juan Pablo II (Norte)",
     "sector": "Norte",
@@ -1495,6 +1620,7 @@
   },
   {
     "source_id": "arquidiocesis:56",
+    "email": "",
     "name": "Santa Catalina de Siena",
     "vicariate": "Santa Narcisa de Jesús (vía a Daule)",
     "sector": "vía a Daule",
@@ -1507,6 +1633,7 @@
   },
   {
     "source_id": "arquidiocesis:112",
+    "email": "",
     "name": "Corazón Inmaculado de María",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -1519,6 +1646,7 @@
   },
   {
     "source_id": "arquidiocesis:91",
+    "email": "",
     "name": "La Transfiguración del Señor",
     "vicariate": "San Juan XXIII (Noroeste)",
     "sector": "Noroeste",
@@ -1531,6 +1659,7 @@
   },
   {
     "source_id": "arquidiocesis:82",
+    "email": "pnsdelaunidad@hotmail.com",
     "name": "Nuestra Señora de la Unidad",
     "vicariate": "San Pablo VI (vía a la Costa)",
     "sector": "vía a la Costa",
@@ -1543,6 +1672,7 @@
   },
   {
     "source_id": "arquidiocesis:142",
+    "email": "parroquiasantarosadelima1@gmail.com",
     "name": "Santa Rosa de Lima",
     "vicariate": "Cristo del Consuelo (Suroeste)",
     "sector": "Suroeste",
@@ -1555,6 +1685,7 @@
   },
   {
     "source_id": "arquidiocesis:77",
+    "email": "parroquiacristoliberador@hotmail.com",
     "name": "Cristo Liberador",
     "vicariate": "San Pablo VI (vía a la Costa)",
     "sector": "vía a la Costa",
@@ -1567,6 +1698,7 @@
   },
   {
     "source_id": "arquidiocesis:18",
+    "email": "",
     "name": "Ángel de la Guarda",
     "vicariate": "San Juan Pablo II (Norte)",
     "sector": "Norte",
@@ -1579,6 +1711,7 @@
   },
   {
     "source_id": "arquidiocesis:43",
+    "email": "",
     "name": "San Juan María Vianney",
     "vicariate": "Sagrado Corazón de Jesús (Centro)",
     "sector": "Centro",
@@ -1591,6 +1724,7 @@
   },
   {
     "source_id": "arquidiocesis:32",
+    "email": "santuario_mariuxi@hotmail.com",
     "name": "Santuario María Auxiliadora",
     "vicariate": "Sagrado Corazón de Jesús (Centro)",
     "sector": "Centro",
@@ -1603,6 +1737,7 @@
   },
   {
     "source_id": "arquidiocesis:10",
+    "email": "",
     "name": "Iglesia Rectoral San Josemaría",
     "vicariate": "San Juan Pablo II (Norte)",
     "sector": "Norte",
@@ -1615,6 +1750,7 @@
   },
   {
     "source_id": "arquidiocesis:101",
+    "email": "nsfuensantagquil@hotmail.com",
     "name": "Nuestra Señora de la Fuensanta",
     "vicariate": "San Juan XXIII (Noroeste)",
     "sector": "Noroeste",
@@ -1627,6 +1763,7 @@
   },
   {
     "source_id": "arquidiocesis:93",
+    "email": "bautismodejesusms@hotmail.com",
     "name": "El Bautismo de Jesús",
     "vicariate": "San Juan XXIII (Noroeste)",
     "sector": "Noroeste",
@@ -1639,6 +1776,7 @@
   },
   {
     "source_id": "arquidiocesis:123",
+    "email": "parroquialaslajas2016@gmail.com",
     "name": "Nuestra Señora de las Lajas",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -1651,6 +1789,7 @@
   },
   {
     "source_id": "arquidiocesis:124",
+    "email": "",
     "name": "Nuestra Señora de la Presentación",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -1663,6 +1802,7 @@
   },
   {
     "source_id": "arquidiocesis:27",
+    "email": "guardianadelafe.gye@gmail.com",
     "name": "Guardiana de la Fe",
     "vicariate": "San Juan Pablo II (Norte)",
     "sector": "Norte",
@@ -1675,6 +1815,7 @@
   },
   {
     "source_id": "arquidiocesis:34",
+    "email": "jesusobrero1946@gmail.com",
     "name": "Jesús Obrero",
     "vicariate": "Sagrado Corazón de Jesús (Centro)",
     "sector": "Centro",
@@ -1687,6 +1828,7 @@
   },
   {
     "source_id": "arquidiocesis:121",
+    "email": "",
     "name": "Nuestra Señora de la Paz",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -1699,6 +1841,7 @@
   },
   {
     "source_id": "arquidiocesis:135",
+    "email": "",
     "name": "San Esteban Diácono",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -1711,6 +1854,7 @@
   },
   {
     "source_id": "arquidiocesis:155",
+    "email": "parroquiavirgendelsoto@gmail.com",
     "name": "Virgen del Soto",
     "vicariate": "Cristo del Consuelo (Suroeste)",
     "sector": "Suroeste",
@@ -1723,6 +1867,7 @@
   },
   {
     "source_id": "arquidiocesis:109",
+    "email": "",
     "name": "Nuestra Señora de la Salud",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -1735,6 +1880,7 @@
   },
   {
     "source_id": "arquidiocesis:141",
+    "email": "",
     "name": "Natividad del Señor",
     "vicariate": "Cristo del Consuelo (Suroeste)",
     "sector": "Suroeste",
@@ -1747,6 +1893,7 @@
   },
   {
     "source_id": "arquidiocesis:38",
+    "email": "carmelitasdescalzosgye@gmail.com",
     "name": "Nuestra Señora del Carmen - La Victoria",
     "vicariate": "Sagrado Corazón de Jesús (Centro)",
     "sector": "Centro",
@@ -1759,6 +1906,7 @@
   },
   {
     "source_id": "arquidiocesis:146",
+    "email": "",
     "name": "Santo Domingo Savio",
     "vicariate": "Cristo del Consuelo (Suroeste)",
     "sector": "Suroeste",
@@ -1771,6 +1919,7 @@
   },
   {
     "source_id": "arquidiocesis:110",
+    "email": "",
     "name": "Nuestra Señora de Nazareth",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -1783,6 +1932,7 @@
   },
   {
     "source_id": "arquidiocesis:59",
+    "email": "bastiondemaria@salesianos.org.ec",
     "name": "Beato Esteban Sandor",
     "vicariate": "Santa Narcisa de Jesús (vía a Daule)",
     "sector": "vía a Daule",
@@ -1795,6 +1945,7 @@
   },
   {
     "source_id": "arquidiocesis:58",
+    "email": "bastiondemaria@salesianos.org.ec",
     "name": "Bastión de María",
     "vicariate": "Santa Narcisa de Jesús (vía a Daule)",
     "sector": "vía a Daule",
@@ -1807,6 +1958,7 @@
   },
   {
     "source_id": "arquidiocesis:96",
+    "email": "",
     "name": "Santa María Reina del Carmen",
     "vicariate": "San Juan XXIII (Noroeste)",
     "sector": "Noroeste",
@@ -1819,6 +1971,7 @@
   },
   {
     "source_id": "arquidiocesis:115",
+    "email": "secretaria@santohermanomiguel.org",
     "name": "Santo Hermano Miguel",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -1831,6 +1984,7 @@
   },
   {
     "source_id": "arquidiocesis:85",
+    "email": "ocdsanjudas@gmail.com",
     "name": "San Judas Tadeo",
     "vicariate": "San Pablo VI (vía a la Costa)",
     "sector": "vía a la Costa",
@@ -1843,6 +1997,7 @@
   },
   {
     "source_id": "arquidiocesis:30",
+    "email": "",
     "name": "Sagrado Corazón de Jesús",
     "vicariate": "Sagrado Corazón de Jesús (Centro)",
     "sector": "Centro",
@@ -1855,6 +2010,7 @@
   },
   {
     "source_id": "arquidiocesis:161",
+    "email": "",
     "name": "Sagrado Corazón de Jesús de Matovelle",
     "vicariate": "Cristo del Consuelo (Suroeste)",
     "sector": "Suroeste",
@@ -1867,6 +2023,7 @@
   },
   {
     "source_id": "arquidiocesis:165",
+    "email": "parroquiasanalejo@outlook.com",
     "name": "San Alejo",
     "vicariate": "Sagrado Corazón de Jesús (Centro)",
     "sector": "Centro",
@@ -1879,6 +2036,7 @@
   },
   {
     "source_id": "arquidiocesis:22",
+    "email": "sanjuanapostolparroquia@gmail.com",
     "name": "San Juan Apóstol y Evangelista",
     "vicariate": "San Juan Pablo II (Norte)",
     "sector": "Norte",
@@ -1891,6 +2049,7 @@
   },
   {
     "source_id": "arquidiocesis:60",
+    "email": "mariainmaculadaeucaristica@gmail.com",
     "name": "María Inmaculada Eucarística",
     "vicariate": "Santa Narcisa de Jesús (vía a Daule)",
     "sector": "vía a Daule",
@@ -1903,6 +2062,7 @@
   },
   {
     "source_id": "arquidiocesis:127",
+    "email": "parroquialadolorosadelcolegio@gmail.com",
     "name": "La Dolorosa del Colegio",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",
@@ -1915,6 +2075,7 @@
   },
   {
     "source_id": "arquidiocesis:98",
+    "email": "",
     "name": "Madre Dolorosa",
     "vicariate": "San Juan XXIII (Noroeste)",
     "sector": "Noroeste",
@@ -1927,6 +2088,7 @@
   },
   {
     "source_id": "arquidiocesis:95",
+    "email": "parroquiaesmtcalcuta@gmail.com",
     "name": "Santa Teresa de Calcuta",
     "vicariate": "San Juan XXIII (Noroeste)",
     "sector": "Noroeste",
@@ -1939,6 +2101,7 @@
   },
   {
     "source_id": "arquidiocesis:173",
+    "email": "iglesiaparroquialsandanielcomboni@outlook.com",
     "name": "San Daniel Comboni",
     "vicariate": "Stella Maris (Sur)",
     "sector": "Sur",

@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AgenteMetaAdsRouteImport } from './routes/agente-meta-ads'
 import { Route as CerebroValverdeRouteImport } from './routes/cerebro-valverde'
 import { Route as ClientesRouteImport } from './routes/clientes'
 import { Route as CotizadorRouteImport } from './routes/cotizador'
@@ -32,6 +33,11 @@ import { Route as VentasRouteImport } from './routes/ventas'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AgenteMetaAdsRoute = AgenteMetaAdsRouteImport.update({
+  id: '/agente-meta-ads',
+  path: '/agente-meta-ads',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CerebroValverdeRoute = CerebroValverdeRouteImport.update({
@@ -127,6 +133,7 @@ const VentasRoute = VentasRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/agente-meta-ads': typeof AgenteMetaAdsRoute
   '/cerebro-valverde': typeof CerebroValverdeRoute
   '/clientes': typeof ClientesRoute
   '/cotizador': typeof CotizadorRoute
@@ -148,6 +155,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/agente-meta-ads': typeof AgenteMetaAdsRoute
   '/cerebro-valverde': typeof CerebroValverdeRoute
   '/clientes': typeof ClientesRoute
   '/cotizador': typeof CotizadorRoute
@@ -170,6 +178,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/agente-meta-ads': typeof AgenteMetaAdsRoute
   '/cerebro-valverde': typeof CerebroValverdeRoute
   '/clientes': typeof ClientesRoute
   '/cotizador': typeof CotizadorRoute
@@ -193,6 +202,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/agente-meta-ads'
     | '/cerebro-valverde'
     | '/clientes'
     | '/cotizador'
@@ -214,6 +224,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/agente-meta-ads'
     | '/cerebro-valverde'
     | '/clientes'
     | '/cotizador'
@@ -235,6 +246,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/agente-meta-ads'
     | '/cerebro-valverde'
     | '/clientes'
     | '/cotizador'
@@ -257,6 +269,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AgenteMetaAdsRoute: typeof AgenteMetaAdsRoute
   CerebroValverdeRoute: typeof CerebroValverdeRoute
   ClientesRoute: typeof ClientesRoute
   CotizadorRoute: typeof CotizadorRoute
@@ -284,6 +297,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/agente-meta-ads': {
+      id: '/agente-meta-ads'
+      path: '/agente-meta-ads'
+      fullPath: '/agente-meta-ads'
+      preLoaderRoute: typeof AgenteMetaAdsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/cerebro-valverde': {
@@ -417,6 +437,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AgenteMetaAdsRoute: AgenteMetaAdsRoute,
   CerebroValverdeRoute: CerebroValverdeRoute,
   ClientesRoute: ClientesRoute,
   CotizadorRoute: CotizadorRoute,

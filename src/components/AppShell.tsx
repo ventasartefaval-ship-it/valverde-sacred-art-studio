@@ -22,6 +22,7 @@ import {
   LogOut,
   Menu,
   MoreHorizontal,
+  MessageSquare,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
@@ -50,6 +51,7 @@ const NAV = [
   { to: "/vendedores", label: "Vendedores y Comisiones", icon: HandCoins },
   { to: "/rentabilidad", label: "Rentabilidad", icon: PieChart },
   { to: "/valverde-ia", label: "Valverde IA", icon: Sparkle },
+  { to: "/agente-meta-ads", label: "Agente Meta Ads", icon: MessageSquare },
   { to: "/cerebro-valverde", label: "Cerebro Valverde", icon: BookOpen },
 ] as const;
 
@@ -101,11 +103,13 @@ export function AppShell({
   subtitle,
   actions,
   children,
+  conversation = false,
 }: {
   title: string;
   subtitle?: string;
   actions?: ReactNode;
   children: ReactNode;
+  conversation?: boolean;
 }) {
   const { authed, hydrated, logout, loading, loadError, refresh, userEmail } = useStore();
   const [openMenu, setOpenMenu] = useState(false);
@@ -172,7 +176,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="px-4 pt-6 pb-44 sm:px-6 lg:pb-28">
+        <main className={conversation ? "px-3 py-4 pb-20 sm:px-6 lg:pb-6" : "px-4 pt-6 pb-44 sm:px-6 lg:pb-28"}>
           {loadError ? (
             <div className="mb-6 rounded-sm border border-destructive/40 bg-destructive/5 p-4">
               <p className="text-sm font-medium text-destructive">
@@ -190,7 +194,7 @@ export function AppShell({
         </main>
       </div>
 
-      {pathname !== "/valverde-ia" && <AssistantDock />}
+      {pathname !== "/valverde-ia" && pathname !== "/agente-meta-ads" && <AssistantDock />}
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 backdrop-blur lg:hidden">
         <div className="grid grid-cols-5">
           {BOTTOM_NAV.map(({ to, label, icon: Icon }) => {

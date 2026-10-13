@@ -1,6 +1,3 @@
-import { createHash } from "node:crypto";
-import { mkdir, open, readFile, rename, writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import {
   assertReady,
   CampaignError,
@@ -11,23 +8,23 @@ import {
   type CampaignSnapshot,
   type CampaignSummary,
 } from "./campaigns.server";
-import { decryptToken, encryptToken, refreshAccessToken, revokeRefreshToken } from "./zoho.server";
+import {
+  decryptToken,
+  encryptToken,
+  refreshAccessToken,
+  revokeRefreshToken,
+} from "./zoho.server";
 
-interface Attempt {
-  owner: string;
-  campaignKey: string;
-  name: string;
-  count: number;
-  startedAt: string;
-  state: "sending" | "accepted" | "unknown" | "rejected";
-  providerStatus?: string;
-}
-interface Journal {
-  get(key: string): Promise<Attempt | null>;
-  claim(attempt: Attempt): Promise<boolean>;
-  finish(attempt: Attempt): Promise<void>;
-}
-type Encrypted = Awaited<ReturnType<typeof encryptToken>>;
+import {
+  createMemoryRuntime,
+  mailRuntime,
+  productionMailMode,
+  connectionLifetime,
+  type CampaignAttempt as Attempt,
+  type CampaignJournal as Journal,
+  type MailRuntimeStore,
+  type EncryptedToken as Encrypted,
+} from "./runtime.server";
 interface AgentDependencies {
   list(token: string): Promise<CampaignSummary[]>;
   details(token: string, key: string): Promise<CampaignSnapshot>;
@@ -37,32 +34,59 @@ interface AgentDependencies {
   refresh(token: string): Promise<string>;
   revoke(token: string): Promise<void>;
   journal: Journal;
+  store?: MailRuntimeStore | (() => MailRuntimeStore);
   now(): number;
 }
-export function snapshotFingerprint(c: CampaignSnapshot) {
-  return createHash("sha256").update(JSON.stringify(c)).digest("hex");
+async function fingerprint(value: string) {
+  const hash = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(value),
+  );
+  return Array.from(new Uint8Array(hash), (value) =>
+    value.toString(16).padStart(2, "0"),
+  ).join("");
 }
-// El directorio termina en .local, ya excluido por .gitignore. No contiene tokens.
-// wx reclama la campaña antes del POST y conserva el bloqueo incluso tras un reinicio.
-export function fileJournal(
-  directory = join(process.cwd(), ".commercial-campaigns.local"),
-): Journal {
-  const file = (key: string) =>
-    join(directory, `${createHash("sha256").update(key).digest("hex")}.json`);
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === "object")
+    return Object.fromEntries(
+      Object.entries(value)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([key, item]) => [key, canonical(item)]),
+    );
+  return value;
+}
+// JSONB puede devolver las claves en otro orden: se compara contenido, no el orden de serialización.
+export const snapshotFingerprint = (c: CampaignSnapshot) =>
+  fingerprint(JSON.stringify(canonical(c)));
+// Solo el modo local importa fs. En producción nunca se abre un directorio del worker.
+export function fileJournal(directory?: string): Journal {
+  async function file(key: string) {
+    const { join } = await import("node:path");
+    const digest = await fingerprint(key);
+    return join(
+      directory ?? join(process.cwd(), ".commercial-campaigns.local"),
+      `${digest}.json`,
+    );
+  }
   return {
     async get(key) {
+      const { readFile } = await import("node:fs/promises");
       try {
-        return JSON.parse(await readFile(file(key), "utf8")) as Attempt;
+        return JSON.parse(await readFile(await file(key), "utf8")) as Attempt;
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-        throw error; // Registro corrupto: nunca tratarlo como permiso para repetir un envío.
+        throw error;
       }
     },
     async claim(attempt) {
-      await mkdir(directory, { recursive: true, mode: 0o700 });
+      const { mkdir, open } = await import("node:fs/promises");
+      const { dirname } = await import("node:path");
+      const target = await file(attempt.campaignKey);
+      await mkdir(dirname(target), { recursive: true, mode: 0o700 });
       let handle;
       try {
-        handle = await open(file(attempt.campaignKey), "wx", 0o600);
+        handle = await open(target, "wx", 0o600);
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === "EEXIST") return false;
         throw error;
@@ -76,53 +100,81 @@ export function fileJournal(
       return true;
     },
     async finish(attempt) {
-      const target = file(attempt.campaignKey);
+      const { writeFile, rename } = await import("node:fs/promises");
+      const target = await file(attempt.campaignKey);
       const temp = `${target}.${crypto.randomUUID()}.tmp`;
-      await writeFile(temp, JSON.stringify(attempt), { mode: 0o600, flag: "wx" });
+      await writeFile(temp, JSON.stringify(attempt), {
+        mode: 0o600,
+        flag: "wx",
+      });
       await rename(temp, target);
     },
   };
 }
 export function createCampaignAgent(deps: AgentDependencies) {
-  const connections = new Map<string, { encrypted: Encrypted; expires: number }>();
-  const approvals = new Map<
-    string,
-    { owner: string; snapshot: CampaignSnapshot; expires: number }
-  >();
-  function connected(owner: string) {
-    const connection = connections.get(owner);
-    if (connection && connection.expires <= deps.now()) connections.delete(owner);
-    return connections.has(owner);
-  }
+  const memory = createMemoryRuntime();
+  const store = () =>
+    typeof deps.store === "function" ? deps.store() : (deps.store ?? memory);
   async function access(owner: string) {
-    if (!connected(owner))
-      throw new CampaignError("Conecte Zoho Campaigns para activar el agente de envío.");
-    const connection = connections.get(owner)!;
+    const connection = await store().getConnection(
+      owner,
+      "campaigns",
+      deps.now(),
+    );
+    if (!connection)
+      throw new CampaignError(
+        "Conecte Zoho Campaigns para activar el agente de envío.",
+      );
     return deps.refresh(await deps.decrypt(connection.encrypted, owner));
   }
   const safeAttempt = (value: Attempt | null, owner: string) =>
     value?.owner === owner ? value : null;
   return {
-    async connect(owner: string, tokens: { accessToken: string; refreshToken: string }) {
+    async connect(
+      owner: string,
+      tokens: { accessToken: string; refreshToken: string },
+    ) {
       await deps.list(tokens.accessToken); // Verifica acceso real a Campaigns antes de conectar.
-      connections.set(owner, {
+      await store().putConnection(owner, "campaigns", {
         encrypted: await deps.encrypt(tokens.refreshToken, owner),
-        expires: deps.now() + 60 * 60 * 1000,
+        expires: deps.now() + connectionLifetime(),
       });
     },
-    async handle(owner: string, action: string, body: Record<string, unknown> = {}) {
-      for (const [id, value] of approvals) if (value.expires <= deps.now()) approvals.delete(id);
-      if (action === "status") return { connected: connected(owner), localOnly: true };
+    async handle(
+      owner: string,
+      action: string,
+      body: Record<string, unknown> = {},
+    ) {
+      if (action === "status") {
+        await store().health();
+        return {
+          connected: !!(await store().getConnection(
+            owner,
+            "campaigns",
+            deps.now(),
+          )),
+          localOnly: !productionMailMode(),
+          setupPending: false,
+        };
+      }
       if (action === "disconnect") {
-        const connection = connections.get(owner);
-        if (connection) await deps.revoke(await deps.decrypt(connection.encrypted, owner));
-        connections.delete(owner);
-        for (const [id, value] of approvals) if (value.owner === owner) approvals.delete(id);
+        const connection = await store().getConnection(
+          owner,
+          "campaigns",
+          deps.now(),
+        );
+        if (connection)
+          await deps.revoke(await deps.decrypt(connection.encrypted, owner));
+        await store().deleteConnection(owner, "campaigns");
+        await store().deleteApprovals(owner);
+        await store().deletePending(owner);
         return { connected: false };
       }
-      if (action === "list") return { campaigns: await deps.list(await access(owner)) };
+      if (action === "list")
+        return { campaigns: await deps.list(await access(owner)) };
       if (action === "prepare") {
-        if (typeof body["key"] !== "string") throw new CampaignError("Seleccione una campaña.");
+        if (typeof body["key"] !== "string")
+          throw new CampaignError("Seleccione una campaña.");
         const snapshot = await deps.details(await access(owner), body["key"]);
         const previous = await deps.journal.get(snapshot.key);
         let blocked = "";
@@ -139,24 +191,45 @@ export function createCampaignAgent(deps: AgentDependencies) {
         }
         let approval = "";
         if (!blocked) {
-          for (const [id, value] of approvals) if (value.owner === owner) approvals.delete(id);
-          if (approvals.size >= 100) throw new CampaignError("Demasiadas revisiones pendientes.");
           approval = crypto.randomUUID();
-          approvals.set(approval, { owner, snapshot, expires: deps.now() + 10 * 60 * 1000 });
+          await store().putApproval(approval, {
+            owner,
+            snapshot,
+            expires: deps.now() + 10 * 60 * 1000,
+          });
         }
-        return { snapshot, blocked, approval, attempt: safeAttempt(previous, owner) };
+        return {
+          snapshot,
+          blocked,
+          approval,
+          attempt: safeAttempt(previous, owner),
+        };
       }
       if (action === "send") {
-        const value =
-          typeof body["approval"] === "string" ? approvals.get(body["approval"]) : undefined;
-        if (!value || value.owner !== owner || body["authorized"] !== true)
-          throw new CampaignError("Revise la campaña y autorice este envío desde el Manager.");
-        approvals.delete(String(body["approval"])); // Antes de cualquier await: autorización de un uso.
+        if (typeof body["approval"] !== "string" || body["authorized"] !== true)
+          throw new CampaignError(
+            "Revise la campaña y autorice este envío desde el Manager.",
+          );
+        // DELETE RETURNING en producción consume la aprobación atómicamente antes de acceder a Zoho.
+        const value = await store().takeApproval(
+          body["approval"],
+          owner,
+          deps.now(),
+        );
+        if (!value)
+          throw new CampaignError(
+            "Revise la campaña y autorice este envío desde el Manager.",
+          );
         const token = await access(owner);
         const current = await deps.details(token, value.snapshot.key);
         assertReady(current);
-        if (snapshotFingerprint(current) !== snapshotFingerprint(value.snapshot))
-          throw new CampaignError("La campaña cambió. Actualice la revisión antes de autorizarla.");
+        if (
+          (await snapshotFingerprint(current)) !==
+          (await snapshotFingerprint(value.snapshot))
+        )
+          throw new CampaignError(
+            "La campaña cambió. Actualice la revisión antes de autorizarla.",
+          );
         const attempt: Attempt = {
           owner,
           campaignKey: current.key,
@@ -171,7 +244,11 @@ export function createCampaignAgent(deps: AgentDependencies) {
           );
         try {
           const providerStatus = await deps.send(token, current.key);
-          const result: Attempt = { ...attempt, state: "accepted", providerStatus };
+          const result: Attempt = {
+            ...attempt,
+            state: "accepted",
+            providerStatus,
+          };
           await deps.journal.finish(result);
           return {
             attempt: result,
@@ -180,7 +257,11 @@ export function createCampaignAgent(deps: AgentDependencies) {
           };
         } catch (error) {
           if (error instanceof CampaignRejection) {
-            const result: Attempt = { ...attempt, state: "rejected", providerStatus: error.code };
+            const result: Attempt = {
+              ...attempt,
+              state: "rejected",
+              providerStatus: error.code,
+            };
             await deps.journal.finish(result);
             return {
               attempt: result,
@@ -202,6 +283,7 @@ export function createCampaignAgent(deps: AgentDependencies) {
     },
   };
 }
+const localJournal = fileJournal();
 export const campaignAgent = createCampaignAgent({
   list: recentCampaigns,
   details: campaignDetails,
@@ -210,6 +292,20 @@ export const campaignAgent = createCampaignAgent({
   decrypt: decryptToken,
   refresh: refreshAccessToken,
   revoke: revokeRefreshToken,
-  journal: fileJournal(),
+  store: mailRuntime,
+  journal: {
+    get: (key) =>
+      productionMailMode()
+        ? mailRuntime().journal.get(key)
+        : localJournal.get(key),
+    claim: (value) =>
+      productionMailMode()
+        ? mailRuntime().journal.claim(value)
+        : localJournal.claim(value),
+    finish: (value) =>
+      productionMailMode()
+        ? mailRuntime().journal.finish(value)
+        : localJournal.finish(value),
+  },
   now: Date.now,
 });

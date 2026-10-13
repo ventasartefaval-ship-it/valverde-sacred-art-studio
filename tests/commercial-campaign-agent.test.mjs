@@ -22,20 +22,26 @@ function modules(
     cache.set(file, module);
     vm.runInNewContext(
       ts.transpileModule(readFileSync(file, "utf8"), {
-        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+        compilerOptions: {
+          module: ts.ModuleKind.CommonJS,
+          target: ts.ScriptTarget.ES2022,
+        },
       }).outputText,
       {
         module,
         exports: module.exports,
         require: (name) =>
-          name.startsWith(".") ? load(resolve(dirname(file), `${name}.ts`)) : nativeRequire(name),
+          name.startsWith(".")
+            ? load(resolve(dirname(file), `${name}.ts`))
+            : nativeRequire(name),
         process: {
           cwd: () => process.cwd(),
           env: {
             ZOHO_REGION: "us",
             ZOHO_CLIENT_ID: "test-client",
             ZOHO_CLIENT_SECRET: "test-secret",
-            ZOHO_REDIRECT_URI: "http://localhost:3000/api/commercial-mail/zoho/callback",
+            ZOHO_REDIRECT_URI:
+              "http://localhost:3000/api/commercial-mail/zoho/callback",
           },
         },
         crypto: webcrypto,
@@ -52,6 +58,7 @@ function modules(
   return {
     adapter: load("src/lib/commercial/mail/campaigns.server.ts"),
     agent: load("src/lib/commercial/mail/campaign-agent.server.ts"),
+    runtime: load("src/lib/commercial/mail/runtime.server.ts"),
   };
 }
 const snapshot = () => ({
@@ -92,19 +99,24 @@ async function fixture(options = {}) {
     refresh: async () => "private-access",
     revoke: async () => undefined,
     now: () => now,
-    journal: options.journal ?? {
-      get: async (key) => records.get(key) ?? null,
-      claim: async (value) => {
-        if (records.has(value.campaignKey)) return false;
-        records.set(value.campaignKey, value);
-        return true;
+    store: options.store,
+    journal: options.journal ??
+      options.store?.journal ?? {
+        get: async (key) => records.get(key) ?? null,
+        claim: async (value) => {
+          if (records.has(value.campaignKey)) return false;
+          records.set(value.campaignKey, value);
+          return true;
+        },
+        finish: async (value) => records.set(value.campaignKey, value),
       },
-      finish: async (value) => records.set(value.campaignKey, value),
-    },
   };
   const agent = createCampaignAgent(deps);
   const connect = (owner = "owner1") =>
-    agent.connect(owner, { accessToken: "private-access", refreshToken: "private-refresh" });
+    agent.connect(owner, {
+      accessToken: "private-access",
+      refreshToken: "private-refresh",
+    });
   await connect();
   return {
     agent,
@@ -117,7 +129,8 @@ async function fixture(options = {}) {
     advance: (ms) => {
       now += ms;
     },
-    prepare: (owner = "owner1") => agent.handle(owner, "prepare", { key: current.key }),
+    prepare: (owner = "owner1") =>
+      agent.handle(owner, "prepare", { key: current.key }),
     send: (approval, owner = "owner1") =>
       agent.handle(owner, "send", { approval, authorized: true }),
   };
@@ -160,8 +173,14 @@ test("aprobación vinculada al propietario, de un uso y necesaria para enviar", 
   await f.connect("owner2");
   const { approval } = await f.prepare();
   await assert.rejects(f.send(approval, "owner2"), /autorice/);
-  await assert.rejects(f.agent.handle("owner1", "send", { approval }), /autorice/);
-  const results = await Promise.allSettled([f.send(approval), f.send(approval)]);
+  await assert.rejects(
+    f.agent.handle("owner1", "send", { approval }),
+    /autorice/,
+  );
+  const results = await Promise.allSettled([
+    f.send(approval),
+    f.send(approval),
+  ]);
   assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
   assert.equal(f.calls(), 1);
   const ok = results.find((r) => r.status === "fulfilled").value;
@@ -238,7 +257,10 @@ test("OAuth reutiliza callback, pide solo lectura y actualización de campañas"
     "http://localhost:3000/api/commercial-mail/zoho/callback",
   );
   assert.match(url.searchParams.get("scope"), /ZohoCampaigns.campaign.UPDATE/);
-  assert.doesNotMatch(url.searchParams.get("scope"), /ALL|DELETE|ZohoMail.messages|contact/);
+  assert.doesNotMatch(
+    url.searchParams.get("scope"),
+    /ALL|DELETE|ZohoMail.messages|contact/,
+  );
 });
 test("API conserva secretos en servidor, usa destino fijo y no acepta éxito ambiguo", async () => {
   const calls = [];
@@ -247,15 +269,30 @@ test("API conserva secretos en servidor, usa destino fijo y no acepta éxito amb
     calls.push({ url, init });
     return { ok: true, json: async () => data };
   });
-  assert.equal(await adapter.dispatchCampaign("private-access", "campaign_key_123"), "inprogress");
-  assert.equal(calls[0].url, "https://campaigns.zoho.com/api/v1.1/sendcampaign");
+  assert.equal(
+    await adapter.dispatchCampaign("private-access", "campaign_key_123"),
+    "inprogress",
+  );
+  assert.equal(
+    calls[0].url,
+    "https://campaigns.zoho.com/api/v1.1/sendcampaign",
+  );
   assert.equal(calls[0].init.redirect, "error");
-  assert.equal(calls[0].init.headers.Authorization, "Zoho-oauthtoken private-access");
+  assert.equal(
+    calls[0].init.headers.Authorization,
+    "Zoho-oauthtoken private-access",
+  );
   assert.doesNotMatch(String(calls[0].init.body), /private-access/);
   data = { code: "200", campaign_status: "Draft" };
-  await assert.rejects(adapter.dispatchCampaign("token", "campaign_key_123"), /no confirmó/);
+  await assert.rejects(
+    adapter.dispatchCampaign("token", "campaign_key_123"),
+    /no confirmó/,
+  );
   data = { code: "6611", message: "private-provider-value" };
-  await assert.rejects(adapter.dispatchCampaign("token", "campaign_key_123"), /revisión/);
+  await assert.rejects(
+    adapter.dispatchCampaign("token", "campaign_key_123"),
+    /revisión/,
+  );
 });
 test("normaliza respuestas documentadas y descarta enlaces de vista previa externos", async () => {
   const { adapter } = modules(async (url) => ({
@@ -286,7 +323,11 @@ test("normaliza respuestas documentadas y descarta enlaces de vista previa exter
               },
             ],
             associated_mailing_lists: [
-              { listkey: "list_key_123", listname: "Parroquias", contactscount: "90" },
+              {
+                listkey: "list_key_123",
+                listname: "Parroquias",
+                contactscount: "90",
+              },
             ],
           },
   }));
@@ -325,7 +366,11 @@ test("reconoce el conteo real de Campaigns 3.0 sin convertir datos vacíos en ce
               },
             ],
             associated_mailing_lists: [
-              { listkey: "list_key_123", listname: "Parroquias", contactscount: "90" },
+              {
+                listkey: "list_key_123",
+                listname: "Parroquias",
+                contactscount: "90",
+              },
             ],
           },
   }));
@@ -335,11 +380,85 @@ test("reconoce el conteo real de Campaigns 3.0 sin convertir datos vacíos en ce
     assert.equal(details.count, 90);
     adapter.assertReady(details);
   }
-  for (const value of [null, undefined, "", " ", true, -1, 1.5, "desconocido"]) {
+  for (const value of [
+    null,
+    undefined,
+    "",
+    " ",
+    true,
+    -1,
+    1.5,
+    "desconocido",
+  ]) {
     counts = { total_subscribers_count: value };
     await assert.rejects(
       adapter.campaignDetails("token", "campaign_key_123"),
       /número de destinatarios/,
     );
   }
+});
+
+test("conexión y revisión sobreviven a otra instancia con almacén compartido y un intento por campaña", async () => {
+  const store = modules().runtime.createMemoryRuntime();
+  const first = await fixture({ store });
+  const { approval } = await first.prepare();
+  const second = await fixture({ store });
+  assert.equal((await second.agent.handle("owner1", "status")).connected, true);
+  const results = await Promise.allSettled([
+    first.send(approval),
+    second.send(approval),
+  ]);
+  assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+  assert.equal(first.calls() + second.calls(), 1);
+  const restarted = await fixture({ store });
+  assert.equal((await restarted.prepare()).approval, "");
+  assert.equal(
+    (await restarted.agent.handle("owner2", "status")).connected,
+    false,
+  );
+});
+test("el registro local conserva el nombre previo del archivo para no perder bloqueos", async () => {
+  const { createHash } = await import("node:crypto");
+  const { writeFile, mkdir } = await import("node:fs/promises");
+  const directory = await mkdtemp(join(tmpdir(), "valverde-legacy-journal-"));
+  try {
+    const record = {
+      owner: "owner1",
+      campaignKey: "campaign_key_123",
+      name: "Anterior",
+      count: 90,
+      startedAt: "2026-10-12T12:00:00Z",
+      state: "rejected",
+      providerStatus: "6611",
+    };
+    await mkdir(directory, { recursive: true });
+    const name = createHash("sha256").update(record.campaignKey).digest("hex");
+    await writeFile(join(directory, `${name}.json`), JSON.stringify(record));
+    const journal = modules().agent.fileJournal(directory);
+    assert.deepEqual(
+      JSON.parse(JSON.stringify(await journal.get(record.campaignKey))),
+      record,
+    );
+    assert.equal(await journal.claim(record), false);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("la huella de revisión tolera el orden de claves JSONB y sigue detectando cambios", async () => {
+  const { agent } = modules();
+  const original = snapshot();
+  const reordered = Object.fromEntries(Object.entries(original).reverse());
+  reordered.lists = original.lists.map((item) =>
+    Object.fromEntries(Object.entries(item).reverse()),
+  );
+  assert.equal(
+    await agent.snapshotFingerprint(original),
+    await agent.snapshotFingerprint(reordered),
+  );
+  reordered.subject = "Contenido distinto";
+  assert.notEqual(
+    await agent.snapshotFingerprint(original),
+    await agent.snapshotFingerprint(reordered),
+  );
 });
