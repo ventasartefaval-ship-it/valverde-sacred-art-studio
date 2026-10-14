@@ -228,6 +228,11 @@ export function createMetaHandler(deps: {
           if (Number.isSafeInteger(code) && code >= 0 && code < 10000000)
             phase = `meta_code_exchange_${code}` +
               (Number.isSafeInteger(subcode) && subcode >= 0 && subcode < 10000000 ? `_${subcode}` : "");
+          // Classify known provider errors without returning its message or echoed credentials.
+          const detail = typeof token.error?.message === "string" ? token.error.message : "";
+          if (/client secret|app secret/i.test(detail)) phase = "meta_app_secret";
+          else if (/redirect[_ ]uri|redirect url/i.test(detail)) phase = "meta_redirect_configuration";
+          else if (/authorization code|verification code|code has been used|code has expired/i.test(detail)) phase = "meta_authorization_code";
           throw Error("authorization failed");
         }
         phase = "meta_token_response";
@@ -414,7 +419,7 @@ export async function metaCallbackNavigation(request: Request, response: Respons
     if (typeof body.diagnostic === "string" && /^(?:meta_[a-z_]+(?:_\d{1,7}){0,2}|private_storage_\d{3})$/.test(body.diagnostic))
       diagnostic = body.diagnostic;
   } catch { /* Never display upstream data or credentials. */ }
-  return new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Conexión a Meta pendiente</title><body><main><h1>No se completó la conexión a Meta</h1><p>La autorización no quedó guardada en Valverde. No se modificaron campañas.</p><p>Código de comprobación: <strong>${diagnostic}</strong> · revisión 4</p><p><a href="/agente-meta-ads">Volver al agente y conectar de nuevo</a></p></main></body></html>`, {
+  return new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Conexión a Meta pendiente</title><body><main><h1>No se completó la conexión a Meta</h1><p>La autorización no quedó guardada en Valverde. No se modificaron campañas.</p><p>Código de comprobación: <strong>${diagnostic}</strong> · revisión 5</p><p><a href="/agente-meta-ads">Volver al agente y conectar de nuevo</a></p></main></body></html>`, {
     status: response.status,
     headers: {
       "Content-Type": "text/html; charset=utf-8",

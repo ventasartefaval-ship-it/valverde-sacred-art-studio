@@ -46,7 +46,7 @@ test('callback navigation renders only safe diagnostics, never OAuth credentials
 });
 
 test('exchange errors expose numeric codes only and distinguish missing lifetime',async()=>{
- for(const [exchange,expected] of [[Response.json({error:{code:190,error_subcode:123,message:'private provider text'}},{status:400}),'meta_code_exchange_190_123'],[Response.json({access_token:'private-token'}),'meta_token_lifetime']]){
+ for(const [exchange,expected] of [[Response.json({error:{code:1,message:'Error validating client secret: private-secret'}},{status:400}),'meta_app_secret'],[Response.json({error:{code:190,error_subcode:123,message:'private provider text'}},{status:400}),'meta_code_exchange_190_123'],[Response.json({access_token:'private-token'}),'meta_token_lifetime']]){
   const h=harness();await h.handler(request('start'));const p=h.pending;
   const handler=createMetaHandler({env,authenticate:async()=> 'owner',fetcher:async(input)=>String(input).includes('/oauth/access_token?')?exchange:Response.json(p)});
   const res=await handler(new Request(`${env.META_PUBLIC_ORIGIN}/api/meta-ads/callback?state=${p.state}&code=private-code`,{headers:{cookie:'valverde_meta_state='+p.browser}}));
