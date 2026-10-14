@@ -132,7 +132,7 @@ export function createMetaHandler(deps: {
           p_payload: payload,
         }),
       });
-      if (!r.ok) throw Error("private runtime unavailable");
+      if (!r.ok) throw Error(`private runtime unavailable: ${r.status}`);
       return r.json();
     }
     async function graph(path: string, token: string, params: Record<string, string> = {}) {
@@ -166,7 +166,11 @@ export function createMetaHandler(deps: {
         hasMore: !!result.paging?.next,
       };
     }
+    let phase = "server_authentication";
     try {
+      if (url.pathname === META_PREFIX + "/callback") {
+        phase = "meta_authorization";
+      }
       if (url.pathname === META_PREFIX + "/callback") {
         if (request.method !== "GET") return reply({ error: "Método no permitido." }, 405);
         const state = url.searchParams.get("state") || "";
@@ -252,7 +256,9 @@ export function createMetaHandler(deps: {
       const user = await userResponse.json();
       if (!userResponse.ok || user.id !== c.owner)
         return reply({ error: "Esta conexión pertenece al propietario de Valverde." }, 403);
+      phase = "private_runtime";
       await rpc("health", c.owner);
+      phase = "connection_operation";
       const action = url.pathname.slice(META_PREFIX.length + 1);
       if (action === "start") {
         const random = () =>
@@ -331,10 +337,12 @@ export function createMetaHandler(deps: {
         });
       }
       return reply({ error: "Operación no disponible." }, 404);
-    } catch {
+    } catch (error) {
+      const storageCode = error instanceof Error ? /^private runtime unavailable: (\d{3})$/.exec(error.message)?.[1] : undefined;
       return reply(
         {
-          error:
+          diagnostic: storageCode ? "private_storage_" + storageCode : phase,
+          error: storageCode ? "El servidor no pudo acceder al registro privado de la conexión. No vuelvas a pegar la clave de Meta; falta corregir el acceso interno del servidor." :
             "No se pudo completar la conexión con Meta. Revise permisos, configuración y vigencia de la autorización. No se reintentó automáticamente ni se modificaron campañas.",
         },
         502,
