@@ -40,7 +40,7 @@ export function metaConfig(env: MetaEnv, request: Request) {
     throw Error("Configuración privada de Meta no válida.");
   const version = env["META_GRAPH_VERSION"] || "v26.0";
   if (!/^v\d+\.0$/.test(version)) throw Error("Versión de Meta no válida.");
-  const supabase = env["SUPABASE_URL"] || env["VITE_SUPABASE_URL"];
+  const supabase = (env["SUPABASE_URL"] || env["VITE_SUPABASE_URL"])?.replace(/\/+$/, "");
   const publishable = env["SUPABASE_PUBLISHABLE_KEY"] || env["VITE_SUPABASE_PUBLISHABLE_KEY"];
   if (!supabase || !publishable || new URL(supabase).protocol !== "https:")
     throw Error("Falta configurar el acceso privado al servidor.");
@@ -132,7 +132,7 @@ export function createMetaHandler(deps: {
       const r = await http(c.supabase + "/rest/v1/rpc/meta_private_runtime_rpc", {
         method: "POST",
         headers,
-        redirect: "error",
+        redirect: "manual",
         signal: AbortSignal.timeout(15000),
         body: JSON.stringify({
           p_operation: operation,
@@ -142,7 +142,8 @@ export function createMetaHandler(deps: {
         }),
       });
       if (!r.ok) throw Error(`private runtime unavailable: ${r.status}`);
-      return r.json();
+      try { return await r.json(); }
+      catch { throw Error(`private runtime format: ${r.status}`); }
     }
     async function graph(path: string, token: string, params: Record<string, string> = {}) {
       const target = new URL(`https://graph.facebook.com/${c.version}/${path}`);
@@ -367,7 +368,7 @@ export function createMetaHandler(deps: {
     } catch (error) {
       const storageCode =
         error instanceof Error
-          ? /^private runtime unavailable: (\d{3})$/.exec(error.message)?.[1]
+          ? /^private runtime (?:unavailable|format): (\d{3})$/.exec(error.message)?.[1]
           : undefined;
       return reply(
         {
