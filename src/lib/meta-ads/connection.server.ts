@@ -221,12 +221,18 @@ export function createMetaHandler(deps: {
           cache: "no-store",
         });
         const token = await response.json();
-        if (
-          !response.ok ||
-          typeof token.access_token !== "string" ||
-          !(Number(token.expires_in) > 0)
-        )
+        if (!response.ok || token.error) {
+          const code = token.error?.code;
+          const subcode = token.error?.error_subcode;
+          if (Number.isSafeInteger(code) && code >= 0 && code < 10000000)
+            phase = `meta_code_exchange_${code}` +
+              (Number.isSafeInteger(subcode) && subcode >= 0 && subcode < 10000000 ? `_${subcode}` : "");
           throw Error("authorization failed");
+        }
+        phase = "meta_token_response";
+        if (typeof token.access_token !== "string") throw Error("missing access token");
+        phase = "meta_token_lifetime";
+        if (!(Number(token.expires_in) > 0)) throw Error("missing token lifetime");
         phase = "meta_token_validation";
         const check = await graph("debug_token", c.appId + "|" + c.secret, {
           input_token: token.access_token,
@@ -395,7 +401,7 @@ export async function metaCallbackNavigation(request: Request, response: Respons
   let diagnostic = "meta_authorization";
   try {
     const body = await response.json();
-    if (typeof body.diagnostic === "string" && /^(?:meta_[a-z_]+|private_storage_\d{3})$/.test(body.diagnostic))
+    if (typeof body.diagnostic === "string" && /^(?:meta_[a-z_]+(?:_\d{1,7}){0,2}|private_storage_\d{3})$/.test(body.diagnostic))
       diagnostic = body.diagnostic;
   } catch { /* Never display upstream data or credentials. */ }
   return new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Conexión a Meta pendiente</title><body><main><h1>No se completó la conexión a Meta</h1><p>La autorización no quedó guardada en Valverde. No se modificaron campañas.</p><p>Código de comprobación: <strong>${diagnostic}</strong></p><p><a href="/agente-meta-ads">Volver al agente y conectar de nuevo</a></p></main></body></html>`, {
