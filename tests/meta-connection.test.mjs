@@ -34,3 +34,13 @@ test('storage failures expose only a safe stage and HTTP status',async()=>{
  assert.equal(response.status,502);assert.equal(result.diagnostic,'private_storage_401');
  assert.equal(JSON.stringify(result).includes('private-secret'),false);assert.equal(JSON.stringify(result).includes('private upstream details'),false);
 });
+
+test('callback navigation renders only safe diagnostics, never OAuth credentials or upstream text', async()=>{
+ const req=new Request(env.META_PUBLIC_ORIGIN+'/api/meta-ads/callback?code=private-code&state=private-state');
+ const response=await module.exports.metaCallbackNavigation(req,Response.json({diagnostic:'meta_code_exchange',error:'private-token private-secret'}, {status:502}));
+ assert.match(response.headers.get('Content-Type'),/text\/html/);
+ const html=await response.text();assert.match(html,/meta_code_exchange/);assert.match(html,/href="\/agente-meta-ads"/);
+ for(const value of ['private-code','private-state','private-token','private-secret'])assert.ok(!html.includes(value));
+ const malicious=await module.exports.metaCallbackNavigation(req,Response.json({diagnostic:'<script>bad</script>'},{status:502}));assert.ok(!(await malicious.text()).includes('<script>'));
+ const success=new Response(null,{status:303,headers:{Location:env.META_PUBLIC_ORIGIN+'/agente-meta-ads'}});assert.equal(await module.exports.metaCallbackNavigation(req,success),success);
+});

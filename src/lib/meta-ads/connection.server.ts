@@ -195,6 +195,7 @@ export function createMetaHandler(deps: {
             { error: "Autorización inválida o vencida. Vuelva a conectar desde Valverde." },
             400,
           );
+        phase = "meta_state_storage";
         const pending = await rpc("pending_take", null, state, { browser: cookie });
         const clear = {
           "Set-Cookie": `${COOKIE}=; HttpOnly; Secure; SameSite=Lax; Path=${META_PREFIX}; Max-Age=0`,
@@ -213,6 +214,7 @@ export function createMetaHandler(deps: {
           redirect_uri: c.callback,
           code,
         }).toString();
+        phase = "meta_code_exchange";
         const response = await http(exchange, {
           redirect: "error",
           signal: AbortSignal.timeout(15000),
@@ -225,6 +227,7 @@ export function createMetaHandler(deps: {
           !(Number(token.expires_in) > 0)
         )
           throw Error("authorization failed");
+        phase = "meta_token_validation";
         const check = await graph("debug_token", c.appId + "|" + c.secret, {
           input_token: token.access_token,
         });
@@ -240,8 +243,11 @@ export function createMetaHandler(deps: {
           if (Number(t) > 0) limits.push(Number(t) * 1000);
         const expires = Math.min(...limits);
         if (expires <= now()) throw Error("expired");
+        phase = "meta_account_read";
         await accounts(token.access_token); // Prove access before persisting authorization.
+        phase = "meta_encryption";
         const encrypted = (await metaCrypt(token.access_token, pending.owner, c.key)) as Cipher;
+        phase = "meta_connection_storage";
         await rpc("connection_put", pending.owner, pending.owner, { encrypted, expires });
         return new Response(null, {
           status: 303,
@@ -382,5 +388,26 @@ export function createMetaHandler(deps: {
     }
   };
 }
-export const handleMetaRequest = (request: Request) =>
-  createMetaHandler({ env: process.env })(request);
+// OAuth is a page navigation. Render a safe, readable failure instead of a JSON download.
+export async function metaCallbackNavigation(request: Request, response: Response): Promise<Response> {
+  if (request.method !== "GET" || new URL(request.url).pathname !== META_PREFIX + "/callback" || response.status < 400)
+    return response;
+  let diagnostic = "meta_authorization";
+  try {
+    const body = await response.json();
+    if (typeof body.diagnostic === "string" && /^(?:meta_[a-z_]+|private_storage_\d{3})$/.test(body.diagnostic))
+      diagnostic = body.diagnostic;
+  } catch { /* Never display upstream data or credentials. */ }
+  return new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Conexión a Meta pendiente</title><body><main><h1>No se completó la conexión a Meta</h1><p>La autorización no quedó guardada en Valverde. No se modificaron campañas.</p><p>Código de comprobación: <strong>${diagnostic}</strong></p><p><a href="/agente-meta-ads">Volver al agente y conectar de nuevo</a></p></main></body></html>`, {
+    status: response.status,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Referrer-Policy": "no-referrer",
+      "Content-Security-Policy": "default-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+      "Set-Cookie": `${COOKIE}=; HttpOnly; Secure; SameSite=Lax; Path=${META_PREFIX}; Max-Age=0`,
+    },
+  });
+}
+export const handleMetaRequest = async (request: Request) =>
+  metaCallbackNavigation(request, await createMetaHandler({ env: process.env })(request));
