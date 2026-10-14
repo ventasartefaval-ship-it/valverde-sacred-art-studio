@@ -18,7 +18,7 @@ test('official citations exclude lookalikes and unsafe protocols',()=>{
 });
 test('request is bounded, does not store and has no campaign tools',async()=>{
  let body;const result=await runMetaAdvisor({env,userId:'owner',messages:[{role:'user',content:'revisar'}],instructions:'advisor',fetcher:async(url,options)=>{body=JSON.parse(options.body);return new Response(JSON.stringify({output:[{content:[{type:'output_text',text:'Una propuesta',annotations:[]}]}]}))}});
- assert.equal(result.available,true);assert.equal(body.store,false);assert.equal(body.max_output_tokens,900);assert.equal(body.tools,undefined);assert.match(body.instructions,/NO están conectados/);
+ assert.equal(result.available,true);assert.equal(body.store,false);assert.equal(body.max_output_tokens,900);assert.equal(body.tools,undefined);assert.match(body.instructions,/no tiene herramientas para leer campañas/);
 });
 test('web only explicitly enabled and citations are filtered',async()=>{
  let body;const result=await runMetaAdvisor({env:{...env,META_ADS_WEB_ENABLED:'true'},userId:'owner',messages:[{role:'user',content:'reglas'}],instructions:'',fetcher:async(url,options)=>{body=JSON.parse(options.body);return new Response(JSON.stringify({output:[{content:[{type:'output_text',text:'Fuentes',annotations:[{type:'url_citation',url:'https://www.facebook.com/business',title:'Meta'},{type:'url_citation',url:'https://evil.test',title:'Other'}]}]}]}))}});

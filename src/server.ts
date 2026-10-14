@@ -47,6 +47,10 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      if (new URL(request.url).pathname.startsWith("/api/meta-ads/")) {
+        const { handleMetaRequest } = await import("./lib/meta-ads/connection.server");
+        return handleMetaRequest(request);
+      }
       if (new URL(request.url).pathname.startsWith("/api/commercial-mail/zoho/")) {
         const { handleZohoRequest } = await import("./lib/commercial/mail/oauth-flow.server");
         return handleZohoRequest(request);

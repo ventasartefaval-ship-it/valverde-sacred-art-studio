@@ -1,3 +1,4 @@
+import { MetaConnection } from "./MetaConnection";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -88,6 +89,7 @@ const FIELD =
   "mt-1.5 w-full rounded-xl border border-border/80 bg-background px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15";
 
 export function MetaAdsWorkspace() {
+  const [metaAuthorized, setMetaAuthorized] = useState<boolean | null>(null);
   const [view, setView] = useState<View>("chat");
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
@@ -314,7 +316,7 @@ export function MetaAdsWorkspace() {
             className="inline-flex items-center gap-2 rounded-full border border-border bg-muted/50 px-3 py-1.5 text-xs font-medium"
           >
             <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
-            Meta sin conectar
+            {metaAuthorized === null ? "Comprobar Meta" : metaAuthorized ? "Meta autorizado" : "Meta sin conectar"}
             <ChevronRight size={13} aria-hidden="true" />
           </button>
         </header>
@@ -398,8 +400,8 @@ export function MetaAdsWorkspace() {
                         : "Disponible ahora: guía local y cálculos con tus datos."}
                     </span>{" "}
                     {aiReady
-                      ? "La IA analiza lo que compartas. Meta e Instagram siguen sin conectar; no lee cuentas ni aplica cambios. Las fuentes consultadas aparecen junto a cada respuesta."
-                      : "Las respuestas siguen pautas preparadas. Falta activar el modelo de IA y conectar Meta e Instagram; no lee cuentas ni aplica cambios. Las fuentes actuales no se verifican en vivo."}
+                      ? "La IA analiza lo que compartas. Comprueba la autorización de Meta en Conexión. Este asesor no lee campañas automáticamente ni aplica cambios. Las fuentes consultadas aparecen junto a cada respuesta."
+                      : "Las respuestas siguen pautas preparadas. Falta activar el modelo de IA. La autorización de Meta se comprueba en Conexión; esta guía no lee campañas automáticamente ni aplica cambios. Las fuentes actuales no se verifican en vivo."}
                   </div>
                 </div>
               ) : (
@@ -431,7 +433,7 @@ export function MetaAdsWorkspace() {
                           {message.role === "user"
                             ? "Tú"
                             : message.source === "ai"
-                              ? "Asesor de IA · Meta sin conectar"
+                              ? "Asesor de IA · Datos aportados por ti"
                               : message.source === "manual"
                                 ? "Guía local · Datos aportados por ti"
                                 : "Guía local · Orientación sin datos conectados"}
@@ -536,7 +538,7 @@ export function MetaAdsWorkspace() {
                 </p>
               )}
               <p className="mx-auto mt-2 max-w-3xl text-center text-[10px] leading-relaxed text-muted-foreground">
-                Sin acceso a Meta ni ejecución de cambios. Revisa las propuestas antes de decidir.
+                El chat no ejecuta cambios en Meta. Revisa las propuestas antes de decidir.
               </p>
             </div>
           </>
@@ -890,86 +892,7 @@ export function MetaAdsWorkspace() {
                 )}
               </>
             )}
-            {view === "connection" && (
-              <>
-                <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-gold/20 text-primary">
-                  <Link2 size={23} aria-hidden="true" />
-                </div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-primary">
-                  Estado real
-                </p>
-                <h3 className="mt-2 text-2xl font-medium tracking-tight">
-                  Meta todavía no está conectado
-                </h3>
-                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                  Este espacio ya permite organizar datos y calcular propuestas. Para analizar
-                  campañas automáticamente y ejecutar cambios aprobados, falta completar y comprobar
-                  la integración.
-                </p>
-                <div className="my-6 space-y-3">
-                  <div className="flex gap-3 rounded-xl border border-border p-4">
-                    <Check className="mt-0.5 shrink-0 text-primary" size={17} aria-hidden="true" />
-                    <div>
-                      <p className="text-sm font-medium">Disponible ahora</p>
-                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                        Conversación con pautas locales, dictado si tu navegador lo admite, datos
-                        manuales y simulación de presupuestos.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex gap-3 rounded-xl border border-border p-4">
-                    <X
-                      className="mt-0.5 shrink-0 text-muted-foreground"
-                      size={17}
-                      aria-hidden="true"
-                    />
-                    <div>
-                      <p className="text-sm font-medium">Pendiente</p>
-                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                        {aiReady
-                          ? "Conexión autorizada a Meta e Instagram,"
-                          : "Modelo de IA, conexión autorizada a Meta e Instagram,"}
-                        lectura real de campañas y ejecución verificable. También falta la consulta
-                        verificada de fuentes oficiales actuales. No existe seguimiento automático
-                        ni programación activa.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-                <h4 className="mb-3 text-sm font-semibold">
-                  Qué se comprobará antes de activar el agente
-                </h4>
-                <ol className="list-decimal space-y-3 pl-5 text-sm leading-relaxed text-muted-foreground">
-                  <li>
-                    Elegir una integración compatible y explicar sus funciones y cualquier costo
-                    antes de contratarla.
-                  </li>
-                  <li>
-                    Autorizar la cuenta publicitaria con el proveedor oficial, sin escribir
-                    contraseñas ni tokens en el chat.
-                  </li>
-                  <li>
-                    Comprobar la cuenta, moneda, permisos y campañas existentes con una consulta que
-                    no genere gasto.
-                  </li>
-                  <li>
-                    Configurar la revisión, aprobación y verificación de cada cambio antes de
-                    habilitar su ejecución.
-                  </li>
-                  <li>
-                    Verificar fuentes oficiales vigentes antes de aconsejar sobre normas, funciones
-                    o recomendaciones que puedan haber cambiado.
-                  </li>
-                </ol>
-                <div className="mt-6 flex gap-2 rounded-xl bg-muted/50 p-4 text-xs leading-relaxed text-muted-foreground">
-                  <CircleHelp size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
-                  <p>
-                    No necesitas volver a crear campañas para preparar este espacio. No hay ninguna
-                    suscripción nueva, recarga ni cambio de presupuesto realizado desde aquí.
-                  </p>
-                </div>
-              </>
-            )}
+            {view === "connection" && <MetaConnection onConnection={setMetaAuthorized} />}
           </main>
         )}
       </div>
