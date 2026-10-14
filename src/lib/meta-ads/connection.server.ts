@@ -148,9 +148,9 @@ export function createMetaHandler(deps: {
     async function graph(path: string, token: string, params: Record<string, string> = {}) {
       const target = new URL(`https://graph.facebook.com/${c.version}/${path}`);
       target.search = new URLSearchParams(params).toString();
-      const r = await http(target, {
+      const r = await http(target.toString(), {
         headers: { Authorization: "Bearer " + token },
-        redirect: "error",
+        redirect: "manual",
         signal: AbortSignal.timeout(15000),
         cache: "no-store",
       });
@@ -215,8 +215,8 @@ export function createMetaHandler(deps: {
           code,
         }).toString();
         phase = "meta_exchange_transport";
-        const response = await http(exchange, {
-          redirect: "error",
+        const response = await http(exchange.toString(), {
+          redirect: "manual",
           signal: AbortSignal.timeout(15000),
           cache: "no-store",
         });
@@ -379,6 +379,15 @@ export function createMetaHandler(deps: {
       }
       return reply({ error: "Operación no disponible." }, 404);
     } catch (error) {
+      if (phase === "meta_exchange_transport") {
+        const message = error && typeof error === "object" && "message" in error && typeof error.message === "string" ? error.message : "";
+        const reason = /redirect/i.test(message) ? "redirect"
+          : /url|input|parse/i.test(message) ? "url"
+          : /timeout|abort/i.test(message) ? "timeout"
+          : /invocation|binding/i.test(message) ? "binding"
+          : /network|fetch|connect/i.test(message) ? "network" : "other";
+        phase += "_" + reason;
+      }
       const storageCode =
         error instanceof Error
           ? /^private runtime (?:unavailable|format): (\d{3})$/.exec(error.message)?.[1]
@@ -405,7 +414,7 @@ export async function metaCallbackNavigation(request: Request, response: Respons
     if (typeof body.diagnostic === "string" && /^(?:meta_[a-z_]+(?:_\d{1,7}){0,2}|private_storage_\d{3})$/.test(body.diagnostic))
       diagnostic = body.diagnostic;
   } catch { /* Never display upstream data or credentials. */ }
-  return new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Conexión a Meta pendiente</title><body><main><h1>No se completó la conexión a Meta</h1><p>La autorización no quedó guardada en Valverde. No se modificaron campañas.</p><p>Código de comprobación: <strong>${diagnostic}</strong> · revisión 3</p><p><a href="/agente-meta-ads">Volver al agente y conectar de nuevo</a></p></main></body></html>`, {
+  return new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Conexión a Meta pendiente</title><body><main><h1>No se completó la conexión a Meta</h1><p>La autorización no quedó guardada en Valverde. No se modificaron campañas.</p><p>Código de comprobación: <strong>${diagnostic}</strong> · revisión 4</p><p><a href="/agente-meta-ads">Volver al agente y conectar de nuevo</a></p></main></body></html>`, {
     status: response.status,
     headers: {
       "Content-Type": "text/html; charset=utf-8",

@@ -53,3 +53,11 @@ test('exchange errors expose numeric codes only and distinguish missing lifetime
   const result=await res.json();assert.equal(result.diagnostic,expected);assert.ok(!JSON.stringify(result).includes('private'));
  }
 });
+
+test('provider requests use explicit string URLs and never follow redirects',async()=>{
+ const h=harness();await h.handler(request('start'));const p=h.pending;
+ await h.handler(new Request(`${env.META_PUBLIC_ORIGIN}/api/meta-ads/callback?state=${p.state}&code=x`,{headers:{cookie:'valverde_meta_state='+p.browser}}));
+ for(const call of h.calls.filter(c=>c.url.startsWith('https://graph.facebook.com/')))assert.equal(call.options.redirect,'manual');
+ const failing=createMetaHandler({env,authenticate:async()=> 'owner',fetcher:async(input)=>{if(String(input).includes('/oauth/access_token?')){assert.equal(typeof input,'string');throw new TypeError('network private-secret')};return Response.json(p)}});
+ const result=await (await failing(new Request(`${env.META_PUBLIC_ORIGIN}/api/meta-ads/callback?state=${p.state}&code=x`,{headers:{cookie:'valverde_meta_state='+p.browser}}))).json();assert.equal(result.diagnostic,'meta_exchange_transport_network');assert.ok(!JSON.stringify(result).includes('private-secret'));
+});
