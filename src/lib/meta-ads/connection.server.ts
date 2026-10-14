@@ -3,7 +3,12 @@ export const META_PREFIX = "/api/meta-ads";
 const COOKIE = "valverde_meta_state";
 export type MetaEnv = Record<string, string | undefined>;
 type Cipher = { iv: number[]; ciphertext: number[] };
-type Connection = { encrypted: Cipher; expires: number; selected?: string };
+type Connection = {
+  encrypted: Cipher;
+  expires: number;
+  selected?: string;
+  selectedAccounts?: string[];
+};
 export function missingMetaSettings(env: MetaEnv): string[] {
   const required = [
     "META_PUBLIC_ORIGIN",
@@ -142,8 +147,11 @@ export function createMetaHandler(deps: {
         }),
       });
       if (!r.ok) throw Error(`private runtime unavailable: ${r.status}`);
-      try { return await r.json(); }
-      catch { throw Error(`private runtime format: ${r.status}`); }
+      try {
+        return await r.json();
+      } catch {
+        throw Error(`private runtime format: ${r.status}`);
+      }
     }
     async function graph(path: string, token: string, params: Record<string, string> = {}) {
       const target = new URL(`https://graph.facebook.com/${c.version}/${path}`);
@@ -226,13 +234,20 @@ export function createMetaHandler(deps: {
           const code = token.error?.code;
           const subcode = token.error?.error_subcode;
           if (Number.isSafeInteger(code) && code >= 0 && code < 10000000)
-            phase = `meta_code_exchange_${code}` +
-              (Number.isSafeInteger(subcode) && subcode >= 0 && subcode < 10000000 ? `_${subcode}` : "");
+            phase =
+              `meta_code_exchange_${code}` +
+              (Number.isSafeInteger(subcode) && subcode >= 0 && subcode < 10000000
+                ? `_${subcode}`
+                : "");
           // Classify known provider errors without returning its message or echoed credentials.
           const detail = typeof token.error?.message === "string" ? token.error.message : "";
           if (/client secret|app secret/i.test(detail)) phase = "meta_app_secret";
-          else if (/redirect[_ ]uri|redirect url/i.test(detail)) phase = "meta_redirect_configuration";
-          else if (/authorization code|verification code|code has been used|code has expired/i.test(detail)) phase = "meta_authorization_code";
+          else if (/redirect[_ ]uri|redirect url/i.test(detail))
+            phase = "meta_redirect_configuration";
+          else if (
+            /authorization code|verification code|code has been used|code has expired/i.test(detail)
+          )
+            phase = "meta_authorization_code";
           throw Error("authorization failed");
         }
         phase = "meta_token_response";
@@ -337,6 +352,7 @@ export function createMetaHandler(deps: {
           setupPending: false,
           expires: connection?.expires || null,
           selected: connection?.selected || null,
+          selectedAccounts: selectedMetaAccounts(connection),
           canExecute: false,
         });
       if (!connection)
@@ -353,12 +369,70 @@ export function createMetaHandler(deps: {
           return reply({ error: "Solicitud demasiado grande." }, 400);
         const raw = await request.text();
         if (raw.length > 2048) return reply({ error: "Solicitud demasiado grande." }, 400);
-        const { accountId } = JSON.parse(raw);
+        const input = JSON.parse(raw);
+        const accountIds = input.accountIds ?? [input.accountId];
+        if (
+          !Array.isArray(accountIds) ||
+          !accountIds.length ||
+          accountIds.length > 2 ||
+          accountIds.some((id) => typeof id !== "string" || !/^act_\d+$/.test(id)) ||
+          new Set(accountIds).size !== accountIds.length
+        )
+          return reply({ error: "Seleccione una o dos cuentas diferentes." }, 400);
         const available = await accounts(token);
-        if (!available.accounts.some((a: any) => a.id === accountId))
+        if (accountIds.some((id) => !available.accounts.some((a: any) => a.id === id)))
           return reply({ error: "Cuenta no autorizada." }, 403);
-        await rpc("connection_put", user.id, user.id, { ...connection, selected: accountId });
-        return reply({ selected: accountId, canExecute: false });
+        await rpc("connection_put", user.id, user.id, {
+          ...connection,
+          selected: accountIds[0],
+          selectedAccounts: accountIds,
+        });
+        return reply({ selected: accountIds[0], selectedAccounts: accountIds, canExecute: false });
+      }
+      if (action === "insights") {
+        const raw = await request.text();
+        if (raw.length > 2048) return reply({ error: "Solicitud demasiado grande." }, 400);
+        const input = JSON.parse(raw || "{}");
+        const period = input.period || "last_7d";
+        if (!["last_7d", "last_30d"].includes(period))
+          return reply({ error: "Período no válido." }, 400);
+        const chosen = selectedMetaAccounts(connection);
+        if (!chosen.length)
+          return reply({ error: "Seleccione primero una o dos cuentas en Conexión." }, 409);
+        const authorized = await accounts(token);
+        const snapshots = [];
+        for (const id of chosen) {
+          const account = authorized.accounts.find((a: any) => a.id === id);
+          if (!account)
+            return reply(
+              { error: "Una cuenta seleccionada ya no está autorizada. Revise Conexión." },
+              403,
+            );
+          const result = await graph(id + "/insights", token, {
+            fields:
+              "campaign_id,campaign_name,account_currency,date_start,date_stop,spend,impressions,reach,clicks,inline_link_clicks,cpc,cpm,ctr,actions,cost_per_action_type",
+            level: "campaign",
+            date_preset: period,
+            use_unified_attribution_setting: "true",
+            limit: "50",
+          });
+          if (!Array.isArray(result.data)) throw Error("invalid insights");
+          snapshots.push({
+            accountId: id,
+            accountName: account.name.slice(0, 300),
+            currency: account.currency,
+            campaigns: result.data.slice(0, 50).map(normalizeMetaInsight),
+            hasMore: !!result.paging?.next,
+          });
+        }
+        return reply({
+          period,
+          verifiedAt: new Date(now()).toISOString(),
+          accounts: snapshots,
+          attribution:
+            "Configuración de atribución de cada conjunto de anuncios en Meta. No sumar tipos de acción que puedan representar el mismo evento.",
+          canExecute: false,
+        });
       }
       if (action === "campaigns") {
         if (!connection.selected || !/^act_\d+$/.test(connection.selected))
@@ -385,12 +459,24 @@ export function createMetaHandler(deps: {
       return reply({ error: "Operación no disponible." }, 404);
     } catch (error) {
       if (phase === "meta_exchange_transport") {
-        const message = error && typeof error === "object" && "message" in error && typeof error.message === "string" ? error.message : "";
-        const reason = /redirect/i.test(message) ? "redirect"
-          : /url|input|parse/i.test(message) ? "url"
-          : /timeout|abort/i.test(message) ? "timeout"
-          : /invocation|binding/i.test(message) ? "binding"
-          : /network|fetch|connect/i.test(message) ? "network" : "other";
+        const message =
+          error &&
+          typeof error === "object" &&
+          "message" in error &&
+          typeof error.message === "string"
+            ? error.message
+            : "";
+        const reason = /redirect/i.test(message)
+          ? "redirect"
+          : /url|input|parse/i.test(message)
+            ? "url"
+            : /timeout|abort/i.test(message)
+              ? "timeout"
+              : /invocation|binding/i.test(message)
+                ? "binding"
+                : /network|fetch|connect/i.test(message)
+                  ? "network"
+                  : "other";
         phase += "_" + reason;
       }
       const storageCode =
@@ -410,25 +496,101 @@ export function createMetaHandler(deps: {
   };
 }
 // OAuth is a page navigation. Render a safe, readable failure instead of a JSON download.
-export async function metaCallbackNavigation(request: Request, response: Response): Promise<Response> {
-  if (request.method !== "GET" || new URL(request.url).pathname !== META_PREFIX + "/callback" || response.status < 400)
+export async function metaCallbackNavigation(
+  request: Request,
+  response: Response,
+): Promise<Response> {
+  if (
+    request.method !== "GET" ||
+    new URL(request.url).pathname !== META_PREFIX + "/callback" ||
+    response.status < 400
+  )
     return response;
   let diagnostic = "meta_authorization";
   try {
     const body = await response.json();
-    if (typeof body.diagnostic === "string" && /^(?:meta_[a-z_]+(?:_\d{1,7}){0,2}|private_storage_\d{3})$/.test(body.diagnostic))
+    if (
+      typeof body.diagnostic === "string" &&
+      /^(?:meta_[a-z_]+(?:_\d{1,7}){0,2}|private_storage_\d{3})$/.test(body.diagnostic)
+    )
       diagnostic = body.diagnostic;
-  } catch { /* Never display upstream data or credentials. */ }
-  return new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Conexión a Meta pendiente</title><body><main><h1>No se completó la conexión a Meta</h1><p>La autorización no quedó guardada en Valverde. No se modificaron campañas.</p><p>Código de comprobación: <strong>${diagnostic}</strong> · revisión 5</p><p><a href="/agente-meta-ads">Volver al agente y conectar de nuevo</a></p></main></body></html>`, {
-    status: response.status,
-    headers: {
-      "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "no-store",
-      "Referrer-Policy": "no-referrer",
-      "Content-Security-Policy": "default-src 'none'; base-uri 'none'; frame-ancestors 'none'",
-      "Set-Cookie": `${COOKIE}=; HttpOnly; Secure; SameSite=Lax; Path=${META_PREFIX}; Max-Age=0`,
+  } catch {
+    /* Never display upstream data or credentials. */
+  }
+  return new Response(
+    `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Conexión a Meta pendiente</title><body><main><h1>No se completó la conexión a Meta</h1><p>La autorización no quedó guardada en Valverde. No se modificaron campañas.</p><p>Código de comprobación: <strong>${diagnostic}</strong> · revisión 5</p><p><a href="/agente-meta-ads">Volver al agente y conectar de nuevo</a></p></main></body></html>`,
+    {
+      status: response.status,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Referrer-Policy": "no-referrer",
+        "Content-Security-Policy": "default-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+        "Set-Cookie": `${COOKIE}=; HttpOnly; Secure; SameSite=Lax; Path=${META_PREFIX}; Max-Age=0`,
+      },
     },
-  });
+  );
 }
 export const handleMetaRequest = async (request: Request) =>
   metaCallbackNavigation(request, await createMetaHandler({ env: process.env })(request));
+
+export function selectedMetaAccounts(
+  connection: { selected?: string; selectedAccounts?: string[] } | null,
+): string[] {
+  const ids = connection?.selectedAccounts || (connection?.selected ? [connection.selected] : []);
+  return Array.isArray(ids)
+    ? [...new Set(ids.filter((id) => typeof id === "string" && /^act_\d+$/.test(id)))].slice(0, 2)
+    : [];
+}
+export function normalizeMetaInsight(row: Record<string, unknown>) {
+  const number = (value: unknown): number | null => {
+    if (
+      (typeof value !== "string" && typeof value !== "number") ||
+      value === "" ||
+      (typeof value === "string" && !value.trim())
+    )
+      return null;
+    const n = Number(value);
+    return Number.isFinite(n) && n >= 0 && n <= 1e15 ? n : null;
+  };
+  const actions = (value: unknown) =>
+    Array.isArray(value)
+      ? value
+          .slice(0, 40)
+          .flatMap((item) =>
+            item &&
+            typeof item.action_type === "string" &&
+            /^[a-zA-Z0-9_.:-]{1,120}$/.test(item.action_type)
+              ? [{ type: item.action_type, value: number(item.value) }]
+              : [],
+          )
+      : [];
+  const date = (value: unknown) =>
+    typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+  return {
+    id:
+      typeof row["campaign_id"] === "string" && /^\d+$/.test(row["campaign_id"])
+        ? row["campaign_id"]
+        : null,
+    name:
+      typeof row["campaign_name"] === "string"
+        ? row["campaign_name"].slice(0, 300)
+        : "Campaña sin nombre",
+    currency:
+      typeof row["account_currency"] === "string" && /^[A-Z]{3}$/.test(row["account_currency"])
+        ? row["account_currency"]
+        : null,
+    since: date(row["date_start"]),
+    until: date(row["date_stop"]),
+    spend: number(row["spend"]),
+    impressions: number(row["impressions"]),
+    reach: number(row["reach"]),
+    clicks: number(row["clicks"]),
+    linkClicks: number(row["inline_link_clicks"]),
+    cpc: number(row["cpc"]),
+    cpm: number(row["cpm"]),
+    ctr: number(row["ctr"]),
+    actions: actions(row["actions"]),
+    costPerAction: actions(row["cost_per_action_type"]),
+  };
+}

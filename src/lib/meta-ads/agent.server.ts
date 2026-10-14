@@ -1,4 +1,7 @@
+import { reserveMetaAgentBudget } from "./budget.server";
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
+import { createMetaHandler } from "./connection.server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { agentAvailability, runMetaAdvisor } from "./runtime";
@@ -12,6 +15,8 @@ export const askMetaAgent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(
     z.object({
+      includeMeta: z.boolean().default(false),
+      period: z.enum(["last_7d", "last_30d"]).default("last_7d"),
       messages: z
         .array(
           z.object({
@@ -23,11 +28,33 @@ export const askMetaAgent = createServerFn({ method: "POST" })
         .max(12),
     }),
   )
-  .handler(async ({ data, context }) =>
-    runMetaAdvisor({
+  .handler(async ({ data, context }) => {
+    // No Meta or model calls while AI activation is pending.
+    if (!agentAvailability(process.env, context.userId).aiReady)
+      return { available: false as const, text: "", sources: [], consultedAt: null };
+    let campaignContext: object | undefined;
+    if (data.includeMeta) {
+      const request = getRequest();
+      const snapshot = await createMetaHandler({
+        env: process.env,
+        authenticate: async () => context.userId,
+      })(
+        new Request(new URL("/api/meta-ads/insights", request.url), {
+          method: "POST",
+          headers: request.headers,
+          body: JSON.stringify({ period: data.period }),
+        }),
+      );
+      const result = await snapshot.json();
+      if (!snapshot.ok) throw Error(result.error || "No se pudieron leer los resultados de Meta.");
+      campaignContext = result;
+    }
+    return runMetaAdvisor({
       env: process.env,
       userId: context.userId,
       messages: data.messages,
       instructions: META_AGENT_INSTRUCTIONS,
-    }),
-  );
+      ...(campaignContext ? { campaignContext } : {}),
+      reserveBudget: (amount) => reserveMetaAgentBudget(process.env, context.userId, amount),
+    });
+  });

@@ -9,6 +9,7 @@ export function MetaConnection({ onConnection }: { onConnection: (connected: boo
     [connected, setConnected] = useState(false);
   const pending = useRef(false);
   const [savedAccount, setSavedAccount] = useState("");
+  const [chosenAccounts, setChosenAccounts] = useState<string[]>([]);
   const [message, setMessage] = useState("Comprobando la configuración de Meta…");
   const [accounts, setAccounts] = useState<Account[]>([]),
     [selected, setSelected] = useState(""),
@@ -41,7 +42,7 @@ export function MetaConnection({ onConnection }: { onConnection: (connected: boo
     pending.current = true;
     setBusy(true);
     try {
-      const result = await call(kind, kind === "select" ? { accountId: selected } : {});
+      const result = await call(kind, kind === "select" ? { accountIds: chosenAccounts } : {});
       if (kind === "start") {
         const url = new URL(result.authorization);
         if (
@@ -58,6 +59,7 @@ export function MetaConnection({ onConnection }: { onConnection: (connected: boo
         setConnected(!!result.connected);
         setSelected(result.selected || "");
         setSavedAccount(result.selected || "");
+        setChosenAccounts(result.selectedAccounts || (result.selected ? [result.selected] : []));
         onConnection(!!result.connected);
         setMessage(
           result.setupPending
@@ -76,6 +78,8 @@ export function MetaConnection({ onConnection }: { onConnection: (connected: boo
         );
       } else if (kind === "select") {
         setSavedAccount(result.selected);
+        setSelected(result.selected);
+        setChosenAccounts(result.selectedAccounts);
         setCampaigns([]);
         setMessage("Cuenta seleccionada. Puedes consultar las campañas existentes.");
       } else if (kind === "campaigns") {
@@ -91,6 +95,7 @@ export function MetaConnection({ onConnection }: { onConnection: (connected: boo
         setCampaigns([]);
         setSelected("");
         setSavedAccount("");
+        setChosenAccounts([]);
         setMessage(result.note || "Meta desconectado de Valverde.");
       }
     } catch (error) {
@@ -132,33 +137,41 @@ export function MetaConnection({ onConnection }: { onConnection: (connected: boo
       </div>
       {!!accounts.length && (
         <div className="space-y-3">
-          <label className="block text-sm" htmlFor="meta-account">
-            Cuenta publicitaria
-          </label>
-          <select
-            id="meta-account"
-            value={selected}
-            onChange={(e) => {
-              setSelected(e.target.value);
-              setCampaigns([]);
-            }}
-            className="w-full rounded-xl border bg-background px-3 py-3 text-sm"
-          >
-            <option value="">Selecciona tu cuenta</option>
+          <fieldset className="space-y-2">
+            <legend className="mb-2 text-sm font-medium">
+              Selecciona una o dos cuentas publicitarias
+            </legend>
             {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name} · {a.currency} · {a.id}
-              </option>
+              <label key={a.id} className="flex items-start gap-3 rounded-xl border p-3 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={chosenAccounts.includes(a.id)}
+                  disabled={busy || (!chosenAccounts.includes(a.id) && chosenAccounts.length >= 2)}
+                  onChange={(e) => {
+                    const ids = e.target.checked
+                      ? [...chosenAccounts, a.id]
+                      : chosenAccounts.filter((id) => id !== a.id);
+                    setChosenAccounts(ids);
+                    setSelected(ids[0] || "");
+                    setCampaigns([]);
+                  }}
+                />
+                <span>
+                  {a.name} · {a.currency}
+                  <span className="block text-xs text-muted-foreground">{a.id}</span>
+                </span>
+              </label>
             ))}
-          </select>
-          <Button disabled={busy || !selected} onClick={() => void action("select")}>
-            Usar esta cuenta
+          </fieldset>
+          <Button disabled={busy || !chosenAccounts.length} onClick={() => void action("select")}>
+            Guardar selección de cuentas
           </Button>
         </div>
       )}
       {connected && savedAccount && selected === savedAccount && (
         <Button variant="outline" disabled={busy} onClick={() => void action("campaigns")}>
-          Consultar campañas existentes
+          Consultar campañas de la cuenta principal
         </Button>
       )}
       {!!campaigns.length && (
@@ -179,11 +192,11 @@ export function MetaConnection({ onConnection }: { onConnection: (connected: boo
         </p>
       )}
       <div className="rounded-xl border bg-muted/30 p-4 text-xs leading-relaxed text-muted-foreground">
-        Esta conexión permite comprobar la cuenta y leer campañas. La ejecución de cambios, el
-        análisis automático con IA, las estadísticas de Instagram y la recuperación de leads
-        requieren su integración y pruebas adicionales. No hay aumentos de presupuesto ni cambios
-        automáticos. Introduce contraseñas únicamente en Facebook; las credenciales privadas del
-        servidor se configuran en el alojamiento.
+        Esta conexión permite leer campañas y consultar resultados de hasta dos cuentas. La IA se
+        activa por separado; las estadísticas orgánicas de Instagram, la recuperación de leads y la
+        ejecución de cambios requieren integración adicional. No hay aumentos de presupuesto ni
+        cambios automáticos. Introduce contraseñas únicamente en Facebook; las credenciales privadas
+        del servidor se configuran en el alojamiento.
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import { MetaResults } from "./MetaResults";
 import { MetaConnection } from "./MetaConnection";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -32,7 +33,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { metaAgentStatus, askMetaAgent } from "@/lib/meta-ads/agent.server";
 import type { AgentSource } from "@/lib/meta-ads/runtime";
 
-type View = "chat" | "brief" | "budget" | "connection";
+type View = "chat" | "brief" | "budget" | "connection" | "results";
 type Message = {
   id: number;
   role: "user" | "assistant";
@@ -100,6 +101,7 @@ export function MetaAdsWorkspace() {
   const [proposal, setProposal] = useState<BudgetProposal | null>(null);
   const [error, setError] = useState("");
   const [aiReady, setAiReady] = useState(false);
+  const [includeMeta, setIncludeMeta] = useState(false);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   useEffect(() => {
@@ -132,7 +134,7 @@ export function MetaAdsWorkspace() {
     setError("");
     setView(next);
   }
-  async function send(text = draft) {
+  async function send(text = draft, metaPeriod?: "last_7d" | "last_30d") {
     const cleaned = text.trim();
     if (!cleaned || cleaned.length > 4000 || pending.current) return;
     const history = [
@@ -160,7 +162,11 @@ export function MetaAdsWorkspace() {
       const { data } = await supabase.auth.getSession();
       if (!data.session) throw new Error("Inicia sesión para consultar el asesor.");
       const answer = await askMetaAgent({
-        data: { messages: history },
+        data: {
+          messages: history,
+          includeMeta: !!metaPeriod || includeMeta,
+          period: metaPeriod || "last_7d",
+        },
         headers: { Authorization: `Bearer ${data.session.access_token}` },
       });
       if (!answer.available) {
@@ -178,9 +184,12 @@ export function MetaAdsWorkspace() {
           consultedAt: answer.consultedAt,
         },
       ]);
-    } catch {
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : "";
       setError(
-        "No se pudo obtener una respuesta de IA. No se reintentó automáticamente ni se modificaron campañas.",
+        /^(Se alcanzó la reserva mensual de IA|Seleccione primero una o dos cuentas)/.test(detail)
+          ? detail
+          : "No se pudo obtener una respuesta de IA. No se reintentó automáticamente ni se modificaron campañas.",
       );
     } finally {
       pending.current = false;
@@ -234,7 +243,8 @@ export function MetaAdsWorkspace() {
     changeView("chat");
   }
   const toolItems = [
-    { view: "brief" as const, icon: BarChart3, title: "Datos de campaña" },
+    { view: "results" as const, icon: BarChart3, title: "Resultados de Meta" },
+    { view: "brief" as const, icon: BarChart3, title: "Datos manuales" },
     { view: "budget" as const, icon: Coins, title: "Proponer presupuesto" },
     { view: "connection" as const, icon: Link2, title: "Conexión" },
   ];
@@ -316,7 +326,11 @@ export function MetaAdsWorkspace() {
             className="inline-flex items-center gap-2 rounded-full border border-border bg-muted/50 px-3 py-1.5 text-xs font-medium"
           >
             <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
-            {metaAuthorized === null ? "Comprobar Meta" : metaAuthorized ? "Meta autorizado" : "Meta sin conectar"}
+            {metaAuthorized === null
+              ? "Comprobar Meta"
+              : metaAuthorized
+                ? "Meta autorizado"
+                : "Meta sin conectar"}
             <ChevronRight size={13} aria-hidden="true" />
           </button>
         </header>
@@ -400,8 +414,8 @@ export function MetaAdsWorkspace() {
                         : "Disponible ahora: guía local y cálculos con tus datos."}
                     </span>{" "}
                     {aiReady
-                      ? "La IA analiza lo que compartas. Comprueba la autorización de Meta en Conexión. Este asesor no lee campañas automáticamente ni aplica cambios. Las fuentes consultadas aparecen junto a cada respuesta."
-                      : "Las respuestas siguen pautas preparadas. Falta activar el modelo de IA. La autorización de Meta se comprueba en Conexión; esta guía no lee campañas automáticamente ni aplica cambios. Las fuentes actuales no se verifican en vivo."}
+                      ? "Puedes incluir una lectura de tus cuentas seleccionadas. El agente analiza métricas y propone mejoras; no ejecuta cambios. La consulta de fuentes recientes sigue pendiente de activación."
+                      : "Las respuestas del chat siguen pautas preparadas. Puedes consultar métricas reales en Resultados de Meta. Falta activar el modelo de IA; no se realizan consultas de IA de pago. Las fuentes actuales no se verifican en vivo."}
                   </div>
                 </div>
               ) : (
@@ -483,6 +497,17 @@ export function MetaAdsWorkspace() {
                   send();
                 }}
               >
+                {aiReady && (
+                  <label className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
+                    <input
+                      type="checkbox"
+                      checked={includeMeta}
+                      onChange={(e) => setIncludeMeta(e.target.checked)}
+                    />
+                    Incluir métricas de Meta (últimos 7 días). Se comparten con OpenAI para el
+                    análisis.
+                  </label>
+                )}
                 <label htmlFor="meta-ads-message" className="sr-only">
                   Escribe a tu asistente de Meta Ads
                 </label>
@@ -891,6 +916,17 @@ export function MetaAdsWorkspace() {
                   </div>
                 )}
               </>
+            )}
+            {view === "results" && (
+              <MetaResults
+                aiReady={aiReady}
+                onAnalyze={(period) =>
+                  void send(
+                    "Analiza los resultados reales de mis cuentas. Presenta un diagnóstico breve y hasta tres mejoras respaldadas por datos. Aclara lo que falte antes de proponer cambios de presupuesto.",
+                    period,
+                  )
+                }
+              />
             )}
             {view === "connection" && <MetaConnection onConnection={setMetaAuthorized} />}
           </main>
