@@ -58,7 +58,7 @@ export function MetaConnection({ onConnection }: { onConnection: (connected: boo
         onConnection(!!result.connected);
         setMessage(
           result.setupPending
-            ? "Falta configurar los secretos privados de Meta en el servidor. La cuenta todavía no está conectada."
+            ? `Falta configuración del servidor${result.missingSettings?.length ? ": " + result.missingSettings.join(", ") : ". Comprueba el dominio y formato de las claves"}. La cuenta todavía no está conectada.`
             : result.connected
               ? "Meta autorizado. Consulta tus cuentas y comprueba cuál deseas usar."
               : "Configuración lista. Conecta Meta para autorizar el acceso.",

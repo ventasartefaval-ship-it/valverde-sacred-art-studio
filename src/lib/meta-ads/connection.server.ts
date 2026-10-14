@@ -4,6 +4,13 @@ const COOKIE = "valverde_meta_state";
 export type MetaEnv = Record<string, string | undefined>;
 type Cipher = { iv: number[]; ciphertext: number[] };
 type Connection = { encrypted: Cipher; expires: number; selected?: string };
+export function missingMetaSettings(env: MetaEnv): string[] {
+  const required = ["META_PUBLIC_ORIGIN", "META_APP_ID", "META_APP_SECRET", "META_OWNER_USER_ID", "META_TOKEN_ENCRYPTION_KEY", "SUPABASE_SERVICE_ROLE_KEY"];
+  const missing = required.filter(name => !env[name]);
+  if (!(env["SUPABASE_URL"] || env["VITE_SUPABASE_URL"])) missing.push("SUPABASE_URL");
+  if (!(env["SUPABASE_PUBLISHABLE_KEY"] || env["VITE_SUPABASE_PUBLISHABLE_KEY"])) missing.push("SUPABASE_PUBLISHABLE_KEY");
+  return missing;
+}
 export function metaConfig(env: MetaEnv, request: Request) {
   const origin = env["META_PUBLIC_ORIGIN"];
   if (!origin) throw Error("Falta configurar la conexión privada de Meta en el servidor.");
@@ -101,6 +108,7 @@ export function createMetaHandler(deps: {
         {
           connected: false,
           setupPending: true,
+          missingSettings: missingMetaSettings(deps.env),
           error: "Conexión pendiente: configure los secretos privados de Meta en el servidor.",
         },
         503,
