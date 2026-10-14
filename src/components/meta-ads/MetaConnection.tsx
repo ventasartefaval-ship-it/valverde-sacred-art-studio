@@ -28,7 +28,10 @@ export function MetaConnection({ onConnection }: { onConnection: (connected: boo
     });
     const result = await response.json();
     if (!response.ok && !(action === "status" && result.setupPending))
-      throw Error((result.error || "No se pudo consultar Meta.") + (result.diagnostic ? ` (${result.diagnostic})` : ""));
+      throw Error(
+        (result.error || "No se pudo consultar Meta.") +
+          (result.diagnostic ? ` (${result.diagnostic})` : ""),
+      );
     return result;
   }
   async function action(

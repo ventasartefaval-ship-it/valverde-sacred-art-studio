@@ -5,10 +5,18 @@ export type MetaEnv = Record<string, string | undefined>;
 type Cipher = { iv: number[]; ciphertext: number[] };
 type Connection = { encrypted: Cipher; expires: number; selected?: string };
 export function missingMetaSettings(env: MetaEnv): string[] {
-  const required = ["META_PUBLIC_ORIGIN", "META_APP_ID", "META_APP_SECRET", "META_OWNER_USER_ID", "META_TOKEN_ENCRYPTION_KEY", "SUPABASE_SERVICE_ROLE_KEY"];
-  const missing = required.filter(name => !env[name]);
+  const required = [
+    "META_PUBLIC_ORIGIN",
+    "META_APP_ID",
+    "META_APP_SECRET",
+    "META_OWNER_USER_ID",
+    "META_TOKEN_ENCRYPTION_KEY",
+    "SUPABASE_SERVICE_ROLE_KEY",
+  ];
+  const missing = required.filter((name) => !env[name]);
   if (!(env["SUPABASE_URL"] || env["VITE_SUPABASE_URL"])) missing.push("SUPABASE_URL");
-  if (!(env["SUPABASE_PUBLISHABLE_KEY"] || env["VITE_SUPABASE_PUBLISHABLE_KEY"])) missing.push("SUPABASE_PUBLISHABLE_KEY");
+  if (!(env["SUPABASE_PUBLISHABLE_KEY"] || env["VITE_SUPABASE_PUBLISHABLE_KEY"]))
+    missing.push("SUPABASE_PUBLISHABLE_KEY");
   return missing;
 }
 export function metaConfig(env: MetaEnv, request: Request) {
@@ -90,6 +98,7 @@ export function createMetaHandler(deps: {
   env: MetaEnv;
   fetcher?: typeof fetch;
   now?: () => number;
+  authenticate?: (token: string, config: ReturnType<typeof metaConfig>) => Promise<string | null>;
 }) {
   const http = deps.fetcher || fetch,
     now = deps.now || Date.now;
@@ -248,14 +257,32 @@ export function createMetaHandler(deps: {
         return reply({ error: "Origen no permitido." }, 403);
       const auth = request.headers.get("authorization");
       if (!auth?.startsWith("Bearer ")) return reply({ error: "Inicie sesión en Valverde." }, 401);
-      const userResponse = await http(c.supabase + "/auth/v1/user", {
-        headers: { apikey: c.publishable, Authorization: auth },
-        redirect: "error",
-        signal: AbortSignal.timeout(15000),
-      });
-      const user = await userResponse.json();
-      if (!userResponse.ok || user.id !== c.owner)
-        return reply({ error: "Esta conexión pertenece al propietario de Valverde." }, 403);
+      let verifiedOwner: string | null;
+      if (deps.authenticate) {
+        verifiedOwner = await deps.authenticate(auth.slice(7), c);
+      } else {
+        const { createClient } = await import("@supabase/supabase-js");
+        const client = createClient(c.supabase, c.publishable, {
+          auth: { persistSession: false, autoRefreshToken: false },
+          global: {
+            fetch: (input, init) => {
+              const headers = new Headers(init?.headers);
+              if (
+                c.publishable.startsWith("sb_publishable_") &&
+                headers.get("Authorization") === "Bearer " + c.publishable
+              )
+                headers.delete("Authorization");
+              headers.set("apikey", c.publishable);
+              return http(input, { ...init, headers });
+            },
+          },
+        });
+        const { data, error } = await client.auth.getClaims(auth.slice(7));
+        verifiedOwner = error ? null : data?.claims?.sub || null;
+      }
+      if (!verifiedOwner || verifiedOwner !== c.owner)
+        return reply({ error: "Inicie sesión con la cuenta propietaria de Valverde." }, 403);
+      const user = { id: verifiedOwner };
       phase = "private_runtime";
       await rpc("health", c.owner);
       phase = "connection_operation";
@@ -338,12 +365,16 @@ export function createMetaHandler(deps: {
       }
       return reply({ error: "Operación no disponible." }, 404);
     } catch (error) {
-      const storageCode = error instanceof Error ? /^private runtime unavailable: (\d{3})$/.exec(error.message)?.[1] : undefined;
+      const storageCode =
+        error instanceof Error
+          ? /^private runtime unavailable: (\d{3})$/.exec(error.message)?.[1]
+          : undefined;
       return reply(
         {
           diagnostic: storageCode ? "private_storage_" + storageCode : phase,
-          error: storageCode ? "El servidor no pudo acceder al registro privado de la conexión. No vuelvas a pegar la clave de Meta; falta corregir el acceso interno del servidor." :
-            "No se pudo completar la conexión con Meta. Revise permisos, configuración y vigencia de la autorización. No se reintentó automáticamente ni se modificaron campañas.",
+          error: storageCode
+            ? "El servidor no pudo acceder al registro privado de la conexión. No vuelvas a pegar la clave de Meta; falta corregir el acceso interno del servidor."
+            : "No se pudo completar la conexión con Meta. Revise permisos, configuración y vigencia de la autorización. No se reintentó automáticamente ni se modificaron campañas.",
         },
         502,
       );
