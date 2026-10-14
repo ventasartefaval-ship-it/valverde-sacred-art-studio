@@ -214,12 +214,13 @@ export function createMetaHandler(deps: {
           redirect_uri: c.callback,
           code,
         }).toString();
-        phase = "meta_code_exchange";
+        phase = "meta_exchange_transport";
         const response = await http(exchange, {
           redirect: "error",
           signal: AbortSignal.timeout(15000),
           cache: "no-store",
         });
+        phase = `meta_exchange_response_${response.status}`;
         const token = await response.json();
         if (!response.ok || token.error) {
           const code = token.error?.code;
@@ -404,7 +405,7 @@ export async function metaCallbackNavigation(request: Request, response: Respons
     if (typeof body.diagnostic === "string" && /^(?:meta_[a-z_]+(?:_\d{1,7}){0,2}|private_storage_\d{3})$/.test(body.diagnostic))
       diagnostic = body.diagnostic;
   } catch { /* Never display upstream data or credentials. */ }
-  return new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Conexión a Meta pendiente</title><body><main><h1>No se completó la conexión a Meta</h1><p>La autorización no quedó guardada en Valverde. No se modificaron campañas.</p><p>Código de comprobación: <strong>${diagnostic}</strong></p><p><a href="/agente-meta-ads">Volver al agente y conectar de nuevo</a></p></main></body></html>`, {
+  return new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Conexión a Meta pendiente</title><body><main><h1>No se completó la conexión a Meta</h1><p>La autorización no quedó guardada en Valverde. No se modificaron campañas.</p><p>Código de comprobación: <strong>${diagnostic}</strong> · revisión 3</p><p><a href="/agente-meta-ads">Volver al agente y conectar de nuevo</a></p></main></body></html>`, {
     status: response.status,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
