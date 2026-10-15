@@ -86,9 +86,22 @@ function harness() {
       });
     if (url.includes("/me/adaccounts?"))
       return Response.json({
-        data: [{ id: "act_45", name: "Real account", currency: "USD", account_status: 1 }, {id:"act_46",name:"Second account",currency:"EUR",account_status:1}],
+        data: [
+          { id: "act_45", name: "Real account", currency: "USD", account_status: 1 },
+          { id: "act_46", name: "Second account", currency: "EUR", account_status: 1 },
+        ],
       });
-    if (url.includes("/act_46/insights?"))return Response.json({data:[{campaign_id:"222",campaign_name:"Second campaign",account_currency:"EUR",spend:"8"}]});
+    if (url.includes("/act_46/insights?"))
+      return Response.json({
+        data: [
+          {
+            campaign_id: "222",
+            campaign_name: "Second campaign",
+            account_currency: "EUR",
+            spend: "8",
+          },
+        ],
+      });
     if (url.includes("/act_45/insights?"))
       return Response.json({
         data: [
@@ -111,6 +124,8 @@ function harness() {
             name: "Existing campaign",
             effective_status: "ACTIVE",
             objective: "OUTCOME_LEADS",
+            daily_budget: "900",
+            targeting: { private: "Never forward" },
           },
         ],
       });
@@ -459,8 +474,65 @@ test("insights retain missing values, period, currency and partial status withou
   assert.equal(row.actions[0].value, 0);
 });
 
-test('two selected accounts keep their results and currencies separate',async()=>{
- const h=harness();await h.handler(request('start'));const p=h.pending;await h.handler(new Request(`${env.META_PUBLIC_ORIGIN}/api/meta-ads/callback?state=${p.state}&code=x`,{headers:{cookie:'valverde_meta_state='+p.browser}}));
- const selected=await h.handler(request('select',{},JSON.stringify({accountIds:['act_45','act_46']})));assert.equal(selected.status,200);
- const result=await (await h.handler(request('insights'))).json();assert.equal(result.accounts.length,2);assert.equal(result.accounts[0].campaigns[0].currency,'USD');assert.equal(result.accounts[1].campaigns[0].currency,'EUR');assert.equal(result.accounts[1].campaigns[0].spend,8);
+test("two selected accounts keep their results and currencies separate", async () => {
+  const h = harness();
+  await h.handler(request("start"));
+  const p = h.pending;
+  await h.handler(
+    new Request(`${env.META_PUBLIC_ORIGIN}/api/meta-ads/callback?state=${p.state}&code=x`, {
+      headers: { cookie: "valverde_meta_state=" + p.browser },
+    }),
+  );
+  const selected = await h.handler(
+    request("select", {}, JSON.stringify({ accountIds: ["act_45", "act_46"] })),
+  );
+  assert.equal(selected.status, 200);
+  const result = await (await h.handler(request("insights"))).json();
+  assert.equal(result.accounts.length, 2);
+  assert.equal(result.accounts[0].campaigns[0].currency, "USD");
+  assert.equal(result.accounts[1].campaigns[0].currency, "EUR");
+  assert.equal(result.accounts[1].campaigns[0].spend, 8);
+});
+
+test("audit joins read-only configuration with metrics and labels partial failures", async () => {
+  const h = harness();
+  await h.handler(request("start"));
+  const p = h.pending;
+  await h.handler(
+    new Request(`${env.META_PUBLIC_ORIGIN}/api/meta-ads/callback?state=${p.state}&code=x`, {
+      headers: { cookie: "valverde_meta_state=" + p.browser },
+    }),
+  );
+  await h.handler(request("select", {}, JSON.stringify({ accountId: "act_45" })));
+  const response = await h.handler(request("audit"));
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  const config = data.accounts[0].configuration;
+  assert.equal(config.campaigns.available, true);
+  assert.equal(config.campaigns.rows[0].daily_budget, "900");
+  assert.equal(config.campaigns.rows[0].targeting, undefined);
+  assert.equal(config.adsets.available, false);
+  assert.equal(config.ads.available, false);
+  assert.match(config.budgetUnits, /unidades menores/);
+  assert.equal(data.canExecute, false);
+  for (const c of h.calls.filter((c) => c.url.startsWith("https://graph.facebook.com/")))
+    assert.equal(c.options.method || "GET", "GET");
+  const row = module.exports.normalizeMetaConfiguration({
+    id: "123",
+    daily_budget: "",
+    lifetime_budget: "nan",
+    attribution_spec: [{ event_type: "CLICK_THROUGH", window_days: 7, token: "private" }],
+    creative: {
+      title: "Cuadro",
+      body: "Descripción",
+      video_id: "456",
+      object_story_spec: { private: "no" },
+    },
+    phone: "secret",
+  });
+  assert.equal(row.daily_budget, null);
+  assert.equal(row.lifetime_budget, null);
+  assert.equal(row.phone, undefined);
+  assert.equal(row.attribution_spec[0].token, undefined);
+  assert.equal(row.creative.object_story_spec, undefined);
 });

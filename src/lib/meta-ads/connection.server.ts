@@ -389,7 +389,7 @@ export function createMetaHandler(deps: {
         });
         return reply({ selected: accountIds[0], selectedAccounts: accountIds, canExecute: false });
       }
-      if (action === "insights") {
+      if (action === "insights" || action === "audit") {
         const raw = await request.text();
         if (raw.length > 2048) return reply({ error: "Solicitud demasiado grande." }, 400);
         const input = JSON.parse(raw || "{}");
@@ -417,7 +417,54 @@ export function createMetaHandler(deps: {
             limit: "50",
           });
           if (!Array.isArray(result.data)) throw Error("invalid insights");
+          let configuration: object | undefined;
+          if (action === "audit") {
+            const reads: [string, string][] = [
+              ["campaigns", "id,name,objective,effective_status,daily_budget,lifetime_budget"],
+              [
+                "adsets",
+                "id,name,campaign_id,effective_status,optimization_goal,destination_type,daily_budget,lifetime_budget,attribution_spec,start_time,end_time",
+              ],
+              [
+                "ads",
+                "id,name,campaign_id,adset_id,effective_status,creative{id,title,body,call_to_action_type,video_id}",
+              ],
+            ];
+            const sections = await Promise.all(
+              reads.map(async ([edge, fields]) => {
+                try {
+                  const value = await graph(id + "/" + edge, token, { fields, limit: "30" });
+                  if (!Array.isArray(value.data)) throw Error("invalid configuration");
+                  return [
+                    edge,
+                    {
+                      available: true,
+                      rows: value.data.slice(0, 30).map(normalizeMetaConfiguration),
+                      hasMore: !!value.paging?.next,
+                    },
+                  ];
+                } catch {
+                  return [
+                    edge,
+                    {
+                      available: false,
+                      rows: [],
+                      error: "No se pudo verificar esta configuración. No inferir valores.",
+                    },
+                  ];
+                }
+              }),
+            );
+            configuration = {
+              ...Object.fromEntries(sections),
+              budgetUnits:
+                "Importes originales de Meta en unidades menores de la moneda de la cuenta; verificar el factor de conversión antes de expresar dinero. No son gasto ni saldo.",
+              scope:
+                "Hasta 30 recursos por sección; puede incluir recursos sin entrega. Unir por IDs. No se descargó ni vio el contenido multimedia ni los mensajes privados.",
+            };
+          }
           snapshots.push({
+            ...(configuration ? { configuration } : {}),
             accountId: id,
             accountName: account.name.slice(0, 300),
             currency: account.currency,
@@ -593,4 +640,47 @@ export function normalizeMetaInsight(row: Record<string, unknown>) {
     actions: actions(row["actions"]),
     costPerAction: actions(row["cost_per_action_type"]),
   };
+}
+
+// Explicit allowlist: never forward targeting, phone numbers, tokens, URLs or arbitrary upstream fields.
+export function normalizeMetaConfiguration(row: Record<string, unknown>) {
+  const result: Record<string, unknown> = {};
+  for (const key of [
+    "id",
+    "campaign_id",
+    "adset_id",
+    "name",
+    "objective",
+    "effective_status",
+    "optimization_goal",
+    "destination_type",
+    "start_time",
+    "end_time",
+  ])
+    if (typeof row[key] === "string")
+      result[key] = (row[key] as string).slice(0, key === "name" ? 300 : 100);
+  for (const key of ["daily_budget", "lifetime_budget"])
+    result[key] =
+      typeof row[key] === "string" && /^\d{1,16}$/.test(row[key] as string) ? row[key] : null;
+  result["attribution_spec"] = Array.isArray(row["attribution_spec"])
+    ? row["attribution_spec"].slice(0, 8).map((item) => ({
+        event_type: typeof item?.event_type === "string" ? item.event_type.slice(0, 80) : null,
+        window_days:
+          Number.isInteger(item?.window_days) && item.window_days >= 0 && item.window_days <= 365
+            ? item.window_days
+            : null,
+      }))
+    : null;
+  if (row["creative"] && typeof row["creative"] === "object") {
+    const creative = row["creative"] as Record<string, unknown>;
+    result["creative"] = Object.fromEntries(
+      ["id", "title", "body", "call_to_action_type", "video_id"].map((key) => [
+        key,
+        typeof creative[key] === "string"
+          ? creative[key].slice(0, key === "body" ? 1200 : 300)
+          : null,
+      ]),
+    );
+  }
+  return result;
 }

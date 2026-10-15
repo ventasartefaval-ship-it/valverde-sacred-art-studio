@@ -76,7 +76,7 @@ test("request is bounded, does not store and has no campaign tools", async () =>
   });
   assert.equal(result.available, true);
   assert.equal(body.store, false);
-  assert.equal(body.max_output_tokens, 900);
+  assert.equal(body.max_output_tokens, 1600);
   assert.equal(body.tools, undefined);
   assert.match(body.instructions, /No se adjuntaron métricas verificadas/);
   assert.equal(body.service_tier, "default");
@@ -116,8 +116,8 @@ test("paid web stays disabled until its spending control is available", async ()
     },
   });
   assert.equal(body.tools, undefined);
-  assert.equal(result.sources.length, 1);
-  assert.ok(result.consultedAt);
+  assert.equal(result.sources.length, 0);
+  assert.equal(result.consultedAt, null);
 });
 test("failure does not retry", async () => {
   let calls = 0;
@@ -195,4 +195,64 @@ test("model and monthly limit fail closed without calls", async () => {
     { ...env, META_ADS_MONTHLY_LIMIT_USD: "" },
   ])
     assert.equal(agentAvailability(settings, "owner").aiReady, false);
+});
+
+test("actual retrieved references have provenance; model citations cannot invent consultations", async () => {
+  const checkedAt = "2026-10-14T12:00:00Z";
+  const knowledge = {
+    checkedAt,
+    documents: [
+      {
+        title: "Blueprint público",
+        url: "https://www.facebookblueprint.com/student/path/253057-lead-gen-course",
+        scope: "Solo temario público",
+        text: "Descripción del curso",
+      },
+    ],
+    unavailable: [
+      {
+        title: "Lección",
+        url: "https://www.facebookblueprint.com/student/path/253057/activity/337813",
+        reason: "Requires login",
+      },
+    ],
+  };
+  let payload;
+  const result = await runMetaAdvisor({
+    env,
+    userId: "owner",
+    messages: [{ role: "user", content: "Califica contactos" }],
+    instructions: "advisor",
+    officialKnowledge: knowledge,
+    campaignContext: { accounts: [] },
+    reserveBudget: async (n) => n < 5000000,
+    fetcher: async (_, opts) => {
+      payload = JSON.parse(opts.body);
+      return Response.json({
+        output: [
+          {
+            content: [
+              {
+                type: "output_text",
+                text: "Propuesta",
+                annotations: [
+                  {
+                    type: "url_citation",
+                    url: "https://www.facebook.com/not-consulted",
+                    title: "Inventada",
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      });
+    },
+  });
+  assert.equal(result.sources.length, 1);
+  assert.equal(result.sources[0].title, "Blueprint público");
+  assert.equal(result.consultedAt, checkedAt);
+  assert.equal(result.metaRead, true);
+  assert.match(payload.input[1].content, /Solo temario público/);
+  assert.match(payload.instructions, /no equivalen al acceso a sus lecciones/);
 });

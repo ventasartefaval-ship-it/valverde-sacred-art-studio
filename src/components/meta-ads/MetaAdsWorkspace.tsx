@@ -41,6 +41,8 @@ type Message = {
   source?: "manual" | "local" | "ai";
   sources?: AgentSource[];
   consultedAt?: string | null;
+  metaRead?: boolean;
+  knowledgeStatus?: string;
 };
 
 const EMPTY_BRIEF: CampaignBrief = {
@@ -182,6 +184,8 @@ export function MetaAdsWorkspace() {
           source: "ai",
           sources: answer.sources,
           consultedAt: answer.consultedAt,
+          metaRead: "metaRead" in answer ? answer.metaRead : false,
+          knowledgeStatus: "knowledgeStatus" in answer ? answer.knowledgeStatus : "unavailable",
         },
       ]);
     } catch (error) {
@@ -414,7 +418,7 @@ export function MetaAdsWorkspace() {
                         : "Disponible ahora: guía local y cálculos con tus datos."}
                     </span>{" "}
                     {aiReady
-                      ? "Puedes incluir una lectura de tus cuentas seleccionadas. El agente analiza métricas y propone mejoras; no ejecuta cambios. La consulta de fuentes recientes sigue pendiente de activación."
+                      ? "Puedes incluir una lectura de tus cuentas seleccionadas. El agente analiza métricas y propone mejoras; no ejecuta cambios. Consulta referencias públicas de Meta y Blueprint cuando son accesibles, con fecha y alcance. No tiene acceso a todas las lecciones de Blueprint."
                       : "Las respuestas del chat siguen pautas preparadas. Puedes consultar métricas reales en Resultados de Meta. Falta activar el modelo de IA; no se realizan consultas de IA de pago. Las fuentes actuales no se verifican en vivo."}
                   </div>
                 </div>
@@ -447,7 +451,9 @@ export function MetaAdsWorkspace() {
                           {message.role === "user"
                             ? "Tú"
                             : message.source === "ai"
-                              ? "Asesor de IA · Datos aportados por ti"
+                              ? message.metaRead
+                                ? "Asesor de IA · Lectura de Meta y tus datos"
+                                : "Asesor de IA · Datos aportados por ti"
                               : message.source === "manual"
                                 ? "Guía local · Datos aportados por ti"
                                 : "Guía local · Orientación sin datos conectados"}
@@ -455,10 +461,16 @@ export function MetaAdsWorkspace() {
                         <p className="whitespace-pre-wrap break-words text-sm leading-7">
                           {message.text}
                         </p>
+                        {message.source === "ai" && message.knowledgeStatus === "unavailable" && (
+                          <p className="mt-2 text-xs text-muted-foreground">
+                            No se recuperaron fuentes oficiales actuales para esta consulta. Las
+                            recomendaciones no verifican reglas recientes de Meta.
+                          </p>
+                        )}
                         {!!message.sources?.length && (
                           <div className="mt-3 space-y-1 text-xs">
                             <p>
-                              Fuentes oficiales consultadas
+                              Referencias públicas recuperadas para esta respuesta
                               {message.consultedAt
                                 ? ` el ${new Date(message.consultedAt).toLocaleDateString("es-EC")}`
                                 : ""}
@@ -504,8 +516,8 @@ export function MetaAdsWorkspace() {
                       checked={includeMeta}
                       onChange={(e) => setIncludeMeta(e.target.checked)}
                     />
-                    Incluir métricas de Meta (últimos 7 días). Se comparten con OpenAI para el
-                    análisis.
+                    Incluir métricas y configuración de Meta (últimos 7 días para resultados). Se
+                    comparten con OpenAI para el análisis.
                   </label>
                 )}
                 <label htmlFor="meta-ads-message" className="sr-only">

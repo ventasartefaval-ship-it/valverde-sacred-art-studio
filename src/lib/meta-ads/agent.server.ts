@@ -1,3 +1,4 @@
+import { loadOfficialKnowledge } from "./knowledge.server";
 import { reserveMetaAgentBudget } from "./budget.server";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
@@ -39,7 +40,7 @@ export const askMetaAgent = createServerFn({ method: "POST" })
         env: process.env,
         authenticate: async () => context.userId,
       })(
-        new Request(new URL("/api/meta-ads/insights", request.url), {
+        new Request(new URL("/api/meta-ads/audit", request.url), {
           method: "POST",
           headers: request.headers,
           body: JSON.stringify({ period: data.period }),
@@ -54,6 +55,7 @@ export const askMetaAgent = createServerFn({ method: "POST" })
       userId: context.userId,
       messages: data.messages,
       instructions: META_AGENT_INSTRUCTIONS,
+      officialKnowledge: await loadOfficialKnowledge(),
       ...(campaignContext ? { campaignContext } : {}),
       reserveBudget: (amount) => reserveMetaAgentBudget(process.env, context.userId, amount),
     });
