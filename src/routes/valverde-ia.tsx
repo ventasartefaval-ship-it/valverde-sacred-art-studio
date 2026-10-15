@@ -20,6 +20,7 @@ function ValverdePage() {
   const { authed, userEmail } = useStore();
   return (
     <AppShell
+      conversation
       title="Valverde IA"
       subtitle="Asistente de consulta del taller"
       actions={

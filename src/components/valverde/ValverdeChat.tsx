@@ -45,6 +45,7 @@ import type { StoreData } from "@/lib/supabase-repo";
 import { EvidenceResult } from "@/components/valverde/EvidenceResult";
 
 import { useRef, useState } from "react";
+import { ArrowUp, Plus, SlidersHorizontal, Sparkles } from "lucide-react";
 
 import {
   Conversation,
@@ -126,6 +127,7 @@ export function ValverdeChat() {
   const brain = useKnowledge();
   const [scope, setScope] = useState<"taller" | "cerebro">("taller");
   const [input, setInput] = useState("");
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const { messages, setMessages, documentContext, setDocumentContext } = useConversationMemory();
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Guayaquil",
@@ -499,7 +501,7 @@ export function ValverdeChat() {
     setQuerying(false);
   }
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4">
+    <div className="mx-auto flex h-[calc(100dvh-12rem)] min-h-[420px] max-w-5xl flex-col overflow-hidden rounded-2xl border border-border/60 bg-background sm:h-[calc(100dvh-10rem)]">
       {command && <VoiceCommandReview initial={command} onClose={() => setCommand(null)} />}
       {costDraft && (
         <Dialog
@@ -531,105 +533,196 @@ export function ValverdeChat() {
           }}
         />
       )}
-      <details className="rounded-sm border p-3">
-        <summary className="cursor-pointer text-sm">Comandos de voz</summary>
-        <p className="mt-2 text-sm">
-          El dictado completa el texto. Revise y pulse Enviar. Las respuestas aparecen por escrito.
-        </p>
-        <ul className="mt-2 list-disc space-y-2 pl-5 text-sm">
-          <li>
-            Consulta: Resumen de proyectos; Cuentas por pagar; Comisiones pendientes; Busca la
-            cotizacion.
-          </li>
-          <li>
-            Costos: Registra un costo de 80 dolares por resina para San Sebastian; Registra mano de
-            obra de 80 dolares a Tulio por lijado; Registra un gasto operativo de 25 dolares en
-            transporte.
-          </li>
-          <li>
-            Salida: Registra un pago de 85 dolares al proveedor Tulio hoy en efectivo. Seleccione la
-            cuenta pendiente exacta.
-          </li>
-          <li>
-            Entrada: Registra un cobro de 85 dolares del cliente hoy en efectivo. Seleccione el
-            proyecto. Si solo dice abono, confirme el sentido del dinero.
-          </li>
-          <li>Altas: Crea un cliente; Crea un proyecto. Complete la ficha.</li>
-          <li>
-            Ventas y metas: Registra una venta; Mi meta de ventas es $5000 para octubre de 2026;
-            Establece la meta de noviembre de 2026 en $6000. Requieren la cuenta administradora.
-          </li>
-        </ul>
-        <p className="mt-2 text-sm">
-          Revise los datos antes de confirmar. La ficha de pagos, cobros y clientes comprueba si el
-          servicio permite guardar. Un borrador no es un registro guardado.
-        </p>
-      </details>
-      <details className="rounded-sm border p-3">
-        <summary className="cursor-pointer text-sm">Fuentes y opciones de consulta</summary>
-        <p className="text-sm">
-          Consulte vendedores, comisiones, pagos, proyectos y cuentas pendientes en Datos del
-          taller. Cada consulta lee los registros actuales de su cuenta, sin modificarlos. Cerebro
-          Valverde consulta únicamente conocimientos validados. Las preguntas sobre saldos y
-          operaciones se dirigen automáticamente a Datos del taller. La conversación se conserva
-          mientras navegas en esta sesión.
-        </p>
-        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Fuente de consulta">
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border/50 px-4 py-3 sm:px-6">
+        <div className="flex min-w-0 items-center gap-2 text-sm font-medium">
+          <Sparkles size={18} aria-hidden="true" />
+          <span>Valverde IA</span>
+        </div>
+        <div className="flex items-center gap-1">
           <Button
-            variant={scope === "taller" ? "default" : "outline"}
-            aria-pressed={scope === "taller"}
-            disabled={querying}
-            onClick={() => setScope("taller")}
+            variant="ghost"
+            size="sm"
+            className="rounded-full"
+            onClick={() => setOptionsOpen(true)}
+            aria-label="Opciones de Valverde IA"
           >
-            Datos del taller
-          </Button>
-          <Button
-            variant={scope === "cerebro" ? "default" : "outline"}
-            aria-pressed={scope === "cerebro"}
-            disabled={querying}
-            onClick={() => setScope("cerebro")}
-          >
-            Cerebro Valverde
+            <SlidersHorizontal size={16} />
+            <span className="hidden sm:inline">Opciones</span>
           </Button>
           <Button
             variant="ghost"
-            disabled={loading || querying}
-            onClick={() => void (scope === "taller" ? store.refresh() : brain.refresh())}
+            size="sm"
+            className="rounded-full"
+            disabled={!messages.length || querying}
+            aria-label="Nueva conversación de Valverde IA"
+            onClick={() => {
+              setMessages([]);
+              setDocumentContext({ ids: [] });
+            }}
           >
-            Actualizar fuente
+            <Plus size={18} />
+            <span className="hidden sm:inline">Nuevo chat</span>
           </Button>
         </div>
-        {loading && (
-          <p role="status" className="mt-3 text-sm">
-            Cargando la fuente seleccionada…
-          </p>
-        )}
-        {error && (
-          <p role="alert" className="mt-3 text-sm text-destructive">
-            {error}
-          </p>
-        )}
-      </details>
-      <Conversation className="h-[50vh] min-h-72 flex-none rounded-sm border">
-        <ConversationContent className="p-4">
-          {!messages.length && (
-            <div className="py-8 text-center">
-              <img src={emblema} alt="Emblema de Valverde IA" className="mx-auto size-20" />
-              <h2 className="mt-4 text-2xl">Valverde IA</h2>
-              <p className="mt-3 text-sm text-muted-foreground">
-                Escribe o dicta lo que necesitas. Puedes seguir con «la última», «la anterior» o
-                «¿cuál era la forma de pago?». Si no encuentro evidencia suficiente, te lo diré.
+      </header>
+      <Dialog open={optionsOpen} onOpenChange={setOptionsOpen}>
+        <DialogContent className="max-h-[85dvh] overflow-y-auto rounded-2xl">
+          <DialogTitle>Opciones de Valverde IA</DialogTitle>
+          <details className="rounded-sm border p-3">
+            <summary className="cursor-pointer text-sm">Comandos de voz</summary>
+            <p className="mt-2 text-sm">
+              El dictado completa el texto. Revise y pulse Enviar. Las respuestas aparecen por
+              escrito.
+            </p>
+            <ul className="mt-2 list-disc space-y-2 pl-5 text-sm">
+              <li>
+                Consulta: Resumen de proyectos; Cuentas por pagar; Comisiones pendientes; Busca la
+                cotizacion.
+              </li>
+              <li>
+                Costos: Registra un costo de 80 dolares por resina para San Sebastian; Registra mano
+                de obra de 80 dolares a Tulio por lijado; Registra un gasto operativo de 25 dolares
+                en transporte.
+              </li>
+              <li>
+                Salida: Registra un pago de 85 dolares al proveedor Tulio hoy en efectivo.
+                Seleccione la cuenta pendiente exacta.
+              </li>
+              <li>
+                Entrada: Registra un cobro de 85 dolares del cliente hoy en efectivo. Seleccione el
+                proyecto. Si solo dice abono, confirme el sentido del dinero.
+              </li>
+              <li>Altas: Crea un cliente; Crea un proyecto. Complete la ficha.</li>
+              <li>
+                Ventas y metas: Registra una venta; Mi meta de ventas es $5000 para octubre de 2026;
+                Establece la meta de noviembre de 2026 en $6000. Requieren la cuenta administradora.
+              </li>
+            </ul>
+            <p className="mt-2 text-sm">
+              Revise los datos antes de confirmar. La ficha de pagos, cobros y clientes comprueba si
+              el servicio permite guardar. Un borrador no es un registro guardado.
+            </p>
+          </details>
+          <details className="rounded-sm border p-3">
+            <summary className="cursor-pointer text-sm">Fuentes y opciones de consulta</summary>
+            <p className="text-sm">
+              Consulte vendedores, comisiones, pagos, proyectos y cuentas pendientes en Datos del
+              taller. Cada consulta lee los registros actuales de su cuenta, sin modificarlos.
+              Cerebro Valverde consulta únicamente conocimientos validados. Las preguntas sobre
+              saldos y operaciones se dirigen automáticamente a Datos del taller. La conversación se
+              conserva mientras navegas en esta sesión.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Fuente de consulta">
+              <Button
+                variant={scope === "taller" ? "default" : "outline"}
+                aria-pressed={scope === "taller"}
+                disabled={querying}
+                onClick={() => setScope("taller")}
+              >
+                Datos del taller
+              </Button>
+              <Button
+                variant={scope === "cerebro" ? "default" : "outline"}
+                aria-pressed={scope === "cerebro"}
+                disabled={querying}
+                onClick={() => setScope("cerebro")}
+              >
+                Cerebro Valverde
+              </Button>
+              <Button
+                variant="ghost"
+                disabled={loading || querying}
+                onClick={() => void (scope === "taller" ? store.refresh() : brain.refresh())}
+              >
+                Actualizar fuente
+              </Button>
+            </div>
+            {loading && (
+              <p role="status" className="mt-3 text-sm">
+                Cargando la fuente seleccionada…
               </p>
+            )}
+            {error && (
+              <p role="alert" className="mt-3 text-sm text-destructive">
+                {error}
+              </p>
+            )}
+          </details>
+          <details>
+            <summary className="cursor-pointer text-sm">Ideas de preguntas</summary>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {(scope === "taller"
+                ? QUESTIONS
+                : ["Procedimiento de resina", "Errores de policromía", "Reglas de precios"]
+              ).map((q) => (
+                <Button
+                  key={q}
+                  size="sm"
+                  variant="outline"
+                  className="h-auto whitespace-normal"
+                  disabled={loading || !!error || querying}
+                  onClick={() => {
+                    setInput(q);
+                    setOptionsOpen(false);
+                  }}
+                >
+                  {q}
+                </Button>
+              ))}
+            </div>
+          </details>
+        </DialogContent>
+      </Dialog>
+      {loading && (
+        <p className="px-5 pt-3 text-xs text-muted-foreground" role="status">
+          Cargando datos…
+        </p>
+      )}
+      {error && (
+        <p className="px-5 pt-3 text-sm text-destructive" role="alert">
+          {error}
+        </p>
+      )}
+      <Conversation className="min-h-0 flex-1">
+        <ConversationContent className="mx-auto w-full max-w-3xl gap-8 px-4 py-6 sm:px-6">
+          {!messages.length && (
+            <div className="flex flex-col items-center justify-center py-6 text-center sm:py-10">
+              <img src={emblema} alt="" className="size-12 object-contain" />
+              <h2 className="mt-5 font-sans text-2xl font-medium tracking-tight sm:text-3xl">
+                ¿En qué te ayudo hoy?
+              </h2>
+              <p className="mt-3 max-w-sm text-sm leading-6 text-muted-foreground">
+                Consulta tu taller, revisa una cotización o prepara un registro.
+              </p>
+              <div className="mt-6 grid w-full max-w-lg grid-cols-2 gap-2">
+                {[
+                  "Costo de un proyecto",
+                  "Ventas de este mes",
+                  "Metas de este mes",
+                  "Buscar una cotización",
+                ].map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    onClick={() => setInput(q)}
+                    className="rounded-2xl border border-border/70 px-3 py-3 text-left text-xs transition hover:bg-muted sm:text-sm"
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
           {messages.map((m) => (
-            <article key={m.id} className="min-w-0 space-y-3 border-b pb-6">
-              <p className="ml-6 whitespace-pre-wrap rounded-sm bg-accent p-3">{m.question}</p>
+            <article key={m.id} className="min-w-0 space-y-3">
+              <p className="ml-auto w-fit max-w-[90%] whitespace-pre-wrap rounded-3xl bg-muted px-5 py-3 text-sm leading-6">
+                {m.question}
+              </p>
               <p className="text-xs text-muted-foreground">
                 {m.scope === "taller" ? "Datos del taller" : "Cerebro Valverde"} · Consultado:{" "}
                 {m.at}
               </p>
-              <p className="whitespace-pre-line text-sm" role="status">
+              <p className="whitespace-pre-line text-sm leading-7" role="status">
                 {m.answer.text}
               </p>
               {m.documents?.map((d) => (
@@ -685,83 +778,82 @@ export function ValverdeChat() {
                   </div>
                 </section>
               ))}
-              {m.answer.sources.map((s) => (
-                <section key={s.id} className="min-w-0 space-y-2 rounded-sm border p-3">
-                  <p className="text-xs text-muted-foreground">{s.module}</p>
-                  <h3 className="font-semibold">{s.title}</h3>
-                  <EvidenceResult source={s} />
-                  <a href={s.href} className="text-sm text-gold underline">
-                    Consultar fuente
-                  </a>
-                </section>
-              ))}
+              {!!m.answer.sources.length && (
+                <details className="rounded-2xl border border-border/60 p-3">
+                  <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
+                    Ver registros y fuentes ({m.answer.sources.length})
+                  </summary>
+                  <div className="mt-3 space-y-3">
+                    {m.answer.sources.map((s) => (
+                      <section key={s.id} className="min-w-0 space-y-2 rounded-sm border p-3">
+                        <p className="text-xs text-muted-foreground">{s.module}</p>
+                        <h3 className="font-semibold">{s.title}</h3>
+                        <EvidenceResult source={s} />
+                        <a href={s.href} className="text-sm text-gold underline">
+                          Consultar fuente
+                        </a>
+                      </section>
+                    ))}
+                  </div>
+                </details>
+              )}
             </article>
           ))}
+          {querying && (
+            <p role="status" className="animate-pulse text-sm text-muted-foreground">
+              Consultando tus registros…
+            </p>
+          )}
         </ConversationContent>
         <ConversationScrollButton />
       </Conversation>
-      <details>
-        <summary className="cursor-pointer text-sm">Ideas de preguntas</summary>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {(scope === "taller"
-            ? QUESTIONS
-            : ["Procedimiento de resina", "Errores de policromía", "Reglas de precios"]
-          ).map((q) => (
-            <Button
-              key={q}
-              size="sm"
-              variant="outline"
-              className="h-auto whitespace-normal"
-              disabled={loading || !!error || querying}
-              onClick={() => send(q)}
-            >
-              {q}
-            </Button>
-          ))}
-        </div>
-      </details>
-      <form
-        className="space-y-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          send(input);
-        }}
-      >
-        <label htmlFor="valverde-question" className="text-sm">
-          {scope === "taller" ? "¿Qué necesitas?" : "Tema que desea consultar"}
-        </label>
-        <Textarea
-          id="valverde-question"
-          value={input}
-          disabled={querying}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder={
-            scope === "taller"
-              ? "Ej.: ¿Cuánto debo a Chiara en comisiones?"
-              : "Ej.: reparación de burbujas en resina"
-          }
-        />
-        <VoiceInput disabled={querying} onText={(text) => setInput(text)} />
-        <p className="text-xs text-muted-foreground">
-          El dictado usa el servicio de voz de tu navegador. Revisa el texto y pulsa Enviar.
-        </p>
-        <div className="flex justify-between gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={!messages.length || querying}
-            onClick={() => {
-              setMessages([]);
-              setDocumentContext({ ids: [] });
+      <div className="shrink-0 bg-background px-3 pb-3 pt-2 sm:px-6 sm:pb-4">
+        <form
+          className="mx-auto max-w-3xl rounded-3xl border border-border bg-muted/30 p-3 shadow-sm"
+          onSubmit={(e) => {
+            e.preventDefault();
+            send(input);
+          }}
+        >
+          <label htmlFor="valverde-question" className="sr-only">
+            Mensaje a Valverde IA
+          </label>
+          <Textarea
+            id="valverde-question"
+            value={input}
+            disabled={querying}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                send(input);
+              }
             }}
-          >
-            Limpiar conversación
-          </Button>
-          <Button type="submit" disabled={!input.trim() || loading || !!error || querying}>
-            {querying ? "Consultando…" : "Enviar"}
-          </Button>
-        </div>
-      </form>
+            placeholder="Pregunta a Valverde IA…"
+            rows={2}
+            className="min-h-14 max-h-40 resize-none border-0 bg-transparent px-2 py-1 text-base shadow-none focus-visible:ring-0 sm:text-sm"
+          />
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <div className="[&_button]:h-10 [&_button]:rounded-full [&_button]:bg-transparent [&_button]:px-3 [&_button]:text-foreground [&_button]:shadow-none [&_button:hover]:bg-muted">
+              <VoiceInput
+                disabled={querying}
+                onText={(text) => setInput((old) => `${old}${old.trim() ? " " : ""}${text}`)}
+              />
+            </div>
+            <Button
+              type="submit"
+              aria-label="Enviar mensaje a Valverde IA"
+              disabled={!input.trim() || loading || !!error || querying}
+              className="size-10 rounded-full bg-foreground p-0 text-background hover:bg-foreground/80"
+            >
+              <ArrowUp size={20} />
+            </Button>
+          </div>
+        </form>
+        <p className="mt-2 text-center text-[10px] text-muted-foreground">
+          Revisa los datos. Los registros requieren tu confirmación.
+        </p>
+      </div>
     </div>
   );
 }

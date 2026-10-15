@@ -1,3 +1,5 @@
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { SlidersHorizontal } from "lucide-react";
 import { MetaResults } from "./MetaResults";
 import { MetaConnection } from "./MetaConnection";
 import { useEffect, useRef, useState } from "react";
@@ -94,6 +96,7 @@ const FIELD =
 export function MetaAdsWorkspace() {
   const [metaAuthorized, setMetaAuthorized] = useState<boolean | null>(null);
   const [view, setView] = useState<View>("chat");
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
   const [brief, setBrief] = useState<CampaignBrief>({ ...EMPTY_BRIEF });
@@ -255,150 +258,97 @@ export function MetaAdsWorkspace() {
 
   return (
     <section
-      className="flex min-h-[min(760px,85dvh)] w-full overflow-hidden rounded-2xl border border-border/70 bg-background shadow-sm"
+      className="flex h-[calc(100dvh-12rem)] min-h-[420px] w-full overflow-hidden rounded-2xl border border-border/60 bg-background sm:h-[calc(100dvh-10rem)]"
       aria-label="Asistente de Meta Ads"
     >
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-border/70 bg-muted/35 p-4 lg:flex">
-        <div className="mb-6 flex items-center gap-2.5 px-2 py-1">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gold/20 text-primary">
-            <Sparkles size={19} aria-hidden="true" />
+      <Dialog open={toolsOpen} onOpenChange={setToolsOpen}>
+        <DialogContent className="max-h-[85dvh] overflow-y-auto rounded-2xl sm:max-w-sm">
+          <DialogTitle>Herramientas de Meta Ads</DialogTitle>
+          <nav className="grid gap-2" aria-label="Herramientas del agente">
+            {toolItems.map(({ view: toolView, icon: Icon, title }) => (
+              <Button
+                key={toolView}
+                variant="ghost"
+                className="h-12 justify-start gap-3 rounded-xl"
+                onClick={() => {
+                  changeView(toolView);
+                  setToolsOpen(false);
+                }}
+              >
+                <Icon size={18} />
+                {title}
+              </Button>
+            ))}
+          </nav>
+          <div className="rounded-2xl bg-muted/50 p-4 text-xs leading-6 text-muted-foreground">
+            <ShieldCheck size={18} className="mb-2" />
+            Tú apruebas las propuestas. El agente no modifica campañas ni presupuestos.
+            <p className="mt-2">El historial de este chat es temporal y se pierde al recargar.</p>
           </div>
-          <div>
-            <p className="text-sm font-semibold">Valverde</p>
-            <p className="text-[11px] text-muted-foreground">Meta e Instagram</p>
-          </div>
-        </div>
-        <Button
-          variant="outline"
-          className="justify-start gap-2 rounded-xl bg-background"
-          onClick={newConversation}
-        >
-          <Plus size={16} /> Nueva conversación
-        </Button>
-        <p className="mb-2 mt-7 px-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-          Esta sesión
-        </p>
-        <button
-          type="button"
-          onClick={() => changeView("chat")}
-          className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm transition ${view === "chat" ? "bg-primary/10 font-medium text-primary" : "hover:bg-muted"}`}
-        >
-          <MessageSquare size={16} aria-hidden="true" />
-          <span className="min-w-0 flex-1 truncate">Estrategia de Meta Ads</span>
-        </button>
-        <p className="mb-2 mt-7 px-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-          Herramientas
-        </p>
-        {toolItems.map(({ view: itemView, icon: Icon, title }) => (
-          <button
-            key={itemView}
-            type="button"
-            onClick={() => changeView(itemView)}
-            className={`flex items-center gap-2.5 rounded-xl px-3 py-3 text-left text-sm transition ${view === itemView ? "bg-primary/10 font-medium text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
-          >
-            <Icon size={16} aria-hidden="true" />
-            {title}
-          </button>
-        ))}
-        <div className="mt-auto pt-10">
-          <div className="rounded-xl border border-border/70 bg-background/80 p-3">
-            <ShieldCheck size={17} className="mb-2 text-primary" aria-hidden="true" />
-            <p className="text-xs font-medium">Tú apruebas los cambios</p>
-            <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-              Las propuestas no modifican campañas ni presupuestos.
-            </p>
-          </div>
-          <p className="mt-3 px-1 text-[10px] leading-relaxed text-muted-foreground">
-            Conversación temporal. No se guarda al salir o recargar.
-          </p>
-        </div>
-      </aside>
+        </DialogContent>
+      </Dialog>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-4 py-4 sm:px-7">
-          <div>
-            <h2 className="text-base font-semibold">
-              Meta Ads <span className="font-normal text-muted-foreground">/ Asistente</span>
-            </h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Facebook e Instagram: anuncios y crecimiento orgánico.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => changeView("connection")}
-            className="inline-flex items-center gap-2 rounded-full border border-border bg-muted/50 px-3 py-1.5 text-xs font-medium"
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
-            {metaAuthorized === null
-              ? "Comprobar Meta"
-              : metaAuthorized
-                ? "Meta autorizado"
-                : "Meta sin conectar"}
-            <ChevronRight size={13} aria-hidden="true" />
-          </button>
-        </header>
-        <nav
-          className="flex flex-wrap gap-1.5 border-b border-border/60 px-4 py-2 lg:hidden"
-          aria-label="Herramientas del asistente"
-        >
+        <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border/50 px-4 py-3 sm:px-6">
           <button
             type="button"
             onClick={() => changeView("chat")}
-            className={`rounded-lg px-2.5 py-2 text-xs ${view === "chat" ? "bg-primary/10 text-primary" : "text-muted-foreground"}`}
+            className="flex min-w-0 items-center gap-2 text-sm font-medium"
           >
-            Conversación
+            <Sparkles size={18} />
+            <span className="truncate">Agente Meta Ads</span>
           </button>
-          {toolItems.map(({ view: itemView, title }) => (
-            <button
-              type="button"
-              key={itemView}
-              onClick={() => changeView(itemView)}
-              className={`rounded-lg px-2.5 py-2 text-xs ${view === itemView ? "bg-primary/10 text-primary" : "text-muted-foreground"}`}
+          <div className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="rounded-full"
+              aria-label="Abrir herramientas de Meta Ads"
+              onClick={() => setToolsOpen(true)}
             >
-              {title}
-            </button>
-          ))}
-          <button
-            type="button"
-            aria-label="Nueva conversación temporal"
-            className="ml-auto rounded-lg p-2 text-muted-foreground"
-            onClick={newConversation}
-          >
-            <Plus size={16} />
-          </button>
-        </nav>
+              <SlidersHorizontal size={16} />
+              <span className="hidden sm:inline">Herramientas</span>
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="rounded-full"
+              aria-label="Nueva conversación temporal"
+              onClick={newConversation}
+            >
+              <Plus size={18} />
+              <span className="hidden sm:inline">Nuevo chat</span>
+            </Button>
+          </div>
+        </header>
 
         {view === "chat" ? (
           <>
-            <div className="flex-1 px-4 pb-5 pt-5 sm:px-8">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-5 pt-5 sm:px-8">
               {messages.length === 0 ? (
-                <div className="mx-auto flex max-w-2xl flex-col items-center py-8 text-center sm:py-14">
-                  <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl border border-gold/40 bg-gold/15 text-primary">
+                <div className="mx-auto flex max-w-2xl flex-col items-center py-5 text-center sm:py-9">
+                  <div className="mb-5 flex size-12 items-center justify-center rounded-full bg-muted text-foreground">
                     <Sparkles size={27} strokeWidth={1.5} aria-hidden="true" />
                   </div>
-                  <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
-                    Tu espacio de estrategia
-                  </p>
-                  <h3 className="text-2xl font-medium tracking-tight sm:text-3xl">
-                    ¿Qué quieres mejorar
-                    <br className="hidden sm:block" /> en tus campañas o Instagram?
+
+                  <h3 className="font-sans text-2xl font-medium tracking-tight sm:text-3xl">
+                    ¿Qué mejoramos hoy?
                   </h3>
                   <p className="mt-4 max-w-md text-sm leading-relaxed text-muted-foreground">
-                    Organiza tus datos y prepara propuestas de presupuesto para decidir con
-                    claridad.
+                    Analiza tus campañas, mejora tus anuncios y consigue contactos con mayor interés
+                    de compra.
                   </p>
-                  <div className="mt-8 grid w-full gap-3 text-left sm:grid-cols-2">
+                  <div className="mt-6 grid w-full grid-cols-2 gap-2 text-left">
                     {SUGGESTIONS.map(({ icon: Icon, title, text }) => (
                       <button
                         type="button"
                         key={title}
                         onClick={() => send(text)}
-                        className="group rounded-2xl border border-border/80 bg-muted/15 p-4 text-left transition hover:border-primary/40 hover:bg-primary/5"
+                        className="group rounded-2xl border border-border/70 p-3 text-left transition hover:bg-muted sm:p-4"
                       >
                         <Icon
                           size={19}
-                          className="mb-5 text-primary"
+                          className="mb-3 text-muted-foreground"
                           strokeWidth={1.6}
                           aria-hidden="true"
                         />
@@ -501,9 +451,9 @@ export function MetaAdsWorkspace() {
                 </div>
               )}
             </div>
-            <div className="sticky bottom-0 mt-auto bg-background px-4 pb-4 pt-3 sm:px-8">
+            <div className="shrink-0 bg-background px-3 pb-3 pt-2 sm:px-6 sm:pb-4">
               <form
-                className="mx-auto max-w-3xl rounded-2xl border border-border bg-muted/15 p-3 shadow-sm"
+                className="mx-auto max-w-3xl rounded-3xl border border-border bg-muted/30 p-3 shadow-sm"
                 onSubmit={(event) => {
                   event.preventDefault();
                   send();
@@ -516,8 +466,7 @@ export function MetaAdsWorkspace() {
                       checked={includeMeta}
                       onChange={(e) => setIncludeMeta(e.target.checked)}
                     />
-                    Incluir métricas y configuración de Meta (últimos 7 días para resultados). Se
-                    comparten con OpenAI para el análisis.
+                    Incluir datos de Meta · 7 días (se envían a OpenAI)
                   </label>
                 )}
                 <label htmlFor="meta-ads-message" className="sr-only">
@@ -541,7 +490,7 @@ export function MetaAdsWorkspace() {
                     }
                   }}
                   placeholder="Cuéntame tu objetivo o comparte datos de tu campaña…"
-                  className="w-full resize-y bg-transparent px-1 py-1 text-sm leading-6 outline-none placeholder:text-muted-foreground/80"
+                  className="max-h-40 w-full resize-none bg-transparent px-2 py-1 text-base leading-6 outline-none placeholder:text-muted-foreground/80 sm:text-sm"
                 />
                 <div className="mt-2 flex items-center justify-between gap-2">
                   <div className="[&_button]:h-9 [&_button]:rounded-xl [&_button]:bg-transparent [&_button]:px-2 [&_button]:text-xs [&_button]:text-muted-foreground [&_button]:shadow-none [&_button:hover]:bg-muted [&_svg]:h-4 [&_svg]:w-4">
@@ -562,7 +511,7 @@ export function MetaAdsWorkspace() {
                       type="submit"
                       disabled={busy || !draft.trim()}
                       aria-label="Enviar mensaje"
-                      className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground transition hover:opacity-90 disabled:opacity-30"
+                      className="flex size-10 items-center justify-center rounded-full bg-foreground text-background transition hover:opacity-80 disabled:opacity-30"
                     >
                       <ArrowUp size={18} />
                     </button>
@@ -580,7 +529,7 @@ export function MetaAdsWorkspace() {
             </div>
           </>
         ) : (
-          <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 sm:px-8 sm:py-8">
+          <main className="mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-8 sm:py-6">
             <button
               type="button"
               className="mb-6 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
