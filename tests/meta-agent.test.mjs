@@ -256,3 +256,48 @@ test("actual retrieved references have provenance; model citations cannot invent
   assert.match(payload.input[1].content, /Solo temario público/);
   assert.match(payload.instructions, /no equivalen al acceso a sus lecciones/);
 });
+
+test("budget block explains the reservation without claiming an actual five dollar charge", async () => {
+  await assert.rejects(
+    runMetaAdvisor({
+      env,
+      userId: "owner",
+      messages: [{ role: "user", content: "revisar" }],
+      instructions: "",
+      reserveBudget: async () => false,
+      fetcher: async () => {
+        throw Error("unexpected");
+      },
+    }),
+    /reservas son estimaciones de seguridad, no cargos reales/,
+  );
+});
+
+test("provider usage settles only a known model/tier and never exceeds the reservation", async () => {
+  for (const mode of ["valid", "missing", "wrong-model", "too-large"]) {
+    let settled = [];
+    await runMetaAdvisor({
+      env,
+      userId: "owner",
+      messages: [{ role: "user", content: "hola" }],
+      instructions: "",
+      reserveBudget: async () => true,
+      settleBudget: async (n) => {
+        settled.push(n);
+        return true;
+      },
+      fetcher: async () =>
+        Response.json({
+          model: mode === "wrong-model" ? "other" : env.META_ADS_MODEL,
+          service_tier: "default",
+          ...(mode === "missing"
+            ? {}
+            : {
+                usage: { input_tokens: mode === "too-large" ? 99999999 : 100, output_tokens: 20 },
+              }),
+          output: [{ content: [{ type: "output_text", text: "Respuesta" }] }],
+        }),
+    });
+    assert.deepEqual(settled, mode === "valid" ? [700] : []);
+  }
+});

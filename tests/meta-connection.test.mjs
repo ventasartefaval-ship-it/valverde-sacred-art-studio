@@ -120,7 +120,7 @@ function harness() {
       return Response.json({
         data: [
           {
-            id: "c1",
+            id: "111",
             name: "Existing campaign",
             effective_status: "ACTIVE",
             objective: "OUTCOME_LEADS",
@@ -535,4 +535,24 @@ test("audit joins read-only configuration with metrics and labels partial failur
   assert.equal(row.phone, undefined);
   assert.equal(row.attribution_spec[0].token, undefined);
   assert.equal(row.creative.object_story_spec, undefined);
+});
+
+test("named campaign focus is declared and does not include unrelated configuration", async () => {
+  const h = harness();
+  await h.handler(request("start"));
+  const p = h.pending;
+  await h.handler(
+    new Request(`${env.META_PUBLIC_ORIGIN}/api/meta-ads/callback?state=${p.state}&code=x`, {
+      headers: { cookie: "valverde_meta_state=" + p.browser },
+    }),
+  );
+  await h.handler(request("select", {}, JSON.stringify({ accountId: "act_45" })));
+  const result = await (
+    await h.handler(
+      request("audit", {}, JSON.stringify({ period: "last_7d", focus: "Analiza Real campaign" })),
+    )
+  ).json();
+  assert.equal(result.accounts[0].focused, true);
+  assert.equal(result.accounts[0].configuration.campaigns.rows.length, 1);
+  assert.equal(result.accounts[0].configuration.campaigns.rows[0].id, "111");
 });

@@ -1,3 +1,4 @@
+import { isCustomerPaymentQuestion } from "./customer-payments-query";
 import type { Project, Client } from "../types";
 import type { SaleDate, SalesTarget } from "../sales-planning";
 import { financialPeriod } from "./financial-query";
@@ -16,7 +17,11 @@ export interface SaleDraft {
 }
 export function isSalesQuestion(text: string) {
   const q = normalize(text);
-  if (/cuentas por cobrar|por cliente|por proyecto/.test(q)) return false;
+  if (
+    /cuentas por cobrar|por cliente|por proyecto/.test(q) ||
+    (isCustomerPaymentQuestion(text) && /\b(proyecto|obra|cliente)\b/.test(q))
+  )
+    return false;
   return (
     (/\b(venta|ventas|vendido|vender|meta|metas|cobrado|cobrar|cobramos)\b/.test(q) ||
       /cuanto.*falta.*alcanzar/.test(q)) &&
@@ -201,7 +206,8 @@ export function monthPeriod(month: string) {
   return { from: month + "-01", to: new Date(Date.UTC(y!, m!, 0, 12)).toISOString().slice(0, 10) };
 }
 export function resolveSalesPeriod(text: string, today: string) {
-  if (/este mes/.test(normalize(text))) return monthPeriod(today.slice(0, 7));
+  if (/\b(?:este mes|del mes|en el mes|mes actual)\b/.test(normalize(text)))
+    return monthPeriod(today.slice(0, 7));
   return salesPeriod(text, today);
 }
 const cents = (v: number) => Math.round(v * 100);

@@ -48,6 +48,7 @@ export async function runMetaAdvisor(args: {
     unavailable: { title: string; url: string; reason: string }[];
   };
   reserveBudget?: (amountMicrousd: number) => Promise<boolean>;
+  settleBudget?: (consumedBoundMicrousd: number) => Promise<boolean>;
 }) {
   const status = agentAvailability(args.env, args.userId);
   if (!status.aiReady)
@@ -115,7 +116,9 @@ export async function runMetaAdvisor(args: {
   if (!args.reserveBudget)
     throw Error("Falta el control de gasto; no se envió ninguna consulta de IA.");
   if (!(await args.reserveBudget(reservedMicrousd)))
-    throw Error("Se alcanzó la reserva mensual de IA. No se realizó la consulta.");
+    throw Error(
+      `La reserva estimada de esta consulta ($${(reservedMicrousd / 1e6).toFixed(2)}) no cabe en el límite mensual de IA de $${args.env["META_ADS_MONTHLY_LIMIT_USD"]}. Las reservas son estimaciones de seguridad, no cargos reales de OpenAI. No se realizó la consulta.`,
+    );
   const response = await (args.fetcher ?? fetch)("https://api.openai.com/v1/responses", {
     method: "POST",
     redirect: "manual",
@@ -131,6 +134,27 @@ export async function runMetaAdvisor(args: {
       "El asesor de IA no respondió. No se reintentó ni se modificó ninguna campaña.",
     );
   const result = await response.json();
+  // Provider-reported token counts allow releasing unused headroom once, without retries.
+  // Keep a conservative input rate of $5/M (above the configured Standard input price).
+  // Unknown usage, transport failures or unexpected service tier retain the entire reservation.
+  const usage = result.usage;
+  if (
+    args.settleBudget &&
+    result.model === args.env["META_ADS_MODEL"] &&
+    [undefined, "default"].includes(result.service_tier) &&
+    Number.isSafeInteger(usage?.input_tokens) &&
+    usage.input_tokens >= 0 &&
+    Number.isSafeInteger(usage?.output_tokens) &&
+    usage.output_tokens >= 0
+  ) {
+    const consumed = usage.input_tokens * 5 + usage.output_tokens * 10;
+    if (Number.isSafeInteger(consumed) && consumed <= reservedMicrousd)
+      try {
+        await args.settleBudget(consumed);
+      } catch {
+        /* Preserve reservation on settlement failure. */
+      }
+  }
   if (result.status === "incomplete" || result.error)
     throw new Error("La respuesta de IA quedó incompleta. No se reintentó automáticamente.");
   const parts = (Array.isArray(result.output) ? result.output : [])

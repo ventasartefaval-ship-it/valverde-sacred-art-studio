@@ -1,3 +1,4 @@
+import { isCustomerPaymentQuestion } from "./customer-payments-query";
 import { blankDocument, blankMetadata } from "../documents/model";
 import { quoteSummary } from "../quote-summary";
 import type { DocumentRecord } from "../documents/model";
@@ -15,7 +16,7 @@ export interface DocumentReply {
   context: DocumentContext;
 }
 const stop = new Set(
-  "busca buscame buscar muestra muestrame dame dime quiero necesito por favor lo la el los las de del un una al en que habiamos hicimos puesto era es le me cuanto cual con para del este esta esa ese ultima ultimo anterior documento documentos cotizacion cotizaciones contrato contratos ver abre abrela abrir original senora senor creo unos dias hace".split(
+  "datos informacion detalle detalles proyecto proyectos cliente clientes busca buscame buscar muestra muestrame dame dime quiero necesito por favor lo la el los las de del un una al en que habiamos hicimos puesto era es le me cuanto cual con para del este esta esa ese ultima ultimo anterior documento documentos cotizacion cotizaciones contrato contratos ver abre abrela abrir original senora senor creo unos dias hace".split(
     " ",
   ),
 );
@@ -86,7 +87,10 @@ export function isDocumentQuestion(q: string, context?: DocumentContext) {
   const s = n(q);
   // Explicit ledger questions take precedence over a previous document context.
   if (
-    /\b(pagos|pague|pagamos|pagando|abonado|abonos|abone)\b|\bhe pagado\b/.test(s) &&
+    (isCustomerPaymentQuestion(q) ||
+      /\b(pagos|pague|pagamos|pagando|abonado|abonos|abone|costos?|gastos?)\b|\bhe pagado\b/.test(
+        s,
+      )) &&
     !/document|cotiz|contrato|presupuesto|forma de pago/.test(s)
   )
     return false;

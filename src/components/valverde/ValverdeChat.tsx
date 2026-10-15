@@ -151,6 +151,9 @@ export function ValverdeChat() {
     const proposal = parseVoiceCommand(question, {
       today,
       supplierNames: store.suppliers.map((s) => s.name),
+      projects: store.projects,
+      suppliers: store.suppliers,
+      purchases: store.purchases,
     });
     const costIntent = parseCostIntent(question, {
       projects: store.projects,

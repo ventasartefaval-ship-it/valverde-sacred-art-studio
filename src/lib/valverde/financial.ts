@@ -23,7 +23,7 @@ const clean = (s: string) =>
     .trim();
 const tokens = (s: string) => clean(s).match(/[a-z0-9]+/g) ?? [];
 const filler = new Set(
-  "ver agrupados agrupadas separados separadas desglosados desglosadas pagar con nombres saldos saldo cuentas hazme abonado abonos abone quienes consulta consultar realizados realizados proveedores hola por favor cuanto cuanta cuantos cuantas cual cuales se le les he hemos han ha a al de del el la los las en y me mi mis que es son un una dame dime saber quiero necesito puedes podria pagado pagados pagada pagadas pague pagamos pagaron pago pagos pagando dado debo debemos deuda deudas pendiente pendientes costo costos costo costado gasto gastos gaste gastado llevo llevamos mano obra acordado acordados total totales todos todas general produccion proyecto proyectos este ese esta esa desglosamelo desglosalo detalle lista listado muestra muestrame cuando fecha fechas desde hasta entre durante categoria etapa estado registrado registrados realizado realizados acumulado suma suman sale donde proveedores proveedor persona personas efectuado efectuados realizadas efectuadas los sin especificar nombre".split(
+  "mostrar muestre informacion valores dinero recibidos recibidas recibida recibido ver agrupados agrupadas separados separadas desglosados desglosadas pagar con nombres saldos saldo cuentas hazme abonado abonos abone quienes consulta consultar realizados realizados proveedores hola por favor cuanto cuanta cuantos cuantas cual cuales se le les he hemos han ha a al de del el la los las en y me mi mis que es son un una dame dime saber quiero necesito puedes podria pagado pagados pagada pagadas pague pagamos pagaron pago pagos pagando dado debo debemos deuda deudas pendiente pendientes costo costos costo costado gasto gastos gaste gastado llevo llevamos mano obra acordado acordados total totales todos todas general produccion proyecto proyectos este ese esta esa desglosamelo desglosalo detalle lista listado muestra muestrame cuando fecha fechas desde hasta entre durante categoria etapa estado registrado registrados realizado realizados acumulado suma suman sale donde proveedores proveedor persona personas efectuado efectuados realizadas efectuadas los sin especificar nombre".split(
     " ",
   ),
 );
@@ -73,7 +73,9 @@ export function financialAnswer(
     if (original === "muestrame los pagos") filters.metric = "paid";
   } else {
     const pending =
-      /\b(debo|debemos|deuda|deudas|saldo|saldos|pendiente|pendientes)\b|cuentas por pagar/.test(q);
+      /\b(debo|debemos|deuda|deudas|saldo|saldos|pendiente|pendientes)\b|cuentas por pagar|por pagar/.test(
+        q,
+      );
     const agreed = /\bacordad[oa]s?\b/.test(q);
     const paid =
       /\b(pagado|pagados|pague|pagamos|pagaron|pago|pagos|pagando|dado|abonado|abonos|abone)\b/.test(
@@ -112,7 +114,7 @@ export function financialAnswer(
     );
     const partial = d.projects.filter((p) => {
       const words = projectWords(p.name);
-      const matched=words.filter(t=>questionWords.has(t));
+      const matched = words.filter((t) => questionWords.has(t));
       return words.length > 0 && (matched.length === words.length || matched.length >= 2);
     });
     const projectMatches = exact.length ? exact : partial;
@@ -202,9 +204,14 @@ export function financialAnswer(
     });
     const exactNames = matchingNames.filter((name) => q.includes(clean(name)));
     // A full name takes precedence over its shorter aliases (Javier Soldador vs Javier).
-    const specificNames = exactNames.filter(name => !exactNames.some(other =>
-      clean(other) !== clean(name) && tokens(name).every(word => new Set<string>(tokens(other)).has(word))
-    ));
+    const specificNames = exactNames.filter(
+      (name) =>
+        !exactNames.some(
+          (other) =>
+            clean(other) !== clean(name) &&
+            tokens(name).every((word) => new Set<string>(tokens(other)).has(word)),
+        ),
+    );
     const candidates = specificNames.length ? specificNames : matchingNames;
     const suppliers = d.suppliers.filter((s) =>
       candidates.some((name) => [s.name, s.company].some((alias) => clean(alias) === clean(name))),
@@ -248,7 +255,13 @@ export function financialAnswer(
   if (result.error) return missing(result.error);
   const { from: _from, to: _to, ...currentFilters } = filters;
   const balance = combined ? queryFinancial(d, { ...currentFilters, metric: "pending" }) : null;
-  const reportedBalance = combined && result.rows.length && d.supplierPayments ? supplierPaymentSummary(d,result.rows).reduce((sum,r)=>sum+Math.round(r.pending*100),0)/100 : balance?.total;
+  const reportedBalance =
+    combined && result.rows.length && d.supplierPayments
+      ? supplierPaymentSummary(d, result.rows).reduce(
+          (sum, r) => sum + Math.round(r.pending * 100),
+          0,
+        ) / 100
+      : balance?.total;
   const balanceText = balance
     ? balance.error
       ? ` ${balance.error}`
@@ -292,10 +305,26 @@ export function financialAnswer(
               text: "",
               searchText: "",
               tables: [
-                ...(/por proyecto|por obra|en que proyectos/.test(original) && filters.metric==='paid' ? [{
-                  columns:['Proyecto','Total pagado'],
-                  rows:(()=>{const groups=new Map<string,number>();for(const r of result.rows)groups.set(r.project,(groups.get(r.project)||0)+Math.round(r.amount*100));return [...Array.from(groups,([name,cents])=>[name,money(cents/100)]),['TOTAL',money(result.total)]];})(),
-                }]:[]),
+                ...(/por proyecto|por obra|en que proyectos/.test(original) &&
+                filters.metric === "paid"
+                  ? [
+                      {
+                        columns: ["Proyecto", "Total pagado"],
+                        rows: (() => {
+                          const groups = new Map<string, number>();
+                          for (const r of result.rows)
+                            groups.set(
+                              r.project,
+                              (groups.get(r.project) || 0) + Math.round(r.amount * 100),
+                            );
+                          return [
+                            ...Array.from(groups, ([name, cents]) => [name, money(cents / 100)]),
+                            ["TOTAL", money(result.total)],
+                          ];
+                        })(),
+                      },
+                    ]
+                  : []),
                 ...(combined && d.supplierPayments
                   ? [
                       {

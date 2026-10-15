@@ -1,3 +1,4 @@
+import { customerPaymentAnswer, isCustomerPaymentQuestion } from "./customer-payments-query";
 import { deliveryAnswer } from "./delivery-query";
 import { commissionAnswer } from "./commission-query";
 import { financialAnswer, isFinancialQuestion, type FinancialQuery } from "./financial";
@@ -55,7 +56,7 @@ export function resolveQueryScope(
   const q = normalizeOperationalQuestion(question);
   if (/\b(procedimiento|criterio|regla|reglas|politica|como calcular|como se calcula)\b/.test(q))
     return selected;
-  if (isFinancialQuestion(question)) return "taller";
+  if (isFinancialQuestion(question) || isCustomerPaymentQuestion(question)) return "taller";
   if (/\b(medidas?|dimensiones?|formato|tamano)\b/.test(q)) return "taller";
   const topic =
     /\b(costos?|gastos?|pagado|pague|debo|mano de obra|proveedores?|comisiones?|pagos?|vendedores?|clientes?|proyectos?|cuentas?|cobros?|saldo|saldos)\b/.test(
@@ -118,6 +119,8 @@ export function answerQuestion(question: string, ctx: QueryContext): Answer {
   }
   const q = normalizeOperationalQuestion(question);
   if (ctx.financialData) {
+    const customerPayments = customerPaymentAnswer(question, ctx.financialData, ctx.today);
+    if (customerPayments) return customerPayments;
     const deliveries = deliveryAnswer(question, ctx.financialData, ctx.today);
     if (deliveries) return deliveries;
     const commissions = commissionAnswer(question, ctx.financialData, ctx.today);

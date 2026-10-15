@@ -194,7 +194,9 @@ export function MetaAdsWorkspace() {
     } catch (error) {
       const detail = error instanceof Error ? error.message : "";
       setError(
-        /^(Se alcanzó la reserva mensual de IA|Seleccione primero una o dos cuentas)/.test(detail)
+        /^(Se alcanzó la reserva mensual de IA|La reserva estimada de esta consulta|Seleccione primero una o dos cuentas)/.test(
+          detail,
+        )
           ? detail
           : "No se pudo obtener una respuesta de IA. No se reintentó automáticamente ni se modificaron campañas.",
       );

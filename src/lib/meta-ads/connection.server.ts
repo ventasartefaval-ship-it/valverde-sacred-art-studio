@@ -391,8 +391,16 @@ export function createMetaHandler(deps: {
       }
       if (action === "insights" || action === "audit") {
         const raw = await request.text();
-        if (raw.length > 2048) return reply({ error: "Solicitud demasiado grande." }, 400);
+        if (raw.length > 8192) return reply({ error: "Solicitud demasiado grande." }, 400);
         const input = JSON.parse(raw || "{}");
+        const focus =
+          typeof input.focus === "string"
+            ? input.focus
+                .slice(0, 4000)
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "")
+                .toLowerCase()
+            : "";
         const period = input.period || "last_7d";
         if (!["last_7d", "last_30d"].includes(period))
           return reply({ error: "Período no válido." }, 400);
@@ -417,6 +425,22 @@ export function createMetaHandler(deps: {
             limit: "50",
           });
           if (!Array.isArray(result.data)) throw Error("invalid insights");
+          const normalized = result.data.slice(0, 50).map(normalizeMetaInsight);
+          const focused = focus
+            ? normalized.filter(
+                (r: any) =>
+                  (r.name &&
+                    focus.includes(
+                      r.name
+                        .normalize("NFD")
+                        .replace(/[\u0300-\u036f]/g, "")
+                        .toLowerCase(),
+                    )) ||
+                  (r.id && focus.includes(r.id)),
+              )
+            : [];
+          const campaignRows = focused.length ? focused : normalized;
+          const relevant = new Set(campaignRows.map((r: any) => r.id));
           let configuration: object | undefined;
           if (action === "audit") {
             const reads: [string, string][] = [
@@ -439,7 +463,12 @@ export function createMetaHandler(deps: {
                     edge,
                     {
                       available: true,
-                      rows: value.data.slice(0, 30).map(normalizeMetaConfiguration),
+                      rows: value.data
+                        .slice(0, 30)
+                        .filter((r: any) =>
+                          relevant.has(edge === "campaigns" ? r.id : r.campaign_id),
+                        )
+                        .map(normalizeMetaConfiguration),
                       hasMore: !!value.paging?.next,
                     },
                   ];
@@ -460,7 +489,7 @@ export function createMetaHandler(deps: {
               budgetUnits:
                 "Importes originales de Meta en unidades menores de la moneda de la cuenta; verificar el factor de conversión antes de expresar dinero. No son gasto ni saldo.",
               scope:
-                "Hasta 30 recursos por sección; puede incluir recursos sin entrega. Unir por IDs. No se descargó ni vio el contenido multimedia ni los mensajes privados.",
+                "Se buscaron hasta 30 recursos por sección y se incluyeron solo los relacionados con las métricas adjuntas. Las filas ausentes no demuestran que el recurso no exista. Unir por IDs. No se descargó ni vio el contenido multimedia ni los mensajes privados.",
             };
           }
           snapshots.push({
@@ -468,7 +497,8 @@ export function createMetaHandler(deps: {
             accountId: id,
             accountName: account.name.slice(0, 300),
             currency: account.currency,
-            campaigns: result.data.slice(0, 50).map(normalizeMetaInsight),
+            campaigns: campaignRows,
+            focused: focused.length > 0,
             hasMore: !!result.paging?.next,
           });
         }

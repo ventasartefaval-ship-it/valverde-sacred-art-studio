@@ -76,3 +76,47 @@ test("reservation client validates settings and sends no fake Bearer for opaque 
   assert.equal(calls[0].options.redirect, "manual");
   assert.equal(JSON.parse(calls[0].options.body).p_limit_microusd, 5000000);
 });
+
+test(
+  "settlement releases only its own unused reservation once and retains previous history",
+  { skip: !process.env.PGLITE_MODULE },
+  async () => {
+    const { PGlite } = await import(process.env.PGLITE_MODULE);
+    const db = new PGlite();
+    await db.exec(
+      "CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE service_role;CREATE SCHEMA auth;CREATE TABLE auth.users(id uuid PRIMARY KEY);CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql AS $$ SELECT current_setting('request.jwt.claim.role',true) $$;",
+    );
+    for (const file of ["0030_meta_agent_budget.sql", "0031_meta_budget_settlement.sql"])
+      await db.exec(readFileSync("drizzle/migrations/" + file, "utf8"));
+    const owner = "11111111-1111-4111-8111-111111111111",
+      req = "22222222-2222-4222-8222-222222222222";
+    await db.exec(
+      `INSERT INTO auth.users VALUES('${owner}');SET request.jwt.claim.role='service_role';`,
+    );
+    await db.query("SELECT public.meta_agent_reserve_budget($1,4780000,5000000)", [owner]);
+    const reserve = () =>
+      db.query("SELECT public.meta_agent_reserve_request($1,$2,200000,5000000) AS ok", [
+        owner,
+        req,
+      ]);
+    assert.equal((await reserve()).rows[0].ok, true);
+    assert.equal((await reserve()).rows[0].ok, false);
+    await assert.rejects(
+      db.query("SELECT public.meta_agent_settle_request($1,$2,200001)", [owner, req]),
+    );
+    const settle = () =>
+      db.query("SELECT public.meta_agent_settle_request($1,$2,1000) AS ok", [owner, req]);
+    const settled = await Promise.all([settle(), settle()]);
+    assert.equal(settled.filter((r) => r.rows[0].ok).length, 1);
+    assert.equal(
+      Number(
+        (await db.query("SELECT reserved_microusd FROM public.meta_agent_monthly_usage")).rows[0]
+          .reserved_microusd,
+      ),
+      4781000,
+    );
+    await db.exec("SET request.jwt.claim.role='authenticated'");
+    await assert.rejects(settle());
+    await db.close();
+  },
+);

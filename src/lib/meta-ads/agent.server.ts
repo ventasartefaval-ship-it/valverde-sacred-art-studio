@@ -1,5 +1,5 @@
 import { loadOfficialKnowledge } from "./knowledge.server";
-import { reserveMetaAgentBudget } from "./budget.server";
+import { reserveMetaAgentRequest, settleMetaAgentRequest } from "./budget.server";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { createMetaHandler } from "./connection.server";
@@ -43,13 +43,14 @@ export const askMetaAgent = createServerFn({ method: "POST" })
         new Request(new URL("/api/meta-ads/audit", request.url), {
           method: "POST",
           headers: request.headers,
-          body: JSON.stringify({ period: data.period }),
+          body: JSON.stringify({ period: data.period, focus: data.messages.at(-1)?.content || "" }),
         }),
       );
       const result = await snapshot.json();
       if (!snapshot.ok) throw Error(result.error || "No se pudieron leer los resultados de Meta.");
       campaignContext = result;
     }
+    const budgetRequest = crypto.randomUUID();
     return runMetaAdvisor({
       env: process.env,
       userId: context.userId,
@@ -57,6 +58,9 @@ export const askMetaAgent = createServerFn({ method: "POST" })
       instructions: META_AGENT_INSTRUCTIONS,
       officialKnowledge: await loadOfficialKnowledge(),
       ...(campaignContext ? { campaignContext } : {}),
-      reserveBudget: (amount) => reserveMetaAgentBudget(process.env, context.userId, amount),
+      reserveBudget: (amount) =>
+        reserveMetaAgentRequest(process.env, context.userId, budgetRequest, amount),
+      settleBudget: (used) =>
+        settleMetaAgentRequest(process.env, context.userId, budgetRequest, used),
     });
   });

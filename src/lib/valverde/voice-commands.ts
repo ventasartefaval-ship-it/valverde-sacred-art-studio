@@ -25,6 +25,9 @@ export const normalizeCommand = (s: string) =>
 export interface VoiceCommandContext {
   supplierNames?: string[];
   today?: string;
+  projects?: { id: string; name: string; code?: string }[];
+  purchases?: { id: string; projectId: string; supplierId: string; paid: number }[];
+  suppliers?: { id: string; name: string; company: string }[];
 }
 /** Direction is explicit: an ambiguous abono never becomes income automatically. */
 export function parseVoiceCommand(
@@ -33,6 +36,14 @@ export function parseVoiceCommand(
 ): CommandDraft | null {
   const q = normalizeCommand(text);
   if (
+    /^(?:valverde[, ]+)?(?:muestra|muestrame|mostrar|consulta|consultar|cuanto|cuantos|cuales|ver|dime)\b/.test(
+      q,
+    )
+  )
+    return null;
+  const shortWrite = /^(?:valverde[, ]+)?(?:abona|abonar|recibi|recibimos)\b/.test(q);
+  if (
+    !shortWrite &&
     !/\b(registra|registrar|registre|registro|ingresa|ingresar|ingrese|anota|anotar|crea|crear|cree|agrega|agregar)\b/.test(
       q,
     )
@@ -45,9 +56,10 @@ export function parseVoiceCommand(
       return n && new RegExp(`\\b(?:a|para)\\s+(?:el |la )?${n}\\b`).test(q);
     });
   const customer =
+    /^(?:valverde[, ]+)?(?:recibi|recibimos)\b/.test(q) ||
     /\b(cliente|comprador|ingreso|cobro)\b/.test(q) ||
     /\b(?:del|de la) (?:padre|cliente|comprador)\b/.test(q);
-  const payment = /\b(abono|pago|anticipo|ingreso|cobro)\b/.test(q);
+  const payment = shortWrite || /\b(abono|pago|anticipo|ingreso|cobro|dinero recibido)\b/.test(q);
   const kind: CommandKind | null =
     /\b(?:como cliente|nuevo cliente|cliente nuevo)\b/.test(q) ||
     (!payment && /\bcliente\b/.test(q))
@@ -65,7 +77,7 @@ export function parseVoiceCommand(
   const amount =
     q
       .match(
-        /\b(?:pago|abono|anticipo|ingreso|cobro|gasto)(?:\s+(?:de|por))?\s+\$?(\d+(?:[.,]\d{1,2})?)(?=\s|$)/,
+        /\b(?:pago|abono|abona|abonar|recibi|recibimos|anticipo|ingreso|cobro|gasto)(?:\s+(?:de|por))?\s+\$?(\d+(?:[.,]\d{1,2})?)(?=\s|$)/,
       )?.[1]
       ?.replace(",", ".") || "";
   const clientText = text.trim().replace(/[.!?]+$/, "");
@@ -83,11 +95,27 @@ export function parseVoiceCommand(
         )
       : null;
   const clientFields = client || clientByComma;
+  const projects = (context.projects || []).filter(
+    (p) =>
+      (p.name && q.includes(normalizeCommand(p.name))) ||
+      (p.code && q.includes(normalizeCommand(p.code))),
+  );
+  const project = projects.length === 1 ? projects[0] : undefined;
+  const suppliers = (context.suppliers || []).filter((s) =>
+    [s.name, s.company].filter(Boolean).some((n) => q.includes(normalizeCommand(n))),
+  );
+  const purchases =
+    project && suppliers.length === 1
+      ? (context.purchases || []).filter(
+          (p) => p.projectId === project.id && p.supplierId === suppliers[0]!.id,
+        )
+      : [];
+  const purchase = kind === "supplier_payment" && purchases.length === 1 ? purchases[0] : undefined;
   return {
     kind,
     amount,
-    project: "",
-    purchase: "",
+    project: project?.id || "",
+    purchase: purchase?.id || "",
     date: commandDate(q, context.today),
     method:
       ["Efectivo", "Transferencia", "Depósito", "Cheque", "Tarjeta", "Otro"].find((method) =>
@@ -96,7 +124,7 @@ export function parseVoiceCommand(
     name: clientFields?.[1]?.trim() || "",
     organization: clientFields?.[2]?.trim() || "",
     concept: text.trim(),
-    expectedPaid: 0,
+    expectedPaid: purchase?.paid || 0,
   };
 }
 function commandDate(q: string, today?: string): string {
