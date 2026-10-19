@@ -174,6 +174,12 @@ export function MetaAdsWorkspace() {
         },
         headers: { Authorization: `Bearer ${data.session.access_token}` },
       });
+      if ("error" in answer) {
+        setError(
+          `${answer.error.message} Referencia de soporte: ${answer.error.reference}. No se modificaron campañas.`,
+        );
+        return;
+      }
       if (!answer.available) {
         setAiReady(false);
         throw new Error("La IA no está habilitada. No se realizó una consulta al proveedor.");
