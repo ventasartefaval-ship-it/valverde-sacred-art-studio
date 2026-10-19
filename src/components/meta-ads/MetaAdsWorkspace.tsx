@@ -32,7 +32,7 @@ import {
 } from "@/lib/meta-ads/advisor";
 
 import { supabase } from "@/integrations/supabase/client";
-import { metaAgentStatus, askMetaAgent } from "@/lib/meta-ads/agent.server";
+import { metaAgentStatus, askMetaAgent, checkMetaAgentResponse } from "@/lib/meta-ads/agent.server";
 import type { AgentSource } from "@/lib/meta-ads/runtime";
 
 type View = "chat" | "brief" | "budget" | "connection" | "results";
@@ -108,6 +108,8 @@ export function MetaAdsWorkspace() {
   const [aiReady, setAiReady] = useState(false);
   const [includeMeta, setIncludeMeta] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [checkingResponse, setCheckingResponse] = useState(false);
+  const [responseCheck, setResponseCheck] = useState("");
   const pending = useRef(false);
   useEffect(() => {
     let active = true;
@@ -138,6 +140,34 @@ export function MetaAdsWorkspace() {
   function changeView(next: View) {
     setError("");
     setView(next);
+  }
+  async function checkResponse() {
+    if (pending.current) return;
+    pending.current = true;
+    setCheckingResponse(true);
+    setResponseCheck("");
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) {
+        setResponseCheck("Inicia sesión para comprobar la respuesta de IA.");
+        return;
+      }
+      const result = await checkMetaAgentResponse({
+        headers: { Authorization: `Bearer ${data.session.access_token}` },
+      });
+      setResponseCheck(
+        "error" in result
+          ? `${result.error.message} Referencia de soporte: ${result.error.reference}.`
+          : result.available
+            ? `Se recibió una respuesta de IA en ${result.elapsedSeconds} segundos. Esta prueba comprueba la generación de texto; no evalúa la calidad de las recomendaciones ni la lectura de Meta.`
+            : "La IA no está habilitada. No se envió la prueba.",
+      );
+    } catch {
+      setResponseCheck("No se pudo completar la comprobación. No se reintentó automáticamente.");
+    } finally {
+      pending.current = false;
+      setCheckingResponse(false);
+    }
   }
   async function send(text = draft, metaPeriod?: "last_7d" | "last_30d") {
     const cleaned = text.trim();
@@ -897,7 +927,31 @@ export function MetaAdsWorkspace() {
                 }
               />
             )}
-            {view === "connection" && <MetaConnection onConnection={setMetaAuthorized} />}
+            {view === "connection" && (
+              <>
+                <MetaConnection onConnection={setMetaAuthorized} />
+                <section className="mt-6 rounded-2xl border p-4">
+                  <h4 className="font-medium">Respuesta de IA</h4>
+                  <p className="my-2 text-sm text-muted-foreground">
+                    Prueba breve con cargo al saldo de API, dentro del límite mensual. No envía
+                    datos de campañas ni modifica Meta.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void checkResponse()}
+                    disabled={checkingResponse || busy}
+                  >
+                    {checkingResponse ? "Comprobando respuesta…" : "Probar respuesta de IA"}
+                  </Button>
+                  {responseCheck && (
+                    <p role="status" className="mt-3 break-words text-sm">
+                      {responseCheck}
+                    </p>
+                  )}
+                </section>
+              </>
+            )}
           </main>
         )}
       </div>

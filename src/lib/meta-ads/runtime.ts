@@ -22,6 +22,7 @@ export type MetaAgentFailureCode =
   | "budget_unavailable"
   | "budget_exceeded"
   | "meta_read_failed"
+  | "unknown_failure"
   | "preparation_failed";
 const FAILURE_MESSAGES: Record<MetaAgentFailureCode, string> = {
   timeout:
@@ -54,6 +55,8 @@ const FAILURE_MESSAGES: Record<MetaAgentFailureCode, string> = {
     "La reserva de esta consulta no cabe en el límite mensual de IA. No se envió la consulta de IA.",
   meta_read_failed: "No se pudo preparar la lectura de Meta. No se envió la consulta de IA.",
   preparation_failed: "Falló la preparación de la consulta. No se envió la consulta de IA.",
+  unknown_failure:
+    "La consulta de IA falló sin un diagnóstico concluyente. No se reintentó automáticamente; la reserva se conserva hasta comprobar el consumo.",
 };
 export class MetaAgentError extends Error {
   constructor(
@@ -71,7 +74,7 @@ export class MetaAgentError extends Error {
 }
 export function metaAgentFailure(error: unknown, reference: string) {
   const known = error instanceof MetaAgentError;
-  const code = known ? error.code : "preparation_failed";
+  const code = known ? error.code : "unknown_failure";
   return {
     available: false as const,
     text: "",
@@ -301,8 +304,8 @@ export async function runMetaAdvisor(args: {
   if (result.status && result.status !== "completed")
     throw new MetaAgentError("incomplete_response", diagnostic("response"));
   const parts = (Array.isArray(result.output) ? result.output : [])
-    .flatMap((item: any) => (Array.isArray(item.content) ? item.content : []))
-    .filter((part: any) => part.type === "output_text" && typeof part.text === "string");
+    .flatMap((item: any) => (Array.isArray(item?.content) ? item.content : []))
+    .filter((part: any) => part?.type === "output_text" && typeof part.text === "string");
   const text = parts
     .map((part: any) => part.text)
     .join("\n")
@@ -313,7 +316,7 @@ export async function runMetaAdvisor(args: {
   const retrieved = new Map((knowledge?.documents || []).map((doc) => [doc.url, doc]));
   for (const part of parts)
     for (const annotation of Array.isArray(part.annotations) ? part.annotations : []) {
-      if (annotation.type !== "url_citation") continue;
+      if (annotation?.type !== "url_citation") continue;
       const url = safeOfficialSource(annotation.url);
       if (url && retrieved.has(url) && !sources.some((s) => s.url === url))
         sources.push({

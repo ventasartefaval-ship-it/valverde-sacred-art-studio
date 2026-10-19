@@ -19,7 +19,7 @@ function load(path, dependencies = {}, extras = {}) {
       fetch,
       TextEncoder,
       Response,
-    Request,
+      Request,
       require: (name) => dependencies[name] ?? require(name),
       ...extras,
     },
@@ -180,7 +180,7 @@ test("budget failures never call the provider and unknown exceptions never expos
       (error) => error.code === expected,
     );
   const result = runtime.metaAgentFailure(new Error(secret), "ref");
-  assert.equal(result.error.code, "preparation_failed");
+  assert.equal(result.error.code, "unknown_failure");
   assert.doesNotMatch(JSON.stringify(result), /sk-|stack|provider-body/);
 });
 test("server returns serializable safe failure and logs only fixed diagnostic fields", async () => {
@@ -240,4 +240,91 @@ test("server returns serializable safe failure and logs only fixed diagnostic fi
     },
   ]);
   assert.doesNotMatch(JSON.stringify({ result, logs }), /sk-|campaña privada|private instructions/);
+});
+
+test("fixed diagnostic probe is owner-only, reserves before generation and cannot send campaign data", async () => {
+  const reservations = [],
+    payloads = [],
+    settlements = [];
+  const chain = {
+    middleware() {
+      return this;
+    },
+    validator() {
+      return this;
+    },
+    handler(fn) {
+      return fn;
+    },
+  };
+  const server = load(
+    "src/lib/meta-ads/agent.server.ts",
+    {
+      "@tanstack/react-start": { createServerFn: () => chain },
+      "@tanstack/react-start/server": {},
+      "@/integrations/supabase/auth-middleware": { requireSupabaseAuth: {} },
+      "./runtime": {
+        ...runtime,
+        runMetaAdvisor: async (args) => {
+          assert.equal(args.campaignContext, undefined);
+          assert.equal(args.officialKnowledge, undefined);
+          return runtime.runMetaAdvisor({
+            ...args,
+            fetcher: async (_, options) => {
+              assert.equal(reservations.length, 1);
+              payloads.push(JSON.parse(options.body));
+              return Response.json({
+                model: env.META_ADS_MODEL,
+                service_tier: "default",
+                status: "completed",
+                usage: { input_tokens: 500, output_tokens: 20 },
+                output: [
+                  { content: [{ type: "output_text", text: "Prueba de respuesta completada." }] },
+                ],
+              });
+            },
+          });
+        },
+      },
+      "./instructions": { META_AGENT_INSTRUCTIONS: "private instructions" },
+      "./knowledge.server": {
+        loadOfficialKnowledge: () => {
+          assert.fail("no source fetch for probe");
+        },
+      },
+      "./connection.server": {
+        createMetaHandler: () => {
+          assert.fail("no Meta read for probe");
+        },
+      },
+      "./budget.server": {
+        reserveMetaAgentRequest: async (_, owner, reference, amount) => {
+          reservations.push({ owner, reference, amount });
+          return true;
+        },
+        settleMetaAgentRequest: async (_, owner, reference, amount) => {
+          settlements.push({ owner, reference, amount });
+          return true;
+        },
+      },
+    },
+    { process: { env }, crypto: { randomUUID: () => "support-ref" }, console: { warn() {} } },
+  );
+  const unauthorized = await server.checkMetaAgentResponse({
+    context: { userId: "other" },
+    data: { message: secret },
+  });
+  assert.equal(unauthorized.available, false);
+  assert.equal(reservations.length, 0);
+  const result = await server.checkMetaAgentResponse({
+    context: { userId: "owner" },
+    data: { message: secret },
+  });
+  assert.equal(result.available, true);
+  assert.ok(reservations[0].amount > 0 && reservations[0].amount < 85580);
+  assert.equal(payloads[0].max_output_tokens, 1600);
+  assert.equal(payloads[0].store, false);
+  assert.equal(payloads[0].tools, undefined);
+  assert.doesNotMatch(JSON.stringify(payloads), /sk-|private instructions|campaña privada/);
+  assert.equal(settlements[0].amount, 2700);
 });

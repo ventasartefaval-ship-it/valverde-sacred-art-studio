@@ -12,6 +12,45 @@ export const metaAgentStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => agentAvailability(process.env, context.userId));
 
+// Fixed, small probe: no user-provided input, Meta data, sources or write tools.
+// It uses the very same model, transport and atomic monthly spending control as the chat.
+export const checkMetaAgentResponse = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const reference = crypto.randomUUID();
+    const started = Date.now();
+    try {
+      const answer = await runMetaAdvisor({
+        env: process.env,
+        userId: context.userId,
+        messages: [
+          { role: "user", content: "Responde únicamente: Prueba de respuesta completada." },
+        ],
+        instructions:
+          "Comprobación técnica de conexión y generación de texto. Responde solo al mensaje de prueba.",
+        reserveBudget: (amount) =>
+          reserveMetaAgentRequest(process.env, context.userId, reference, amount),
+        settleBudget: (used) =>
+          settleMetaAgentRequest(process.env, context.userId, reference, used),
+      });
+      return {
+        available: answer.available,
+        elapsedSeconds: Math.ceil((Date.now() - started) / 1000),
+      };
+    } catch (error) {
+      const failure = metaAgentFailure(error, reference);
+      console.warn(
+        JSON.stringify({
+          event: "meta_agent_failure",
+          reference,
+          code: failure.error.code,
+          ...(error instanceof MetaAgentError ? error.diagnostic : { stage: "prepare" }),
+        }),
+      );
+      return failure;
+    }
+  });
+
 export const askMetaAgent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(
@@ -76,9 +115,16 @@ export const askMetaAgent = createServerFn({ method: "POST" })
       const failure = metaAgentFailure(
         error instanceof MetaAgentError
           ? error
-          : new MetaAgentError(stage === "meta" ? "meta_read_failed" : "preparation_failed", {
-              stage: "prepare",
-            }),
+          : new MetaAgentError(
+              stage === "meta"
+                ? "meta_read_failed"
+                : stage === "advisor"
+                  ? "unknown_failure"
+                  : "preparation_failed",
+              {
+                stage: "prepare",
+              },
+            ),
         budgetRequest,
       );
       // Fixed fields only. Never log exceptions, provider bodies, input, account data or keys.
