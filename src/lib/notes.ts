@@ -45,3 +45,30 @@ export async function saveNote(draft: NoteDraft, previous?: Note): Promise<void>
       "No se pudo guardar. Actualice las notas y vuelva a intentar; la nota pudo cambiar en otro dispositivo.",
     );
 }
+/**
+ * Idempotent create used by Valverde IA: the caller keeps the same id across retries,
+ * so a repeated send after an uncertain network response never makes a second note.
+ * Resolves only with the row read back from the database.
+ */
+export async function createNoteOnce(
+  id: string,
+  draft: Pick<NoteDraft, "title" | "content" | "kind">,
+): Promise<{ id: string; title: string; content: string; kind: string }> {
+  const cols = "id,title,content,kind";
+  const insert = await table()
+    .insert({
+      id,
+      title: draft.title.trim(),
+      content: draft.content,
+      kind: draft.kind,
+      due_date: null,
+      completed: false,
+      archived: false,
+    })
+    .select(cols)
+    .single();
+  if (!insert.error && insert.data?.id === id) return insert.data;
+  const { data } = await table().select(cols).eq("id", id).maybeSingle();
+  if (data?.id === id) return data;
+  throw new Error("No se pudo confirmar que la nota quedó guardada.");
+}

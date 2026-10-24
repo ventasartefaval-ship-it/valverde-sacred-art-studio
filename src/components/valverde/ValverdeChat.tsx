@@ -3,6 +3,8 @@ import { parseVoiceCommand, type CommandDraft } from "@/lib/valverde/voice-comma
 import { VoiceCommandReview } from "./VoiceCommandReview";
 import { CostDraftCard, type DraftState } from "./CostDraftCard";
 import { parseCostIntent } from "@/lib/valverde/cost-intent";
+import { parseNoteCommand } from "@/lib/valverde/note-command";
+import { createNoteOnce } from "@/lib/notes";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { SalesCommandDialog } from "./SalesCommandDialog";
 import {
@@ -139,10 +141,61 @@ export function ValverdeChat() {
   const loading = scope === "taller" ? store.loading : brain.loading;
   const error = scope === "taller" ? store.loadError : brain.error;
   const inFlight = useRef(false);
+  const pendingNote = useRef<{ text: string; id: string } | null>(null);
   const [querying, setQuerying] = useState(false);
   async function send(question: string) {
     if (!question.trim() || inFlight.current || loading) return;
     if (command) return;
+    const noteCommand = parseNoteCommand(question);
+    if (noteCommand) {
+      inFlight.current = true;
+      setQuerying(true);
+      const reply = (text: string) =>
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: crypto.randomUUID(),
+            question,
+            answer: { kind: noteCommand.kind === "note" ? "records" : "missing", sources: [], text },
+            scope: "taller",
+            at: new Date().toLocaleString("es-EC"),
+          },
+        ]);
+      if (noteCommand.kind === "missing") {
+        reply(
+          `¿Qué desea guardar en ${noteCommand.noteKind === "Pendiente" ? "el pendiente" : "la nota"}? Escriba o dicte el contenido después de los dos puntos. No se creó ninguna nota.`,
+        );
+        setInput("");
+      } else {
+        // Same text resent after an uncertain failure reuses the id: no duplicates.
+        const id =
+          pendingNote.current?.text === question
+            ? pendingNote.current.id
+            : crypto.randomUUID();
+        pendingNote.current = { text: question, id };
+        try {
+          const saved = await createNoteOnce(id, {
+            title: noteCommand.title,
+            content: noteCommand.content,
+            kind: noteCommand.noteKind,
+          });
+          pendingNote.current = null;
+          reply(
+            `${saved.kind} guardada en Notas y pendientes (/notas).\n\nTítulo: ${saved.title}\n\n${saved.content}`,
+          );
+          setInput("");
+        } catch {
+          // Keep the text in the box; never claim it was saved, never auto-retry.
+          setInput(question);
+          reply(
+            "No se pudo confirmar que la nota quedó guardada. Su texto sigue en el cuadro; revise la conexión y pulse Enviar de nuevo. Puede comprobarlo en Notas y pendientes (/notas).",
+          );
+        }
+      }
+      inFlight.current = false;
+      setQuerying(false);
+      return;
+    }
     if (isProjectCommand(question)) {
       sessionStorage.setItem(PROJECT_VOICE_DRAFT, question);
       window.location.assign("/proyectos?voz=1");

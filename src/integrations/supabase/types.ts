@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.17"
   }
   public: {
     Tables: {
@@ -180,6 +180,60 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      commercial_campaign_attempts: {
+        Row: {
+          campaign_key: string
+          created_at: string
+          owner_user_id: string
+          payload: Json
+          region: string
+          state: string
+          updated_at: string
+        }
+        Insert: {
+          campaign_key: string
+          created_at?: string
+          owner_user_id: string
+          payload: Json
+          region: string
+          state: string
+          updated_at?: string
+        }
+        Update: {
+          campaign_key?: string
+          created_at?: string
+          owner_user_id?: string
+          payload?: Json
+          region?: string
+          state?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      commercial_mail_runtime_state: {
+        Row: {
+          entry_key: string
+          expires_at: string
+          kind: string
+          owner_user_id: string
+          payload: Json
+        }
+        Insert: {
+          entry_key: string
+          expires_at: string
+          kind: string
+          owner_user_id: string
+          payload: Json
+        }
+        Update: {
+          entry_key?: string
+          expires_at?: string
+          kind?: string
+          owner_user_id?: string
+          payload?: Json
+        }
+        Relationships: []
       }
       commercial_places: {
         Row: {
@@ -1139,6 +1193,75 @@ export type Database = {
           unit?: string
           unit_cost?: number
           updated_at?: string
+        }
+        Relationships: []
+      }
+      meta_agent_budget_requests: {
+        Row: {
+          consumed_bound_microusd: number | null
+          owner_user_id: string
+          request_id: string
+          reserved_microusd: number
+          usage_month: string
+        }
+        Insert: {
+          consumed_bound_microusd?: number | null
+          owner_user_id: string
+          request_id: string
+          reserved_microusd: number
+          usage_month: string
+        }
+        Update: {
+          consumed_bound_microusd?: number | null
+          owner_user_id?: string
+          request_id?: string
+          reserved_microusd?: number
+          usage_month?: string
+        }
+        Relationships: []
+      }
+      meta_agent_monthly_usage: {
+        Row: {
+          owner_user_id: string
+          requests: number
+          reserved_microusd: number
+          usage_month: string
+        }
+        Insert: {
+          owner_user_id: string
+          requests?: number
+          reserved_microusd?: number
+          usage_month: string
+        }
+        Update: {
+          owner_user_id?: string
+          requests?: number
+          reserved_microusd?: number
+          usage_month?: string
+        }
+        Relationships: []
+      }
+      meta_private_runtime: {
+        Row: {
+          entry_key: string
+          expires_at: string
+          kind: string
+          owner_user_id: string
+          payload: Json
+        }
+        Insert: {
+          entry_key: string
+          expires_at: string
+          kind: string
+          owner_user_id: string
+          payload: Json
+        }
+        Update: {
+          entry_key?: string
+          expires_at?: string
+          kind?: string
+          owner_user_id?: string
+          payload?: Json
         }
         Relationships: []
       }
@@ -2212,6 +2335,33 @@ export type Database = {
         }
         Relationships: []
       }
+      voice_command_receipts: {
+        Row: {
+          created_at: string
+          fingerprint: string
+          owner_user_id: string
+          payload: Json
+          request_id: string
+          result_id: string
+        }
+        Insert: {
+          created_at?: string
+          fingerprint: string
+          owner_user_id: string
+          payload: Json
+          request_id: string
+          result_id: string
+        }
+        Update: {
+          created_at?: string
+          fingerprint?: string
+          owner_user_id?: string
+          payload?: Json
+          request_id?: string
+          result_id?: string
+        }
+        Relationships: []
+      }
       work_notes: {
         Row: {
           archived: boolean
@@ -2316,6 +2466,19 @@ export type Database = {
         }
         Returns: undefined
       }
+      commercial_mail_runtime: {
+        Args: {
+          p_key?: string
+          p_operation: string
+          p_owner?: string
+          p_payload?: Json
+        }
+        Returns: Json
+      }
+      confirm_voice_command: {
+        Args: { p_confirmed?: boolean; p_payload: Json; p_request: string }
+        Returns: string
+      }
       convert_quote_to_project: {
         Args: { p_expected_quote: Json; p_project: Json; p_steps: Json }
         Returns: string
@@ -2340,6 +2503,40 @@ export type Database = {
           p_state: string
         }
         Returns: undefined
+      }
+      meta_agent_reserve_budget: {
+        Args: {
+          p_amount_microusd: number
+          p_limit_microusd: number
+          p_owner: string
+        }
+        Returns: boolean
+      }
+      meta_agent_reserve_request: {
+        Args: {
+          p_amount_microusd: number
+          p_limit_microusd: number
+          p_owner: string
+          p_request: string
+        }
+        Returns: boolean
+      }
+      meta_agent_settle_request: {
+        Args: {
+          p_consumed_bound_microusd: number
+          p_owner: string
+          p_request: string
+        }
+        Returns: boolean
+      }
+      meta_private_runtime_rpc: {
+        Args: {
+          p_key?: string
+          p_operation: string
+          p_owner?: string
+          p_payload?: Json
+        }
+        Returns: Json
       }
       new_project_sketch: {
         Args: { p_photo: string; p_project: string }
@@ -2388,6 +2585,8 @@ export type Database = {
         Args: { p_id: string; p_kind: string }
         Returns: string
       }
+      voice_command_status: { Args: never; Returns: boolean }
+      voice_normalize: { Args: { v: string }; Returns: string }
     }
     Enums: {
       [_ in never]: never
