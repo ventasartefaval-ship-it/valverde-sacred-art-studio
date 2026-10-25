@@ -61,7 +61,7 @@ export async function restoreNote(note: Note): Promise<void> {
   const { data, error } = await table()
     .update({ deleted_at: null })
     .eq("id", note.id)
-    .eq("updated_at", note.updated_at)
+    .eq("deleted_at", note.deleted_at)
     .not("deleted_at", "is", null)
     .select("id")
     .single();
