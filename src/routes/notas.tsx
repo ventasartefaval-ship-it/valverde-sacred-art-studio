@@ -6,8 +6,26 @@ import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useStore } from "@/lib/store";
-import { blankNote, loadNotes, saveNote, type Note, type NoteDraft } from "@/lib/notes";
+import {
+  blankNote,
+  loadNotes,
+  moveNoteToTrash,
+  restoreNote,
+  saveNote,
+  type Note,
+  type NoteDraft,
+} from "@/lib/notes";
 export const Route = createFileRoute("/notas")({
   head: () => ({ meta: [{ title: "Notas y pendientes · Valverde Sacrum Manager" }] }),
   component: Page,
@@ -26,20 +44,21 @@ function Workspace() {
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [search, setSearch] = useState(""),
-    [filter, setFilter] = useState("Activas");
+    [filter, setFilter] = useState("Activas"),
+    [deleteCandidate, setDeleteCandidate] = useState<Note | null>(null);
   const [draft, setDraft] = useState<NoteDraft | null>(null),
     [previous, setPrevious] = useState<Note>();
   const reload = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      setNotes(await loadNotes());
+      setNotes(await loadNotes(filter === "Papelera"));
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [filter]);
   useEffect(() => {
     void reload();
   }, [reload]);
@@ -56,13 +75,40 @@ function Workspace() {
       setBusy(false);
     }
   }
+  async function trashNote() {
+    if (!deleteCandidate) return;
+    setBusy(true);
+    try {
+      await moveNoteToTrash(deleteCandidate);
+      setDeleteCandidate(null);
+      toast.success("Nota movida a la papelera. Puedes restaurarla si fue un error.");
+      await reload();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function recoverNote(note: Note) {
+    setBusy(true);
+    try {
+      await restoreNote(note);
+      toast.success("Nota restaurada");
+      await reload();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   function submit(e: FormEvent) {
     e.preventDefault();
     if (draft) void persist(draft, previous);
   }
   const filtered = notes.filter(
     (n) =>
-      (filter === "Archivadas" ? n.archived : !n.archived) &&
+      (filter === "Papelera" ||
+        (filter === "Archivadas" ? n.archived : !n.archived)) &&
       (filter !== "Pendientes" || (n.kind === "Pendiente" && !n.completed)) &&
       (filter !== "Completadas" || (n.kind === "Pendiente" && n.completed)) &&
       (filter !== "Notas" || n.kind === "Nota") &&
@@ -71,22 +117,25 @@ function Workspace() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap gap-2">
-        <Button
-          disabled={busy}
-          onClick={() => {
-            setPrevious(undefined);
-            setDraft(blankNote());
-          }}
-        >
-          Nueva nota o pendiente
-        </Button>
+        {filter !== "Papelera" && (
+          <Button
+            disabled={busy}
+            onClick={() => {
+              setPrevious(undefined);
+              setDraft(blankNote());
+            }}
+          >
+            Nueva nota o pendiente
+          </Button>
+        )}
         <Button variant="outline" disabled={busy || loading} onClick={() => void reload()}>
           Actualizar
         </Button>
       </div>
       <p className="text-sm text-muted-foreground">
         Las notas se guardan en tu cuenta y puedes consultarlas desde el celular. Las fechas
-        organizan los pendientes; no envían notificaciones.
+        organizan los pendientes; no envían notificaciones. Al eliminar, la nota va a la papelera
+        y puedes restaurarla.
       </p>
       <div className="flex flex-wrap gap-3">
         <Input
@@ -102,11 +151,16 @@ function Workspace() {
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         >
-          {["Activas", "Notas", "Pendientes", "Completadas", "Archivadas"].map((v) => (
+          {["Activas", "Notas", "Pendientes", "Completadas", "Archivadas", "Papelera"].map((v) => (
             <option key={v}>{v}</option>
           ))}
         </select>
       </div>
+      {filter === "Papelera" && (
+        <p className="text-sm text-muted-foreground">
+          Las notas aquí no se han borrado definitivamente. Usa «Restaurar» para recuperarlas.
+        </p>
+      )}
       {error ? (
         <p role="alert" className="text-destructive">
           {error}
@@ -115,11 +169,13 @@ function Workspace() {
         <p>Cargando notas…</p>
       ) : !filtered.length ? (
         <p className="rounded border p-8 text-muted-foreground">
-          No hay notas en esta vista. Puedes crear un apunte o un pendiente.
+          {filter === "Papelera"
+            ? "La papelera está vacía."
+            : "No hay notas en esta vista. Puedes crear un apunte o un pendiente."}
         </p>
       ) : (
         <RecordTable
-          label="Notas y pendientes"
+          label={filter === "Papelera" ? "Papelera de notas" : "Notas y pendientes"}
           rows={filtered}
           rowKey={(n) => n.id}
           columns={[
@@ -128,13 +184,15 @@ function Workspace() {
             {
               title: "Estado",
               value: (n) =>
-                n.archived
-                  ? "Archivada"
-                  : n.completed
-                    ? "Completado"
-                    : n.kind === "Pendiente"
-                      ? "Pendiente"
-                      : "Activa",
+                filter === "Papelera"
+                  ? "En papelera"
+                  : n.archived
+                    ? "Archivada"
+                    : n.completed
+                      ? "Completado"
+                      : n.kind === "Pendiente"
+                        ? "Pendiente"
+                        : "Activa",
             },
             { title: "Fecha prevista", value: (n) => n.due_date || "Sin fecha" },
           ]}
@@ -145,6 +203,7 @@ function Workspace() {
                   {n.kind}
                   {n.completed ? " · Completado" : ""}
                   {n.archived ? " · Archivada" : ""}
+                  {filter === "Papelera" ? " · En papelera" : ""}
                 </span>
                 <span className="text-xs text-muted-foreground">
                   {new Date(n.updated_at).toLocaleDateString("es-EC")}
@@ -162,40 +221,89 @@ function Workspace() {
                 </p>
               )}
               <div className="flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => {
-                    setPrevious(n);
-                    setDraft(n);
-                  }}
-                >
-                  Editar
-                </Button>
-                {n.kind === "Pendiente" && !n.archived && (
+                {filter === "Papelera" ? (
                   <Button
                     size="sm"
                     variant="outline"
                     disabled={busy}
-                    onClick={() => void persist({ ...n, completed: !n.completed }, n)}
+                    onClick={() => void recoverNote(n)}
                   >
-                    {n.completed ? "Reabrir pendiente" : "Marcar completado"}
+                    Restaurar
                   </Button>
+                ) : (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => {
+                        setPrevious(n);
+                        setDraft(n);
+                      }}
+                    >
+                      Editar
+                    </Button>
+                    {n.kind === "Pendiente" && !n.archived && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => void persist({ ...n, completed: !n.completed }, n)}
+                      >
+                        {n.completed ? "Reabrir pendiente" : "Marcar completado"}
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() => void persist({ ...n, archived: !n.archived }, n)}
+                    >
+                      {n.archived ? "Restaurar archivo" : "Archivar"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      disabled={busy}
+                      onClick={() => setDeleteCandidate(n)}
+                    >
+                      Eliminar
+                    </Button>
+                  </>
                 )}
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => void persist({ ...n, archived: !n.archived }, n)}
-                >
-                  {n.archived ? "Restaurar" : "Archivar"}
-                </Button>
               </div>
             </article>
           )}
         />
       )}
+      <AlertDialog
+        open={!!deleteCandidate}
+        onOpenChange={(open) => {
+          if (!open && !busy) setDeleteCandidate(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Mover esta nota a la papelera?</AlertDialogTitle>
+            <AlertDialogDescription>
+              «{deleteCandidate?.title}» dejará de aparecer en tus notas activas, pero no se
+              borrará definitivamente. Podrás recuperarla desde la papelera.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={busy}
+              onClick={(event) => {
+                event.preventDefault();
+                void trashNote();
+              }}
+            >
+              {busy ? "Moviendo…" : "Mover a la papelera"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <Dialog
         open={!!draft}
         onOpenChange={(open) => {
