@@ -14,7 +14,8 @@ const COMMAND = new RegExp(
 export function parseNoteCommand(text: string): NoteCommand | null {
   const match = text.match(COMMAND);
   if (!match) return null;
-  const target = match[1]!.toLowerCase();
+  const target = match[1]?.toLowerCase();
+  if (!target) return null;
   const noteKind = /pendiente/.test(target) && !/\bnotas\b/.test(target) ? "Pendiente" : "Nota";
   // Content is kept literally (names, phones, figures, line breaks and lists).
   // Only strip an inline separator and one line break. A following list bullet

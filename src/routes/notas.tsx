@@ -28,7 +28,14 @@ import {
   type NoteDraft,
 } from "@/lib/notes";
 export const Route = createFileRoute("/notas")({
-  head: () => ({ meta: [{ title: "Notas y pendientes · Valverde Sacrum Manager" }] }),
+  head: () => ({ meta: [
+    { title: "Notas y pendientes · Valverde Sacrum Manager" },
+    { name: "description", content: "Apuntes y pendientes privados del taller, con fotos, documentos y papelera recuperable." },
+    { property: "og:title", content: "Notas y pendientes · Valverde Sacrum Manager" },
+    { property: "og:description", content: "Páginas privadas de notas y tareas del taller Valverde." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: Page,
 });
 function Page() {
@@ -158,9 +165,10 @@ function Workspace() {
         <div className="space-y-3" aria-label="Páginas de notas">
           {filtered.map((n) => (
             <section key={n.id} className="min-w-0 overflow-hidden rounded-xl border bg-card">
-              <button
+              <Button
                 type="button"
-                className="flex w-full min-w-0 items-start justify-between gap-3 p-4 text-left hover:bg-muted/40"
+                variant="ghost"
+                className="flex h-auto w-full min-w-0 items-start justify-between gap-3 whitespace-normal p-4 text-left hover:bg-muted/40"
                 aria-label={`${openedNote === n.id ? "Cerrar" : "Abrir"} nota: ${n.title}`}
                 aria-expanded={openedNote === n.id}
                 onClick={() => setOpenedNote(openedNote === n.id ? null : n.id)}
@@ -171,6 +179,7 @@ function Workspace() {
                 />
                 <span className="min-w-0 flex-1">
                   <span className="block break-words font-medium">{n.title}</span>
+                  <span className="mt-1 line-clamp-2 break-words text-sm font-normal text-muted-foreground">{n.content}</span>
                   <span className="mt-1 block text-xs text-muted-foreground">
                     {n.kind} ·{" "}
                     {n.deleted_at
@@ -187,7 +196,7 @@ function Workspace() {
                   className={`mt-0.5 size-4 shrink-0 transition-transform ${openedNote === n.id ? "rotate-180" : ""}`}
                   aria-hidden="true"
                 />
-              </button>
+              </Button>
               {openedNote === n.id && (
                 <article className="space-y-4 border-t p-4 sm:p-5">
                   <div className="flex items-center justify-between gap-2">

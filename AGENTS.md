@@ -8,3 +8,5 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Keep note attachments in the dedicated private Storage bucket, with owner-scoped metadata and recoverable note trash; use the Storage API for bucket provisioning, never SQL bucket writes, to preserve private files and safe retries.

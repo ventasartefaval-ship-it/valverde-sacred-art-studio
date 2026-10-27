@@ -56,11 +56,13 @@ export function NoteAttachments({
     setError("");
     const failures: string[] = [];
     for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      if (!file) continue;
       if (active.current) setProgress(`Adjuntando ${i + 1} de ${files.length}…`);
       try {
-        await uploadNoteAttachment(noteId, files[i]!);
+        await uploadNoteAttachment(noteId, file);
       } catch (e) {
-        failures.push(`${files[i]!.name}: ${(e as Error).message}`);
+        failures.push(`${file.name}: ${(e as Error).message}`);
       }
     }
     if (active.current) {
@@ -171,8 +173,10 @@ export function NoteAttachments({
             className="flex min-w-0 flex-wrap items-center gap-3 rounded border p-3"
           >
             {file.url && (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                className="h-auto p-0"
                 aria-label={`Ampliar ${file.original_name}`}
                 onClick={() => setPhoto(file)}
               >
@@ -182,7 +186,7 @@ export function NoteAttachments({
                   alt={file.original_name}
                   loading="lazy"
                 />
-              </button>
+              </Button>
             )}
             <div className="min-w-0 flex-1 basis-36">
               <p className="break-all text-sm font-medium">{file.original_name}</p>

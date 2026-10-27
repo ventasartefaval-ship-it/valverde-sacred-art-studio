@@ -34,6 +34,8 @@ test('migración de papelera y políticas de propietario con datos ficticios', {
       GRANT USAGE ON SCHEMA storage TO authenticated;
       GRANT SELECT,INSERT ON storage.objects TO authenticated;
       INSERT INTO storage.buckets(id,name,public) VALUES('work-photos','Fotos anteriores',false);
+      -- Mirrors the Storage API provisioning step; bucket writes are not application migrations.
+      INSERT INTO storage.buckets(id,name,public,file_size_limit) VALUES('work-note-attachments','work-note-attachments',false,20971520);
     `);
     await t.test('los adjuntos usan un bucket privado y la migración se puede repetir',async()=>{
       const sql=readFileSync('drizzle/migrations/0034_note_attachments.sql','utf8');
