@@ -23,6 +23,13 @@ export async function loadNotes(): Promise<Note[]> {
   const { data, error } = await table()
     .select("id,title,content,kind,due_date,completed,archived,updated_at,deleted_at")
     .order("updated_at", { ascending: false });
+  // Keep existing notes usable during the additive migration rollout.
+  if (error?.code === "42703" || error?.code === "PGRST204") {
+    const legacy = await table()
+      .select("id,title,content,kind,due_date,completed,archived,updated_at")
+      .order("updated_at", { ascending: false });
+    if (!legacy.error) return legacy.data.map((note: Note) => ({ ...note, deleted_at: null }));
+  }
   if (error) throw new Error("No se pudieron cargar las notas. Intente actualizar.");
   return data;
 }
@@ -103,6 +110,8 @@ export async function setNoteTrashed(note: Note, trashed: boolean): Promise<void
     .select("id,deleted_at")
     .single();
   if (error || data?.id !== note.id || Boolean(data.deleted_at) !== trashed) {
+    if (error?.code === "42703" || error?.code === "PGRST204")
+      throw new Error("La papelera aún no está disponible. Falta aplicar la actualización de notas; no se eliminó nada.");
     throw new Error(
       "No se pudo confirmar el cambio. Actualiza las notas antes de volver a intentar.",
     );

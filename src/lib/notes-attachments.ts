@@ -6,7 +6,11 @@ const bucket = () => supabase.storage.from("work-note-attachments");
 const columns = "id,note_id,path,original_name,mime_type,size_bytes,content_hash,created_at";
 export async function loadNoteAttachments(noteId: string): Promise<NoteAttachment[]> {
   const { data, error } = await table().select(columns).eq("note_id", noteId).order("created_at");
-  if (error) throw new Error("No se pudieron cargar los adjuntos. Actualiza e intenta de nuevo.");
+  if (error) throw new Error(
+    error.code === "42P01" || error.code === "PGRST205"
+      ? "Los adjuntos aún no están disponibles. Falta aplicar la actualización privada de notas."
+      : "No se pudieron cargar los adjuntos. Actualiza e intenta de nuevo.",
+  );
   const rows = data as NoteAttachment[];
   const images = rows.filter((r) => r.mime_type.startsWith("image/"));
   if (!images.length) return rows;

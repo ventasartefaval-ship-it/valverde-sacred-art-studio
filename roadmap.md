@@ -1,8 +1,8 @@
 # Roadmap
 
-- [ ] Incorporar el parche de notas, adjuntos privados y papelera preservando el trabajo actual
-- [ ] Verificar y aplicar únicamente los cambios de esquema de notas necesarios
-- [ ] Ejecutar pruebas aisladas y comprobar la interfaz en escritorio y celular sin escribir datos reales
+- [x] Incorporar el parche de notas, adjuntos privados y papelera preservando el trabajo actual
+- [ ] Aplicar 0033/0034: bloqueado por historial antiguo que intenta recrear valverde_knowledge; resolver sin modificar módulos ajenos
+- [x] Ejecutar 28 pruebas aisladas y comprobar la interfaz en escritorio y celular sin escribir datos reales
 
 - [x] Acceso real (registro / inicio de sesión) en lugar del ingreso demo
 - [ ] Prueba de guardado real: crear, recargar, editar y borrar un cliente ficticio
