@@ -5,6 +5,11 @@ import { CostDraftCard, type DraftState } from "./CostDraftCard";
 import { parseCostIntent } from "@/lib/valverde/cost-intent";
 import { parseNoteCommand } from "@/lib/valverde/note-command";
 import { createNoteOnce } from "@/lib/notes";
+import {
+  forgetPendingNote,
+  pendingNoteText,
+  rememberPendingNote,
+} from "@/lib/valverde/pending-note";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { SalesCommandDialog } from "./SalesCommandDialog";
 import {
@@ -46,7 +51,7 @@ import { expandFinancialFollowup, isFinancialFollowup } from "@/lib/valverde/fin
 import type { StoreData } from "@/lib/supabase-repo";
 import { EvidenceResult } from "@/components/valverde/EvidenceResult";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowUp, Plus, SlidersHorizontal, Sparkles } from "lucide-react";
 
 import {
@@ -141,22 +146,43 @@ export function ValverdeChat() {
   const loading = scope === "taller" ? store.loading : brain.loading;
   const error = scope === "taller" ? store.loadError : brain.error;
   const inFlight = useRef(false);
-  const pendingNote = useRef<{ text: string; id: string } | null>(null);
   const [querying, setQuerying] = useState(false);
+  const [savingNote, setSavingNote] = useState(false);
+  useEffect(() => {
+    let active = true;
+    if (store.authed)
+      void supabase.auth
+        .getUser()
+        .then(({ data }) => {
+          if (!active || !data.user) return;
+          try {
+            const pending = pendingNoteText(sessionStorage, data.user.id);
+            if (pending) setInput((current) => current || pending);
+          } catch {
+            // Failed recovery must not start a write or erase the user's current text.
+          }
+        })
+        .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [store.authed, store.userEmail]);
   async function send(question: string) {
-    if (!question.trim() || inFlight.current || loading) return;
+    if (!question.trim() || inFlight.current) return;
     if (command) return;
     const noteCommand = parseNoteCommand(question);
     if (noteCommand) {
       inFlight.current = true;
       setQuerying(true);
-      const reply = (text: string) =>
+      setSavingNote(true);
+      const reply = (text: string, savedId?: string) =>
         setMessages((prev) => [
           ...prev,
           {
             id: crypto.randomUUID(),
             question,
-            answer: { kind: noteCommand.kind === "note" ? "records" : "missing", sources: [], text },
+            answer: { kind: savedId ? "records" : "missing", sources: [], text },
+            ...(savedId ? { noteId: savedId } : {}),
             scope: "taller",
             at: new Date().toLocaleString("es-EC"),
           },
@@ -167,35 +193,40 @@ export function ValverdeChat() {
         );
         setInput("");
       } else {
-        // Same text resent after an uncertain failure reuses the id: no duplicates.
-        const id =
-          pendingNote.current?.text === question
-            ? pendingNote.current.id
-            : crypto.randomUUID();
-        pendingNote.current = { text: question, id };
         try {
-          const saved = await createNoteOnce(id, {
+          const { data, error: authError } = await supabase.auth.getUser();
+          if (authError || !data.user) throw new Error("Sesión no disponible");
+          const draft = {
             title: noteCommand.title,
             content: noteCommand.content,
             kind: noteCommand.noteKind,
-          });
-          pendingNote.current = null;
+          };
+          const pending = rememberPendingNote(sessionStorage, data.user.id, question, draft);
+          const saved = await createNoteOnce(pending.id, draft, data.user.id);
+          try {
+            forgetPendingNote(sessionStorage, data.user.id, pending.id);
+          } catch {
+            // Keeping a receipt after a storage failure is safer than creating another id.
+          }
           reply(
-            `${saved.kind} guardada en Notas y pendientes (/notas).\n\nTítulo: ${saved.title}\n\n${saved.content}`,
+            `${saved.kind} guardada en Notas y pendientes.\n\nTítulo: ${saved.title}\n\n${saved.content}`,
+            saved.id,
           );
           setInput("");
         } catch {
           // Keep the text in the box; never claim it was saved, never auto-retry.
           setInput(question);
           reply(
-            "No se pudo confirmar que la nota quedó guardada. Su texto sigue en el cuadro; revise la conexión y pulse Enviar de nuevo. Puede comprobarlo en Notas y pendientes (/notas).",
+            "No se pudo confirmar que la nota quedó guardada. Tu texto sigue en el cuadro. Revisa la sesión y la conexión, y comprueba Notas y pendientes antes de reenviar. No se hizo ningún reintento automático.",
           );
         }
       }
       inFlight.current = false;
       setQuerying(false);
+      setSavingNote(false);
       return;
     }
+    if (loading || error) return;
     if (isProjectCommand(question)) {
       sessionStorage.setItem(PROJECT_VOICE_DRAFT, question);
       window.location.assign("/proyectos?voz=1");
@@ -632,6 +663,11 @@ export function ValverdeChat() {
             </p>
             <ul className="mt-2 list-disc space-y-2 pl-5 text-sm">
               <li>
+                Notas: «Registra en notas y pendientes: comprar pan de oro». Para una tarea:
+                «Registra un pendiente: revisar el molde». Dicta, revisa el texto y pulsa Enviar
+                para guardarlo. Estas órdenes no consumen saldo de IA ni registran pagos.
+              </li>
+              <li>
                 Consulta: Resumen de proyectos; Cuentas por pagar; Comisiones pendientes; Busca la
                 cotizacion.
               </li>
@@ -781,6 +817,14 @@ export function ValverdeChat() {
               <p className="whitespace-pre-line text-sm leading-7" role="status">
                 {m.answer.text}
               </p>
+              {m.noteId && (
+                <a
+                  className="inline-flex rounded-md border px-3 py-2 text-sm underline underline-offset-4"
+                  href="/notas"
+                >
+                  Abrir Notas y pendientes
+                </a>
+              )}
               {m.documents?.map((d) => (
                 <section key={d.id} className="rounded-md border p-3 space-y-2">
                   <p className="font-medium">{d.title}</p>
@@ -857,7 +901,7 @@ export function ValverdeChat() {
           ))}
           {querying && (
             <p role="status" className="animate-pulse text-sm text-muted-foreground">
-              Consultando tus registros…
+              {savingNote ? "Guardando tu nota…" : "Consultando tus registros…"}
             </p>
           )}
         </ConversationContent>
@@ -899,7 +943,9 @@ export function ValverdeChat() {
             <Button
               type="submit"
               aria-label="Enviar mensaje a Valverde IA"
-              disabled={!input.trim() || loading || !!error || querying}
+              disabled={
+                !input.trim() || querying || (!parseNoteCommand(input) && (loading || !!error))
+              }
               className="size-10 rounded-full bg-foreground p-0 text-background hover:bg-foreground/80"
             >
               <ArrowUp size={20} />
@@ -907,7 +953,8 @@ export function ValverdeChat() {
           </div>
         </form>
         <p className="mt-2 text-center text-[10px] text-muted-foreground">
-          Revisa los datos. Los registros requieren tu confirmación.
+          Para guardar una nota, dicta «Registra una nota: …», revisa y pulsa Enviar. Los pagos y
+          demás registros requieren su confirmación.
         </p>
       </div>
     </div>
