@@ -7,7 +7,7 @@ export type NoteDraft = {
   completed: boolean;
   archived: boolean;
 };
-export type Note = NoteDraft & { id: string; updated_at: string };
+export type Note = NoteDraft & { id: string; updated_at: string; deleted_at: string | null };
 export const blankNote = (): NoteDraft => ({
   title: "",
   content: "",
@@ -21,13 +21,21 @@ export const blankNote = (): NoteDraft => ({
 const table = () => (supabase as any).from("work_notes");
 export async function loadNotes(): Promise<Note[]> {
   const { data, error } = await table()
-    .select("id,title,content,kind,due_date,completed,archived,updated_at")
+    .select("id,title,content,kind,due_date,completed,archived,updated_at,deleted_at")
     .order("updated_at", { ascending: false });
+  // Keep existing notes usable during the additive migration rollout.
+  if (error?.code === "42703" || error?.code === "PGRST204") {
+    const legacy = await table()
+      .select("id,title,content,kind,due_date,completed,archived,updated_at")
+      .order("updated_at", { ascending: false });
+    if (!legacy.error) return legacy.data.map((note: Note) => ({ ...note, deleted_at: null }));
+  }
   if (error) throw new Error("No se pudieron cargar las notas. Intente actualizar.");
   return data;
 }
 export async function saveNote(draft: NoteDraft, previous?: Note): Promise<void> {
   if (!draft.title.trim()) throw new Error("Escriba un título.");
+  if (previous?.deleted_at) throw new Error("Restaura la nota de la papelera antes de editarla.");
   const value = {
     title: draft.title.trim(),
     content: draft.content,
@@ -53,22 +61,59 @@ export async function saveNote(draft: NoteDraft, previous?: Note): Promise<void>
 export async function createNoteOnce(
   id: string,
   draft: Pick<NoteDraft, "title" | "content" | "kind">,
+  ownerUserId?: string,
 ): Promise<{ id: string; title: string; content: string; kind: string }> {
+  const title = draft.title.trim();
+  if (!title || !draft.content.trim()) throw new Error("Indique el contenido de la nota.");
   const cols = "id,title,content,kind";
-  const insert = await table()
-    .insert({
-      id,
-      title: draft.title.trim(),
-      content: draft.content,
-      kind: draft.kind,
-      due_date: null,
-      completed: false,
-      archived: false,
-    })
-    .select(cols)
-    .single();
-  if (!insert.error && insert.data?.id === id) return insert.data;
-  const { data } = await table().select(cols).eq("id", id).maybeSingle();
-  if (data?.id === id) return data;
+  const matches = (
+    row: { id?: unknown; title?: unknown; content?: unknown; kind?: unknown } | null,
+  ) =>
+    row?.id === id &&
+    row.title === title &&
+    row.content === draft.content &&
+    row.kind === draft.kind;
+  try {
+    const { data, error } = await table()
+      .insert({
+        id,
+        title,
+        content: draft.content,
+        kind: draft.kind,
+        due_date: null,
+        completed: false,
+        archived: false,
+        ...(ownerUserId ? { owner_user_id: ownerUserId } : {}),
+      })
+      .select(cols)
+      .single();
+    if (!error && matches(data)) return data;
+  } catch {
+    // The server may have committed before the network response was lost.
+    // Read this exact request back; never create a second identifier here.
+  }
+  try {
+    const { data, error } = await table().select(cols).eq("id", id).maybeSingle();
+    if (!error && matches(data)) return data;
+  } catch {
+    // An unavailable verification is not evidence of a successful save.
+  }
   throw new Error("No se pudo confirmar que la nota quedó guardada.");
+}
+
+/** Moving to trash and restoring never remove the row or touch other fields. */
+export async function setNoteTrashed(note: Note, trashed: boolean): Promise<void> {
+  const { data, error } = await table()
+    .update({ deleted_at: trashed ? new Date().toISOString() : null })
+    .eq("id", note.id)
+    .eq("updated_at", note.updated_at)
+    .select("id,deleted_at")
+    .single();
+  if (error || data?.id !== note.id || Boolean(data.deleted_at) !== trashed) {
+    if (error?.code === "42703" || error?.code === "PGRST204")
+      throw new Error("La papelera aún no está disponible. Falta aplicar la actualización de notas; no se eliminó nada.");
+    throw new Error(
+      "No se pudo confirmar el cambio. Actualiza las notas antes de volver a intentar.",
+    );
+  }
 }

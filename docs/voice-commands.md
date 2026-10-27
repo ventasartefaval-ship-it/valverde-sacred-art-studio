@@ -52,3 +52,22 @@ Metas: reconoce Mi meta de ventas es $5000 para octubre de 2026 y Establece la m
 ## Notas y pendientes desde Valverde IA
 
 Órdenes reconocidas al inicio del mensaje: «registra en notas y pendientes: …», «registra/guarda una nota: …», «registra un pendiente: …». El dictado solo llena el cuadro de texto; nada se guarda hasta pulsar Enviar, y enviar la orden autoriza ese guardado. «En notas y pendientes» crea una Nota; solo «un pendiente» crea Pendiente. El contenido se conserva literal (nombres, teléfonos, cifras, saltos de línea, listas) y el título es la primera línea abreviada. No se asignan fechas ni recordatorios. Se reconoce antes que pagos, clientes, ventas, proyectos, costos y préstamos: «Registra en notas y pendientes: pagar 40 dólares a Marco» crea solo un apunte. Sin contenido se pide el dato y no se crea nada. El éxito se muestra solo tras leer la nota guardada, con enlace a /notas; si falla, el texto queda en el cuadro, no se reintenta solo y al reenviarlo se reutiliza el mismo identificador para no duplicar. Es local: no llama a OpenAI ni consume la reserva mensual de IA.
+
+
+## Notas: dictado, adjuntos y papelera — preparado el 26 de octubre de 2026
+
+Esta ampliación está validada en una copia local, sin publicar. En Valverde IA, dictar «Registra en notas y pendientes: …» o «Registra un pendiente: …», revisar y pulsar Enviar guarda una nota real; no llama a OpenAI. Se conservan listas y cifras, y los reintentos inciertos mantienen su identificador por cuenta en esta pestaña aunque se navegue. No registra un pago cuando ese texto forma parte de una nota.
+
+En Notas y pendientes también se puede crear o editar una nota usando Hablar. El audio se convierte en texto; no se guarda una grabación. El dictado del teclado sigue siendo alternativa cuando el navegador no ofrece reconocimiento. Guardar confirma el contenido.
+
+Después de guardar, abrir la página de la nota permite adjuntar fotos o archivos privados de hasta 20 MB: JPEG, PNG, WebP, HEIC/HEIF compatible con el dispositivo, PDF, Word, Excel, TXT y CSV. Las imágenes reutilizan la preparación existente para optimizar y eliminar metadatos EXIF/GPS. Los documentos se descargan con enlaces temporales y no se envían a IA. La huella del archivo evita duplicados. No hay eliminación física de adjuntos.
+
+Eliminar nota requiere confirmación y la mueve a Papelera. Restaurar conserva el texto, estado, fechas y adjuntos. Archivar conserva su función independiente. No hay purga ni borrado automático. Las notas se muestran como páginas desplegables para evitar tablas recortadas en el celular.
+
+### Incorporación en el proyecto remoto — 27 de octubre de 2026
+
+Código incorporado conservando el estado remoto; no se aplicó el cambio de dependencias del parche, ni se alteró el almacenamiento generado de autenticación. Se prepararon 0033 y 0034; 0034 usa el bucket privado creado mediante Storage API (20 MB), no SQL sobre buckets. Las políticas existentes de notas conservan lectura propia incluso en papelera.
+
+Bloqueo real: el aplicador intenta ejecutar primero 0002_valverde_knowledge, pero esa tabla ya existe. La operación se revirtió: deleted_at y work_note_attachments NO existen todavía. No se comentaron migraciones antiguas ni se cambió el diario para preservar trabajo ajeno. El bucket privado existe sin archivos. Las cuatro notas existentes se conservaron. La lectura mantiene compatibilidad con el esquema anterior; papelera y adjuntos informan que requieren la actualización. Debe resolverse el historial antes de aplicar 0033/0034 y publicar.
+
+Validación: 29 pruebas aprobadas, sin omitidas, incluyendo PostgreSQL PGlite aislado, RLS entre cuentas, papelera, adjuntos persistentes y compatibilidad de lectura durante la actualización. Compilación automática: build OK. No se ejecutó una compilación/typecheck manual adicional porque la plataforma los administra. Interfaz comprobada en 1280×1800 y 390×844 con sesión autenticada y respuestas ficticias interceptadas: página desplegable, editor, alternativa sin voz, cancelación de eliminación y filtro Papelera, sin escrituras reales ni desbordamiento horizontal. No se verificó guardado real de adjuntos/notas nuevas en producción; el esquema lo bloquea. Micrófono real/iPhone pendiente. Los documentos no se analizan como seguros frente a malware y no se envían a IA; una subida incierta puede retener un archivo sin metadatos para evitar borrar un adjunto confirmado.

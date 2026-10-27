@@ -5,9 +5,11 @@ import { Button } from "@/components/ui/button";
 export function VoiceInput({
   onText,
   disabled = false,
+  label = "Hablar con Valverde IA",
 }: {
   onText: (text: string) => void;
   disabled?: boolean;
+  label?: string;
 }) {
   const recognition = useRef<any>(null);
   const [listening, setListening] = useState(false);
@@ -61,7 +63,7 @@ export function VoiceInput({
         type="button"
         size="lg"
         disabled={disabled}
-        aria-label={listening ? "Detener dictado" : "Hablar con Valverde IA"}
+        aria-label={listening ? "Detener dictado" : label}
         aria-pressed={listening}
         onClick={toggle}
       >

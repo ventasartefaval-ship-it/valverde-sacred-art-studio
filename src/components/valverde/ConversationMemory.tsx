@@ -9,6 +9,7 @@ export interface Exchange {
   scope: "taller" | "cerebro";
   at: string;
   documents?: DocumentRecord[];
+  noteId?: string;
 }
 const Memory = createContext<{
   messages: Exchange[];
