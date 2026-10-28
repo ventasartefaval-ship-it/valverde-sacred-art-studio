@@ -2362,12 +2362,57 @@ export type Database = {
         }
         Relationships: []
       }
+      work_note_attachments: {
+        Row: {
+          content_hash: string
+          created_at: string
+          id: string
+          mime_type: string
+          note_id: string
+          original_name: string
+          owner_user_id: string
+          path: string
+          size_bytes: number
+        }
+        Insert: {
+          content_hash: string
+          created_at?: string
+          id?: string
+          mime_type: string
+          note_id: string
+          original_name: string
+          owner_user_id?: string
+          path: string
+          size_bytes: number
+        }
+        Update: {
+          content_hash?: string
+          created_at?: string
+          id?: string
+          mime_type?: string
+          note_id?: string
+          original_name?: string
+          owner_user_id?: string
+          path?: string
+          size_bytes?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "work_note_attachments_note_id_fkey"
+            columns: ["note_id"]
+            isOneToOne: false
+            referencedRelation: "work_notes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       work_notes: {
         Row: {
           archived: boolean
           completed: boolean
           content: string
           created_at: string
+          deleted_at: string | null
           due_date: string | null
           id: string
           kind: string
@@ -2380,6 +2425,7 @@ export type Database = {
           completed?: boolean
           content?: string
           created_at?: string
+          deleted_at?: string | null
           due_date?: string | null
           id?: string
           kind?: string
@@ -2392,6 +2438,7 @@ export type Database = {
           completed?: boolean
           content?: string
           created_at?: string
+          deleted_at?: string | null
           due_date?: string | null
           id?: string
           kind?: string
