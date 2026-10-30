@@ -5,8 +5,7 @@ type SessionStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 type PendingNote = { id: string; text: string; draft: Draft };
 
 const key = (owner: string) => `valverde:pending-notes:${owner}`;
-const same = (a: Draft, b: Draft) =>
-  a.title === b.title && a.content === b.content && a.kind === b.kind;
+const same = (a: Draft, b: Draft) => a.title === b.title && a.content === b.content && a.kind === b.kind;
 
 function read(store: SessionStore, owner: string): PendingNote[] {
   if (!owner) throw new Error("Inicia sesión para guardar la nota.");
@@ -22,12 +21,10 @@ function read(store: SessionStore, owner: string): PendingNote[] {
         typeof n.text !== "string" ||
         typeof n.draft?.title !== "string" ||
         typeof n.draft?.content !== "string" ||
-        !["Nota", "Pendiente"].includes(n.draft?.kind),
+        !["Nota", "Pendiente", "Lluvia de ideas"].includes(n.draft?.kind),
     )
   ) {
-    throw new Error(
-      "No se pudo recuperar el intento anterior. Revisa tus notas antes de reenviar.",
-    );
+    throw new Error("No se pudo recuperar el intento anterior. Revisa tus notas antes de reenviar.");
   }
   return entries;
 }
