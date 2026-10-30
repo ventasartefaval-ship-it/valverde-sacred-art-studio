@@ -4,6 +4,7 @@ import { TASK_PRIORITIES, TASK_STATUSES, type TaskPriority, type TaskStatus } fr
 /** Property names the chosen Notion database must contain. */
 export const NOTION_PROPS = {
   title: "Nombre",
+  kind: "Tipo",
   status: "Estado",
   priority: "Prioridad",
   due: "Fecha",
@@ -15,6 +16,7 @@ export const NOTION_PROPS = {
 
 /** Exactly what is shared with Notion. Never attachments, photos or signed URLs. */
 export type SyncFields = {
+  kind?: "Pendiente" | "Lluvia de ideas";
   title: string;
   content: string;
   status: TaskStatus;
@@ -26,7 +28,8 @@ export type SyncFields = {
 export type PulledFields = Pick<SyncFields, "title" | "content" | "status" | "priority" | "due_date">;
 
 export function syncHash(f: SyncFields): string {
-  return JSON.stringify([f.title, f.content, f.status, f.priority, f.due_date ?? "", f.project_name, f.client_name]);
+  const fields = [f.title, f.content, f.status, f.priority, f.due_date ?? "", f.project_name, f.client_name];
+  return JSON.stringify(f.kind === "Lluvia de ideas" ? [f.kind, ...fields] : fields);
 }
 
 export function richText(value: string) {
@@ -64,9 +67,10 @@ export function toNotionProperties(f: SyncFields, noteId: string, statusType: "s
   }
   const properties = {
     [NOTION_PROPS.title]: { title: richText(f.title) },
-    [NOTION_PROPS.status]: { [statusType]: { name: f.status } },
-    [NOTION_PROPS.priority]: { select: { name: f.priority } },
-    [NOTION_PROPS.due]: { date: f.due_date ? { start: f.due_date } : null },
+    [NOTION_PROPS.kind]: { select: { name: f.kind ?? "Pendiente" } },
+    [NOTION_PROPS.status]: { [statusType]: f.kind === "Lluvia de ideas" ? null : { name: f.status } },
+    [NOTION_PROPS.priority]: { select: f.kind === "Lluvia de ideas" ? null : { name: f.priority } },
+    [NOTION_PROPS.due]: { date: f.kind !== "Lluvia de ideas" && f.due_date ? { start: f.due_date } : null },
     [NOTION_PROPS.project]: { rich_text: richText(f.project_name) },
     [NOTION_PROPS.client]: { rich_text: richText(f.client_name) },
     [NOTION_PROPS.content]: { rich_text: richText(f.content) },
@@ -85,12 +89,21 @@ export function fromNotionPage(page: any) {
   const p = page?.properties ?? {};
   const statusName = p[NOTION_PROPS.status]?.select?.name ?? p[NOTION_PROPS.status]?.status?.name;
   const priorityName = p[NOTION_PROPS.priority]?.select?.name;
+  const kind = p[NOTION_PROPS.kind]?.select?.name ?? "Pendiente";
+  const idea = kind === "Lluvia de ideas";
   const warnings: string[] = [];
-  const status = (TASK_STATUSES as readonly string[]).includes(statusName) ? (statusName as TaskStatus) : null;
+  if (!["Pendiente", "Lluvia de ideas"].includes(kind)) warnings.push("Tipo desconocido en Notion.");
+  const status = idea
+    ? "Pendiente"
+    : (TASK_STATUSES as readonly string[]).includes(statusName)
+      ? (statusName as TaskStatus)
+      : null;
   if (!status) warnings.push(`Estado desconocido en Notion: «${statusName ?? "vacío"}»`);
-  const priority = (TASK_PRIORITIES as readonly string[]).includes(priorityName)
-    ? (priorityName as TaskPriority)
-    : null;
+  const priority = idea
+    ? "Media"
+    : (TASK_PRIORITIES as readonly string[]).includes(priorityName)
+      ? (priorityName as TaskPriority)
+      : null;
   if (!priority) warnings.push(`Prioridad desconocida en Notion: «${priorityName ?? "vacía"}»`);
   const start: unknown = p[NOTION_PROPS.due]?.date?.start;
   if (
@@ -99,11 +112,12 @@ export function fromNotionPage(page: any) {
   )
     warnings.push("La fecha de Notion incluye hora o rango. Usa una fecha simple antes de sincronizar.");
   return {
+    kind: kind as "Pendiente" | "Lluvia de ideas",
     title: plainText(p[NOTION_PROPS.title]?.title),
     content: plainText(p[NOTION_PROPS.content]?.rich_text),
     status,
     priority,
-    due_date: typeof start === "string" ? start.slice(0, 10) : null,
+    due_date: !idea && typeof start === "string" ? start.slice(0, 10) : null,
     valverdeId: plainText(p[NOTION_PROPS.valverdeId]?.rich_text),
     lastEdited: String(page?.last_edited_time ?? ""),
     url: String(page?.url ?? ""),
@@ -118,6 +132,7 @@ export function validateSchema(properties: Record<string, any> | undefined) {
   const props = properties ?? {};
   const need: [string, string[]][] = [
     [NOTION_PROPS.title, ["title"]],
+    [NOTION_PROPS.kind, ["select"]],
     [NOTION_PROPS.status, ["select", "status"]],
     [NOTION_PROPS.priority, ["select"]],
     [NOTION_PROPS.due, ["date"]],
