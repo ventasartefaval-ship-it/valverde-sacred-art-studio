@@ -70,11 +70,11 @@ export function NoteNotionSync({ note, reload }: { note: Note; reload: () => Pro
   }
   const safeUrl = url && /^https:\/\/(?:www\.|app\.)?notion\.(?:so|com)\//.test(url) ? url : null;
   return (
-    <section className="space-y-3 border-t pt-4" aria-label="Sincronizar tarea con Notion">
+    <section className="space-y-3 border-t pt-4" aria-label="Sincronizar apunte con Notion">
       <h3 className="text-sm font-medium">Notion</h3>
       <p className="text-xs text-muted-foreground">
-        Solo esta tarea: título, texto, estado, prioridad, fecha y nombres de proyecto y cliente. No se comparten fotos,
-        documentos ni enlaces privados.
+        Solo este apunte: título, texto, tipo y nombres de proyecto y cliente; en pendientes también estado, prioridad y
+        fecha. No se comparten fotos, documentos ni enlaces privados.
       </p>
       <p
         role={result?.state === "error" ? "alert" : "status"}
@@ -93,7 +93,7 @@ export function NoteNotionSync({ note, reload }: { note: Note; reload: () => Pro
       )}
       <div className="flex flex-wrap gap-2">
         <Button type="button" size="sm" variant="outline" disabled={!ready || busy} onClick={() => void run()}>
-          {busy ? "Consultando…" : "Sincronizar esta tarea"}
+          {busy ? "Consultando…" : note.kind === "Lluvia de ideas" ? "Enviar idea a Notion" : "Sincronizar esta tarea"}
         </Button>
         {safeUrl && (
           <Button asChild size="sm" variant="ghost">
@@ -109,7 +109,9 @@ export function NoteNotionSync({ note, reload }: { note: Note; reload: () => Pro
           <p className="break-words font-medium">{result.remote.title}</p>
           <p className="whitespace-pre-wrap break-words text-sm">{result.remote.content}</p>
           <p className="text-xs">
-            {result.remote.status} · {result.remote.priority} · {result.remote.due_date ?? "Sin fecha"}
+            {result.remote.kind === "Lluvia de ideas"
+              ? "Lluvia de ideas"
+              : `${result.remote.status} · ${result.remote.priority} · ${result.remote.due_date ?? "Sin fecha"}`}
           </p>
           <p className="break-words text-xs">
             Proyecto: {result.remote.project_name || "Sin proyecto"} · Cliente:{" "}
