@@ -97,7 +97,7 @@ export const getNotionTaskStatus = createServerFn({ method: "POST" })
       const read = async (path: string) => {
         const response = await fetch(`https://connector-gateway.lovable.dev/notion/v1/${path}`, {
           method: "GET",
-          redirect: "error",
+          redirect: "manual",
           cache: "no-store",
           signal: AbortSignal.timeout(15_000),
           headers: {
@@ -188,7 +188,7 @@ export const syncNotionTask = createServerFn({ method: "POST" })
         throw new Error("La consulta tardó demasiado. Revisa el estado antes de volver a sincronizar.");
       const response = await fetch(`https://connector-gateway.lovable.dev/notion/v1/${path}`, {
         method,
-        redirect: "error",
+        redirect: "manual",
         cache: "no-store",
         headers: {
           Authorization: `Bearer ${gatewayKey}`,
