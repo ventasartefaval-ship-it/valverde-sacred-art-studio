@@ -138,10 +138,10 @@ export function TaskFields({
 export function NotionConnectionNotice() {
   return (
     <details className="space-y-2 rounded-xl border bg-card p-4" aria-label="Conexión con Notion">
-      <summary className="cursor-pointer text-sm font-medium">Notion · Sincronización por tarea</summary>
+      <summary className="cursor-pointer text-sm font-medium">Notion · Pendientes y lluvia de ideas</summary>
       <p className="mt-3 text-sm text-muted-foreground">
-        Abre un pendiente y usa «Sincronizar esta tarea». Su panel comprueba el destino privado y la autorización antes
-        de enviarlo. Puedes guardar tus notas sin usar Notion.
+        Abre un pendiente o una lluvia de ideas y usa su botón de Notion. Su panel comprueba el destino privado y la
+        autorización antes de enviarlo. Puedes guardar tus notas sin usar Notion.
       </p>
       <p className="text-xs text-muted-foreground">
         Las notas no se copian en masa. Las fotos y los archivos siguen privados en Valverde.
