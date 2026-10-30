@@ -17,6 +17,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { VoiceInput } from "@/components/valverde/VoiceInput";
 import { NoteAttachments } from "@/components/notes/NoteAttachments";
+import { NoteNotionSync } from "@/components/notes/NoteNotionSync";
+import { TaskOverview, TaskFields, NotionConnectionNotice } from "@/components/notes/NoteTaskTracking";
+import { DUE_FILTERS, dueBucket, guayaquilToday, taskStatus } from "@/lib/notes-tasks";
 import { noteTitle } from "@/lib/valverde/note-command";
 import { useStore } from "@/lib/store";
 import {
@@ -24,6 +27,7 @@ import {
   loadNotes,
   saveNote,
   setNoteTrashed,
+  isTaskTrackingAvailable,
   type Note,
   type NoteDraft,
 } from "@/lib/notes";
@@ -47,6 +51,10 @@ function Page() {
   );
 }
 function Workspace() {
+  const { projects, clients } = useStore();
+  const [trackingAvailable, setTrackingAvailable] = useState(false);
+  const [dueFilter, setDueFilter] = useState("");
+  const [today, setToday] = useState(guayaquilToday);
   const [notes, setNotes] = useState<Note[]>([]),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
@@ -62,6 +70,7 @@ function Workspace() {
     setError("");
     try {
       setNotes(await loadNotes());
+      setTrackingAvailable(isTaskTrackingAvailable());
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -71,6 +80,12 @@ function Workspace() {
   useEffect(() => {
     void reload();
   }, [reload]);
+  useEffect(() => {
+    const updateDate = () => setToday(guayaquilToday());
+    const timer = window.setInterval(updateDate, 60_000);
+    document.addEventListener("visibilitychange", updateDate);
+    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", updateDate); };
+  }, []);
   async function persist(value: NoteDraft, old?: Note) {
     setBusy(true);
     try {
@@ -108,8 +123,10 @@ function Workspace() {
       (filter === "Papelera" || (filter === "Archivadas" ? n.archived : !n.archived)) &&
       (filter !== "Pendientes" || (n.kind === "Pendiente" && !n.completed)) &&
       (filter !== "Completadas" || (n.kind === "Pendiente" && n.completed)) &&
+      (filter !== "En proceso" || (n.kind === "Pendiente" && taskStatus(n) === "En proceso")) &&
       (filter !== "Notas" || n.kind === "Nota") &&
-      `${n.title} ${n.content}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
+      (!dueFilter || dueBucket(n, today) === dueFilter) &&
+      `${n.title} ${n.content} ${projects.find(p => p.id === n.project_id)?.name ?? ""} ${clients.find(c => c.id === n.client_id)?.name ?? ""}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
   );
   return (
     <div className="space-y-5">
@@ -128,10 +145,11 @@ function Workspace() {
         </Button>
       </div>
       <p className="text-sm text-muted-foreground">
-        Las notas se guardan en tu cuenta y puedes consultarlas desde el celular. Las fechas
-        organizan los pendientes; no envían notificaciones. Puedes dictar al crear o editar una nota
+        Las notas se guardan en tu cuenta y puedes consultarlas desde el celular. Puedes dictar al crear o editar una nota
         y revisar el texto antes de guardar. Las notas eliminadas se recuperan en Papelera.
       </p>
+      {!loading && !error && <TaskOverview notes={notes} today={today} />}
+      <NotionConnectionNotice />
       <div className="flex flex-wrap gap-3">
         <Input
           className="sm:max-w-sm"
@@ -144,11 +162,15 @@ function Workspace() {
           className="h-10 rounded border bg-background px-3"
           aria-label="Filtrar notas"
           value={filter}
-          onChange={(e) => setFilter(e.target.value)}
+          onChange={(e) => { setFilter(e.target.value); setDueFilter(""); }}
         >
-          {["Activas", "Notas", "Pendientes", "Completadas", "Archivadas", "Papelera"].map((v) => (
+          {["Activas", "Notas", "Pendientes", "En proceso", "Completadas", "Archivadas", "Papelera"].map((v) => (
             <option key={v}>{v}</option>
           ))}
+        </select>
+        <select className="h-10 max-w-full rounded border bg-background px-3" aria-label="Filtrar por fecha" value={dueFilter} onChange={e => setDueFilter(e.target.value)}>
+          <option value="">Todas las fechas</option>
+          {DUE_FILTERS.map(value => <option key={value}>{value}</option>)}
         </select>
       </div>
       {error ? (
@@ -188,7 +210,8 @@ function Workspace() {
                         ? "Archivada"
                         : n.completed
                           ? "Completado"
-                          : "Activa"}
+                          : n.kind === "Pendiente" ? taskStatus(n) : "Activa"}
+                    {n.kind === "Pendiente" ? ` · Prioridad ${n.priority ?? "Media"}` : ""}
                     {n.due_date ? ` · ${n.due_date.split("-").reverse().join("/")}` : ""}
                   </span>
                 </span>
@@ -216,12 +239,15 @@ function Workspace() {
                     {n.title}
                   </h2>
                   <p className="whitespace-pre-wrap break-words text-sm">{n.content}</p>
+                  {n.project_id && <p className="break-words text-sm">Proyecto: {projects.find(p => p.id === n.project_id)?.name ?? "Proyecto vinculado (no disponible)"}</p>}
+                  {n.client_id && <p className="break-words text-sm">Cliente: {clients.find(c => c.id === n.client_id)?.name ?? "Cliente vinculado (no disponible)"}</p>}
                   {n.due_date && (
                     <p className="text-sm">
                       Fecha prevista: {n.due_date.split("-").reverse().join("/")}
                     </p>
                   )}
                   <NoteAttachments key={n.id} noteId={n.id} readOnly={!!n.deleted_at} />
+                  {n.kind === "Pendiente" && !n.deleted_at && !n.archived && <NoteNotionSync note={n} reload={reload} />}
                   <div className="flex flex-wrap gap-2">
                     {n.deleted_at ? (
                       <Button
@@ -250,7 +276,7 @@ function Workspace() {
                             size="sm"
                             variant="outline"
                             disabled={busy}
-                            onClick={() => void persist({ ...n, completed: !n.completed }, n)}
+                            onClick={() => void persist({ ...n, completed: !n.completed, status: n.completed ? "Pendiente" : "Completado" }, n)}
                           >
                             {n.completed ? "Reabrir pendiente" : "Marcar completado"}
                           </Button>
@@ -301,6 +327,7 @@ function Workspace() {
                       ...draft,
                       kind: e.target.value as NoteDraft["kind"],
                       completed: false,
+                      status: "Pendiente",
                       due_date: null,
                     })
                   }
@@ -349,6 +376,9 @@ function Workspace() {
                 <p className="text-xs text-muted-foreground">
                   Guarda primero la nota. Después ábrela para adjuntar fotos o archivos.
                 </p>
+              )}
+              {draft.kind === "Pendiente" && (
+                <TaskFields draft={draft} onChange={setDraft} available={trackingAvailable} />
               )}
               {draft.kind === "Pendiente" && (
                 <label className="grid gap-2">

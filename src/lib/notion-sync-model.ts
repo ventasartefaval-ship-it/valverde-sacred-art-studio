@@ -30,9 +30,18 @@ export function syncHash(f: SyncFields): string {
 }
 
 export function richText(value: string) {
+  if (value.length > 200_000 || new TextEncoder().encode(value).length > 300_000)
+    throw new Error("El texto es demasiado largo para sincronizarlo completo con Notion. Divide la nota; no se ha recortado ni enviado.");
   const out: { type: "text"; text: { content: string } }[] = [];
-  for (let i = 0; i < value.length && out.length < 100; i += 2000)
-    out.push({ type: "text", text: { content: value.slice(i, i + 2000) } });
+  for (let i = 0; i < value.length;) {
+    let end = Math.min(i + 2000, value.length);
+    // Keep surrogate pairs together when splitting rich text chunks.
+    if (end < value.length && /[\uD800-\uDBFF]/.test(value.charAt(end - 1))) end--;
+    out.push({ type: "text", text: { content: value.slice(i, end) } });
+    i = end;
+  }
+  if (out.length > 100)
+    throw new Error("El texto supera el límite de Notion. Divide la nota; no se ha recortado ni enviado.");
   return out;
 }
 
@@ -68,7 +77,7 @@ export function fromNotionPage(page: any) {
   if (!priority) warnings.push(`Prioridad desconocida en Notion: «${priorityName ?? "vacía"}»`);
   const start: unknown = p[NOTION_PROPS.due]?.date?.start;
   return {
-    title: plainText(p[NOTION_PROPS.title]?.title).trim(),
+    title: plainText(p[NOTION_PROPS.title]?.title),
     content: plainText(p[NOTION_PROPS.content]?.rich_text),
     status,
     priority,
@@ -122,7 +131,7 @@ export function decideSync(a: {
 /** Accepts a Notion database URL or id and returns the 32-hex id, or null. */
 export function parseNotionId(input: string): string | null {
   const m = input.replace(/-/g, "").match(/([0-9a-f]{32})(?![0-9a-f])/i);
-  return m ? m[1]!.toLowerCase() : null;
+  return m?.[1]?.toLowerCase() ?? null;
 }
 
 /** Honest user-facing message for a Notion/gateway failure. */

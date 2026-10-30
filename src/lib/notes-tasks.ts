@@ -6,7 +6,9 @@ export type TaskPriority = (typeof TASK_PRIORITIES)[number];
 export const DUE_FILTERS = ["Hoy", "Vencidas", "Próximas", "Sin fecha"] as const;
 export type DueFilter = (typeof DUE_FILTERS)[number];
 
-type TaskLike = { kind: string; status: TaskStatus; due_date: string | null; deleted_at?: string | null; archived?: boolean };
+type TaskLike = { kind: string; status?: TaskStatus | null; completed?: boolean; due_date: string | null; deleted_at?: string | null; archived?: boolean };
+export const taskStatus = (t: Pick<TaskLike, "status" | "completed">): TaskStatus =>
+  t.status ?? (t.completed ? "Completado" : "Pendiente");
 
 /** Calendar date (YYYY-MM-DD) in America/Guayaquil, regardless of device timezone. */
 export function guayaquilToday(now: Date = new Date()): string {
@@ -19,7 +21,7 @@ export function guayaquilToday(now: Date = new Date()): string {
 }
 
 export const isOpenTask = (t: TaskLike) =>
-  t.kind === "Pendiente" && t.status !== "Completado" && !t.deleted_at && !t.archived;
+  t.kind === "Pendiente" && taskStatus(t) !== "Completado" && !t.deleted_at && !t.archived;
 
 /** Which date bucket an open task falls in; null for notes and completed tasks. */
 export function dueBucket(t: TaskLike, today: string): DueFilter | null {
@@ -32,7 +34,7 @@ export function dueBucket(t: TaskLike, today: string): DueFilter | null {
 
 export function taskSummary(tasks: TaskLike[]) {
   const live = tasks.filter((t) => t.kind === "Pendiente" && !t.deleted_at && !t.archived);
-  const count = (s: TaskStatus) => live.filter((t) => t.status === s).length;
+  const count = (s: TaskStatus) => live.filter((t) => taskStatus(t) === s).length;
   const done = count("Completado");
   return {
     total: live.length,
