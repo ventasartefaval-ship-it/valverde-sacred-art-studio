@@ -100,11 +100,14 @@ CREATE OR REPLACE FUNCTION public.finish_notion_task_server(
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE n public.work_notes;
 BEGIN
-  PERFORM 1 FROM public.notion_task_links WHERE note_id=p_note AND owner_user_id=p_owner
-    AND lock_id=p_lock AND locked_until>now() FOR UPDATE;
+  PERFORM 1 FROM public.notion_task_links l WHERE note_id=p_note AND owner_user_id=p_owner
+    AND lock_id=p_lock AND locked_until>now()
+    AND EXISTS (SELECT 1 FROM public.notion_connection_owners b WHERE b.connection_id=l.connection_id
+      AND b.owner_user_id=p_owner AND b.data_source_id=l.data_source_id AND b.enabled AND b.writes_approved_at IS NOT NULL)
+    FOR UPDATE;
   IF NOT FOUND THEN RETURN false; END IF;
   SELECT * INTO n FROM public.work_notes WHERE id=p_note AND owner_user_id=p_owner
-    AND NOT archived AND deleted_at IS NULL FOR UPDATE;
+    AND kind='Pendiente' AND NOT archived AND deleted_at IS NULL FOR UPDATE;
   IF NOT FOUND OR n.updated_at IS DISTINCT FROM p_version THEN RETURN false; END IF;
   IF p_pull IS NOT NULL THEN
     UPDATE public.work_notes SET title=p_pull->>'title',content=p_pull->>'content',
