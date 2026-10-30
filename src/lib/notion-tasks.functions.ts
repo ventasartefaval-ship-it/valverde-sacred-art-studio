@@ -171,7 +171,7 @@ export const syncNotionTask = createServerFn({ method: "POST" })
     if (
       noteResult.error ||
       !noteResult.data ||
-      noteResult.data.kind !== "Pendiente" ||
+      !["Pendiente", "Lluvia de ideas"].includes(noteResult.data.kind) ||
       noteResult.data.deleted_at ||
       noteResult.data.archived
     )
@@ -257,8 +257,10 @@ export const syncNotionTask = createServerFn({ method: "POST" })
             }
             return {
               ...n,
-              status: n.status ?? (n.completed ? "Completado" : "Pendiente"),
-              priority: n.priority ?? "Media",
+              status:
+                n.kind === "Lluvia de ideas" ? "Pendiente" : (n.status ?? (n.completed ? "Completado" : "Pendiente")),
+              priority: n.kind === "Lluvia de ideas" ? "Media" : (n.priority ?? "Media"),
+              due_date: n.kind === "Lluvia de ideas" ? null : n.due_date,
               project_name: await ownName("projects", n.project_id),
               client_name: await ownName("clients", n.client_id),
             } as SyncTask;
