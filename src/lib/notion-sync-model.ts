@@ -31,7 +31,9 @@ export function syncHash(f: SyncFields): string {
 
 export function richText(value: string) {
   if (value.length > 200_000 || new TextEncoder().encode(value).length > 300_000)
-    throw new Error("El texto es demasiado largo para sincronizarlo completo con Notion. Divide la nota; no se ha recortado ni enviado.");
+    throw new Error(
+      "El texto es demasiado largo para sincronizarlo completo con Notion. Divide la nota; no se ha recortado ni enviado.",
+    );
   const out: { type: "text"; text: { content: string } }[] = [];
   for (let i = 0; i < value.length;) {
     let end = Math.min(i + 2000, value.length);
@@ -50,7 +52,17 @@ export const plainText = (rt: any): string =>
   Array.isArray(rt) ? rt.map((r) => r?.plain_text ?? r?.text?.content ?? "").join("") : "";
 
 export function toNotionProperties(f: SyncFields, noteId: string, statusType: "select" | "status") {
-  return {
+  for (const value of [f.title, f.content, f.project_name, f.client_name]) {
+    if (
+      /https?:\/\/\S*(?:\/storage\/v1\/object\/(?:sign|authenticated)\/|[?&](?:token|access_token|__lovable_token|X-Amz-Signature|X-Goog-Signature)=)/i.test(
+        value,
+      )
+    )
+      throw new Error(
+        "La tarea contiene un enlace privado o firmado. Retíralo antes de compartir el texto con Notion; no se envió contenido.",
+      );
+  }
+  const properties = {
     [NOTION_PROPS.title]: { title: richText(f.title) },
     [NOTION_PROPS.status]: { [statusType]: { name: f.status } },
     [NOTION_PROPS.priority]: { select: { name: f.priority } },
@@ -60,6 +72,11 @@ export function toNotionProperties(f: SyncFields, noteId: string, statusType: "s
     [NOTION_PROPS.content]: { rich_text: richText(f.content) },
     [NOTION_PROPS.valverdeId]: { rich_text: richText(noteId) },
   };
+  if (new TextEncoder().encode(JSON.stringify(properties)).length > 450_000)
+    throw new Error(
+      "La tarea completa supera el tamaño admitido para Notion. Divide el texto; no se ha recortado ni enviado.",
+    );
+  return properties;
 }
 
 /** Reads a Notion page back. Invalid status/priority values are reported, never guessed. */
@@ -76,6 +93,11 @@ export function fromNotionPage(page: any) {
     : null;
   if (!priority) warnings.push(`Prioridad desconocida en Notion: «${priorityName ?? "vacía"}»`);
   const start: unknown = p[NOTION_PROPS.due]?.date?.start;
+  if (
+    (start != null && (typeof start !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(start))) ||
+    p[NOTION_PROPS.due]?.date?.end
+  )
+    warnings.push("La fecha de Notion incluye hora o rango. Usa una fecha simple antes de sincronizar.");
   return {
     title: plainText(p[NOTION_PROPS.title]?.title),
     content: plainText(p[NOTION_PROPS.content]?.rich_text),
@@ -137,7 +159,8 @@ export function parseNotionId(input: string): string | null {
 /** Honest user-facing message for a Notion/gateway failure. */
 export function notionErrorMessage(status: number, retryAfter?: string | null): string {
   if (status === 401) return "Notion rechazó la autorización. Vuelve a conectar Notion en Conectores.";
-  if (status === 403) return "Notion no permite este acceso. Comprueba que la base sigue compartida con la integración.";
+  if (status === 403)
+    return "Notion no permite este acceso. Comprueba que la base sigue compartida con la integración.";
   if (status === 404) return "Notion no encuentra la base o la página. Puede que se haya dejado de compartir.";
   if (status === 409) return "Notion informó un conflicto de edición. Actualiza y vuelve a intentar.";
   if (status === 429)
