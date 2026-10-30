@@ -11,7 +11,7 @@ export type SyncTask = SyncFields & {
   id: string;
   owner_user_id: string;
   updated_at: string;
-  kind: string;
+  kind: "Pendiente" | "Lluvia de ideas";
   archived: boolean;
   deleted_at: string | null;
 };
@@ -70,6 +70,7 @@ function remoteFields(page: RemotePage, task: SyncTask, sourceId: string): SyncF
       "La tarea remota requiere revisión: destino, identidad, archivo o campos no válidos. No se sobrescribió.",
     );
   return {
+    kind: parsed.kind,
     title: parsed.title,
     content: parsed.content,
     status: parsed.status,
@@ -93,8 +94,13 @@ export async function synchronizeTask(
   let claimed = false;
   try {
     const task = await d.loadTask();
-    if (task.owner_user_id !== d.ownerId || task.kind !== "Pendiente" || task.archived || task.deleted_at)
-      throw new Error("Solo puedes sincronizar tus tareas activas seleccionadas.");
+    if (
+      task.owner_user_id !== d.ownerId ||
+      !["Pendiente", "Lluvia de ideas"].includes(task.kind) ||
+      task.archived ||
+      task.deleted_at
+    )
+      throw new Error("Solo puedes sincronizar tus pendientes o ideas activos seleccionados.");
     const properties = toNotionProperties(task, task.id, d.statusType); // reject overflow BEFORE network
     const link = await d.claim();
     if (!link) return { state: "pending", message: "Hay otra consulta en curso. No se creó otra tarea." };
@@ -172,6 +178,10 @@ export async function synchronizeTask(
         throw new Error("No se pudo confirmar el contenido completo en Notion.");
       remote = task;
     }
+    if (decision === "pull" && remote.kind !== task.kind)
+      throw new Error(
+        "El tipo cambió en Notion. Cambia la categoría en Valverde o conserva su versión; no se cambió automáticamente.",
+      );
     const confirmed = await d.finish(page, decision === "pull" ? remote : task, task.updated_at, decision === "pull");
     if (!confirmed)
       return {
