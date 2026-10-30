@@ -36,7 +36,7 @@ export function richText(value: string) {
   for (let i = 0; i < value.length;) {
     let end = Math.min(i + 2000, value.length);
     // Keep surrogate pairs together when splitting rich text chunks.
-    if (end < value.length && /[\uD800-\uDBFF]/.test(value[end - 1]!)) end--;
+    if (end < value.length && /[\uD800-\uDBFF]/.test(value.charAt(end - 1))) end--;
     out.push({ type: "text", text: { content: value.slice(i, end) } });
     i = end;
   }
@@ -131,7 +131,7 @@ export function decideSync(a: {
 /** Accepts a Notion database URL or id and returns the 32-hex id, or null. */
 export function parseNotionId(input: string): string | null {
   const m = input.replace(/-/g, "").match(/([0-9a-f]{32})(?![0-9a-f])/i);
-  return m ? m[1]!.toLowerCase() : null;
+  return m?.[1]?.toLowerCase() ?? null;
 }
 
 /** Honest user-facing message for a Notion/gateway failure. */
