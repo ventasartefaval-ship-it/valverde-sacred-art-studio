@@ -85,6 +85,53 @@ export const getNotionTaskStatus = createServerFn({ method: "POST" })
         message: "Falta aprobar la sincronización de tareas. No se envió contenido.",
         link: null as SyncLink | null,
       };
+    const key = process.env["NOTION_API_KEY"],
+      gatewayKey = process.env["LOVABLE_API_KEY"];
+    if (!key || !gatewayKey)
+      return {
+        ready: false,
+        message: "La conexión Notion aún no está disponible en esta aplicación.",
+        link: null as SyncLink | null,
+      };
+    try {
+      const read = async (path: string) => {
+        const response = await fetch(`https://connector-gateway.lovable.dev/notion/v1/${path}`, {
+          method: "GET",
+          redirect: "error",
+          cache: "no-store",
+          signal: AbortSignal.timeout(15_000),
+          headers: {
+            Authorization: `Bearer ${gatewayKey}`,
+            "X-Connection-Api-Key": key,
+            "Notion-Version": "2025-09-03",
+          },
+        });
+        if (!response.ok) throw new Error(notionErrorMessage(response.status));
+        return response.json();
+      };
+      const [target, database, source] = await Promise.all([
+        read(`pages/${targetPageId}`),
+        read(`databases/${binding.database_id}`),
+        read(`data_sources/${binding.data_source_id}`),
+      ]);
+      if (
+        target.archived ||
+        target.in_trash ||
+        target.public_url ||
+        cleanId(target.id ?? "") !== targetPageId ||
+        cleanId(database.parent?.page_id ?? "") !== targetPageId ||
+        !database.data_sources?.some((s: { id: string }) => cleanId(s.id) === cleanId(binding.data_source_id))
+      )
+        throw new Error("El destino privado de Valverde no coincide con la configuración aprobada.");
+      const schema = validateSchema(source.properties);
+      if (!schema.ok) throw new Error(`Revisa las columnas de Tareas: ${schema.missing.join(", ")}.`);
+    } catch (e) {
+      return {
+        ready: false,
+        message: e instanceof Error ? e.message : "No se pudo comprobar Notion. Tu nota sigue en Valverde.",
+        link: null as SyncLink | null,
+      };
+    }
     let link: SyncLink | null = null;
     if (data.noteId) {
       const result = await (context.supabase as any)
