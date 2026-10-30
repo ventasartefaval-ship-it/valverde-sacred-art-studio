@@ -123,6 +123,7 @@ export function ValverdeChat() {
   const brain = useKnowledge();
   const [scope, setScope] = useState<"taller" | "cerebro">("taller");
   const [input, setInput] = useState("");
+  const [dictating, setDictating] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const { messages, setMessages, documentContext, setDocumentContext } = useConversationMemory();
   const today = new Intl.DateTimeFormat("en-CA", {
@@ -178,7 +179,7 @@ export function ValverdeChat() {
         ]);
       if (noteCommand.kind === "missing") {
         reply(
-          `¿Qué desea guardar en ${noteCommand.noteKind === "Pendiente" ? "el pendiente" : "la nota"}? Escriba o dicte el contenido después de los dos puntos. No se creó ninguna nota.`,
+          `¿Qué desea guardar en ${noteCommand.noteKind === "Pendiente" ? "el pendiente" : noteCommand.noteKind === "Lluvia de ideas" ? "la lluvia de ideas" : "la nota"}? Escriba o dicte el contenido después de los dos puntos. No se creó ninguna nota.`,
         );
         setInput("");
       } else {
@@ -885,7 +886,7 @@ export function ValverdeChat() {
           className="mx-auto max-w-3xl rounded-3xl border border-border bg-muted/30 p-3 shadow-sm"
           onSubmit={(e) => {
             e.preventDefault();
-            send(input);
+            if (!dictating) send(input);
           }}
         >
           <label htmlFor="valverde-question" className="sr-only">
@@ -899,7 +900,7 @@ export function ValverdeChat() {
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
-                send(input);
+                if (!dictating) send(input);
               }
             }}
             placeholder="Pregunta a Valverde IA…"
@@ -910,6 +911,7 @@ export function ValverdeChat() {
             <div className="[&_button]:h-10 [&_button]:rounded-full [&_button]:bg-transparent [&_button]:px-3 [&_button]:text-foreground [&_button]:shadow-none [&_button:hover]:bg-muted">
               <VoiceInput
                 disabled={querying}
+                onListeningChange={setDictating}
                 onText={(text) => setInput((old) => `${old}${old.trim() ? " " : ""}${text}`)}
               />
             </div>
@@ -918,6 +920,7 @@ export function ValverdeChat() {
               aria-label="Enviar mensaje a Valverde IA"
               disabled={
                 !input.trim() ||
+                dictating ||
                 querying ||
                 (!parseNoteCommand(input) && !parseNoteAction(input) && (loading || !!error))
               }
@@ -928,9 +931,9 @@ export function ValverdeChat() {
           </div>
         </form>
         <p className="mt-2 text-center text-[10px] text-muted-foreground">
-          Para guardar una nota, dicta «Registra una nota: …», revisa y pulsa Enviar. Los pagos y demás registros
-          requieren su confirmación. Puedes decir «Elimina la nota: título» o «Completa la tarea: título» y confirmar la
-          acción.
+          Para guardar una nota, dicta «Registra una nota: …»; para una idea, «Registra en lluvia de ideas: …». Revisa y
+          pulsa Enviar. Los pagos y demás registros requieren su confirmación. Puedes decir «Elimina la nota: título» o
+          «Completa la tarea: título» y confirmar la acción.
         </p>
       </div>
     </div>
