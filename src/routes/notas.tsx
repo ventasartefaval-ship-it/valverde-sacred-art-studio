@@ -58,6 +58,7 @@ function Page() {
 function Workspace() {
   const { projects, clients } = useStore();
   const [trackingAvailable, setTrackingAvailable] = useState(false);
+  const [dictating, setDictating] = useState(false);
   const [dueFilter, setDueFilter] = useState("");
   const [today, setToday] = useState(guayaquilToday);
   const [notes, setNotes] = useState<Note[]>([]),
@@ -114,7 +115,7 @@ function Workspace() {
   }
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (draft) void persist(draft, previous);
+    if (draft && !dictating && !busy) void persist(draft, previous);
   }
   async function moveToTrash(note: Note, trashed: boolean) {
     if (busy) return;
@@ -138,6 +139,7 @@ function Workspace() {
       (filter !== "Completadas" || (n.kind === "Pendiente" && n.completed)) &&
       (filter !== "En proceso" || (n.kind === "Pendiente" && taskStatus(n) === "En proceso")) &&
       (filter !== "Notas" || n.kind === "Nota") &&
+      (filter !== "Lluvia de ideas" || n.kind === "Lluvia de ideas") &&
       (!dueFilter || dueBucket(n, today) === dueFilter) &&
       `${n.title} ${n.content} ${projects.find((p) => p.id === n.project_id)?.name ?? ""} ${clients.find((c) => c.id === n.client_id)?.name ?? ""}`
         .toLocaleLowerCase()
@@ -154,6 +156,16 @@ function Workspace() {
           }}
         >
           Nueva nota o pendiente
+        </Button>
+        <Button
+          variant="outline"
+          disabled={busy}
+          onClick={() => {
+            setPrevious(undefined);
+            setDraft({ ...blankNote(), kind: "Lluvia de ideas" });
+          }}
+        >
+          Lluvia de ideas
         </Button>
         <Button variant="outline" disabled={busy || loading} onClick={() => void reload()}>
           Actualizar
@@ -182,7 +194,16 @@ function Workspace() {
             setDueFilter("");
           }}
         >
-          {["Activas", "Notas", "Pendientes", "En proceso", "Completadas", "Archivadas", "Papelera"].map((v) => (
+          {[
+            "Activas",
+            "Notas",
+            "Lluvia de ideas",
+            "Pendientes",
+            "En proceso",
+            "Completadas",
+            "Archivadas",
+            "Papelera",
+          ].map((v) => (
             <option key={v}>{v}</option>
           ))}
         </select>
@@ -276,7 +297,7 @@ function Workspace() {
                   )}
                   {n.due_date && <p className="text-sm">Fecha prevista: {n.due_date.split("-").reverse().join("/")}</p>}
                   <NoteAttachments key={n.id} noteId={n.id} readOnly={!!n.deleted_at} />
-                  {n.kind === "Pendiente" && !n.deleted_at && !n.archived && (
+                  {(n.kind === "Pendiente" || n.kind === "Lluvia de ideas") && !n.deleted_at && !n.archived && (
                     <NoteNotionSync note={n} reload={reload} />
                   )}
                   <div className="flex flex-wrap gap-2">
@@ -339,7 +360,9 @@ function Workspace() {
         }}
       >
         <DialogContent className="max-h-[90vh] overflow-y-auto">
-          <DialogTitle>{previous ? "Editar" : "Crear"} nota o pendiente</DialogTitle>
+          <DialogTitle>
+            {previous ? "Editar" : "Crear"} {draft?.kind === "Lluvia de ideas" ? "lluvia de ideas" : "nota o pendiente"}
+          </DialogTitle>
           <DialogDescription>Guarda ideas, recordatorios y tareas personales.</DialogDescription>
           {draft && (
             <form onSubmit={submit} className="space-y-4">
@@ -360,8 +383,14 @@ function Workspace() {
                 >
                   <option>Nota</option>
                   <option>Pendiente</option>
+                  <option>Lluvia de ideas</option>
                 </select>
               </label>
+              {draft.kind === "Lluvia de ideas" && (
+                <p className="text-sm text-muted-foreground">
+                  Se me ocurre… Guarda propuestas de obras, campañas o exposiciones.
+                </p>
+              )}
               <label className="grid gap-2">
                 Título
                 <Input
@@ -375,6 +404,7 @@ function Workspace() {
                 Contenido
                 <textarea
                   className="min-h-40 rounded border bg-background p-3 text-base"
+                  placeholder={draft.kind === "Lluvia de ideas" ? "Se me ocurre…" : undefined}
                   value={draft.content}
                   onChange={(e) => setDraft({ ...draft, content: e.target.value })}
                 />
@@ -383,6 +413,7 @@ function Workspace() {
                 <VoiceInput
                   disabled={busy}
                   label="Dictar contenido de la nota"
+                  onListeningChange={setDictating}
                   onText={(text) =>
                     setDraft((current) => {
                       if (!current) return current;
@@ -417,7 +448,7 @@ function Workspace() {
                 </label>
               )}
               <div className="flex gap-2">
-                <Button type="submit" disabled={busy}>
+                <Button type="submit" disabled={busy || dictating}>
                   {busy ? "Guardando…" : "Guardar"}
                 </Button>
                 <Button type="button" variant="outline" disabled={busy} onClick={() => setDraft(null)}>
