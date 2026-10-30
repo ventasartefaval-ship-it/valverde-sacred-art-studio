@@ -1,10 +1,10 @@
+import type { NoteKind } from "@/lib/notes";
 /** Local, deterministic recognition of "save a note" orders. No AI, no network. */
 export type NoteCommand =
-  | { kind: "missing"; noteKind: "Nota" | "Pendiente" }
-  | { kind: "note"; noteKind: "Nota" | "Pendiente"; title: string; content: string };
+  { kind: "missing"; noteKind: NoteKind } | { kind: "note"; noteKind: NoteKind; title: string; content: string };
 
 const VERB = String.raw`(?:registra|registrar|registre|guarda|guardar|guarde|anota|anotar|anote|crea|crear|cree|agrega|agregar|agregue|añade|añadir)`;
-const TARGET = String.raw`(en\s+(?:las\s+|mis\s+)?notas(?:\s+y\s+pendientes)?|en\s+(?:los\s+|mis\s+)?pendientes|una\s+nota|(?:un|el)\s+pendiente|una\s+tarea\s+pendiente)`;
+const TARGET = String.raw`(en\s+(?:las\s+|mis\s+)?notas(?:\s+y\s+pendientes)?|en\s+(?:los\s+|mis\s+)?pendientes|en\s+(?:la\s+)?lluvia\s+de\s+ideas|(?:una\s+)?lluvia\s+de\s+ideas|(?:un\s+)?brainstorm|una\s+nota|(?:un|el)\s+pendiente|una\s+tarea\s+pendiente)`;
 const COMMAND = new RegExp(
   String.raw`^\s*(?:por\s+favor[,\s]+)?(?:valverde(?:\s+ia)?\s*[,\s]+)?(?:por\s+favor[,\s]+)?${VERB}\s+${TARGET}(?=[\s:.,;\-–—]|$)`,
   "i",
@@ -16,7 +16,11 @@ export function parseNoteCommand(text: string): NoteCommand | null {
   if (!match) return null;
   const target = match[1]?.toLowerCase();
   if (!target) return null;
-  const noteKind = /pendiente/.test(target) && !/\bnotas\b/.test(target) ? "Pendiente" : "Nota";
+  const noteKind: NoteKind = /lluvia|brainstorm/.test(target)
+    ? "Lluvia de ideas"
+    : /pendiente/.test(target) && !/\bnotas\b/.test(target)
+      ? "Pendiente"
+      : "Nota";
   // Content is kept literally (names, phones, figures, line breaks and lists).
   // Only strip an inline separator and one line break. A following list bullet
   // belongs to the user's content, including when there is no colon.
@@ -42,7 +46,7 @@ export type NoteActionCommand = { action: NoteAction; target: string };
 /** Explicit commands only; dictated text is reviewed and sent before parsing. */
 export function parseNoteAction(input: string): NoteActionCommand | null {
   const text = input.trim().replace(/^(?:por favor[,\s]+|porfa[,\s]+)?(?:puedes?\s+)?/i, "");
-  const subject = "(?:la |el |una |un )?(?:nota|tarea|pendiente)\\b";
+  const subject = "(?:la |el |una |un )?(?:nota|tarea|pendiente|lluvia de ideas|brainstorm)\\b";
   const patterns: [NoteAction, string][] = [
     ["trash", `(?:elimina(?:r)?|borra(?:r)?)\\s+${subject}`],
     ["restore", `(?:restaura(?:r)?|recupera(?:r)?)\\s+${subject}`],
