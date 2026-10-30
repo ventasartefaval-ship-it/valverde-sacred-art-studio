@@ -1,9 +1,10 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { TaskStatus, TaskPriority } from "./notes-tasks";
+export type NoteKind = "Nota" | "Pendiente" | "Lluvia de ideas";
 export type NoteDraft = {
   title: string;
   content: string;
-  kind: "Nota" | "Pendiente";
+  kind: NoteKind;
   due_date: string | null;
   completed: boolean;
   archived: boolean;
@@ -35,9 +36,14 @@ const taskColumns = "status,priority,project_id,client_id";
 const missingColumn = (error: { code?: string } | null | undefined) =>
   error?.code === "42703" || error?.code === "PGRST204";
 function normalizeNote(row: Note): Note {
-  return { ...row, deleted_at: row.deleted_at ?? null,
-    status: row.kind === "Pendiente" ? row.status ?? (row.completed ? "Completado" : "Pendiente") : "Pendiente",
-    priority: row.priority ?? "Media", project_id: row.project_id ?? null, client_id: row.client_id ?? null };
+  return {
+    ...row,
+    deleted_at: row.deleted_at ?? null,
+    status: row.kind === "Pendiente" ? (row.status ?? (row.completed ? "Completado" : "Pendiente")) : "Pendiente",
+    priority: row.priority ?? "Media",
+    project_id: row.project_id ?? null,
+    client_id: row.client_id ?? null,
+  };
 }
 export async function loadNotes(): Promise<Note[]> {
   trackingAvailable = false;
@@ -62,18 +68,28 @@ export async function loadNotes(): Promise<Note[]> {
   return data;
 }
 export async function saveNote(draft: NoteDraft, previous?: Note): Promise<void> {
+  if (!["Nota", "Pendiente", "Lluvia de ideas"].includes(draft.kind)) throw new Error("Tipo de apunte no válido.");
   if (!draft.title.trim()) throw new Error("Escriba un título.");
   if (previous?.deleted_at) throw new Error("Restaura la nota de la papelera antes de editarla.");
   const oldStatus = previous?.status ?? (previous?.completed ? "Completado" : "Pendiente");
-  const status = draft.kind !== "Pendiente" ? "Pendiente"
-    : draft.status && draft.status !== oldStatus ? draft.status
-    : draft.completed ? "Completado" : oldStatus === "Completado" ? "Pendiente" : draft.status ?? "Pendiente";
+  const status =
+    draft.kind !== "Pendiente"
+      ? "Pendiente"
+      : draft.status && draft.status !== oldStatus
+        ? draft.status
+        : draft.completed
+          ? "Completado"
+          : oldStatus === "Completado"
+            ? "Pendiente"
+            : (draft.status ?? "Pendiente");
   const priority = draft.priority ?? "Media";
   if (!["Pendiente", "En proceso", "Completado"].includes(status) || !["Alta", "Media", "Baja"].includes(priority))
     throw new Error("Estado o prioridad no válidos.");
   const changedTracking = status === "En proceso" || priority !== "Media" || !!draft.project_id || !!draft.client_id;
   if (!trackingAvailable && changedTracking)
-    throw new Error("Falta activar la actualización de seguimiento. Conserva el texto; no se guardaron los cambios nuevos.");
+    throw new Error(
+      "Falta activar la actualización de seguimiento. Conserva el texto; no se guardaron los cambios nuevos.",
+    );
   const value = {
     title: draft.title.trim(),
     content: draft.content,
@@ -81,7 +97,9 @@ export async function saveNote(draft: NoteDraft, previous?: Note): Promise<void>
     due_date: draft.kind === "Pendiente" ? draft.due_date : null,
     completed: draft.kind === "Pendiente" && status === "Completado",
     archived: draft.archived,
-    ...(trackingAvailable ? { status, priority, project_id: draft.project_id ?? null, client_id: draft.client_id ?? null } : {}),
+    ...(trackingAvailable
+      ? { status, priority, project_id: draft.project_id ?? null, client_id: draft.client_id ?? null }
+      : {}),
   };
   const query = previous
     ? table().update(value).eq("id", previous.id).eq("updated_at", previous.updated_at)
@@ -105,13 +123,8 @@ export async function createNoteOnce(
   const title = draft.title.trim();
   if (!title || !draft.content.trim()) throw new Error("Indique el contenido de la nota.");
   const cols = "id,title,content,kind";
-  const matches = (
-    row: { id?: unknown; title?: unknown; content?: unknown; kind?: unknown } | null,
-  ) =>
-    row?.id === id &&
-    row.title === title &&
-    row.content === draft.content &&
-    row.kind === draft.kind;
+  const matches = (row: { id?: unknown; title?: unknown; content?: unknown; kind?: unknown } | null) =>
+    row?.id === id && row.title === title && row.content === draft.content && row.kind === draft.kind;
   try {
     const { data, error } = await table()
       .insert({
@@ -150,9 +163,9 @@ export async function setNoteTrashed(note: Note, trashed: boolean): Promise<void
     .single();
   if (error || data?.id !== note.id || Boolean(data.deleted_at) !== trashed) {
     if (error?.code === "42703" || error?.code === "PGRST204")
-      throw new Error("La papelera aún no está disponible. Falta aplicar la actualización de notas; no se eliminó nada.");
-    throw new Error(
-      "No se pudo confirmar el cambio. Actualiza las notas antes de volver a intentar.",
-    );
+      throw new Error(
+        "La papelera aún no está disponible. Falta aplicar la actualización de notas; no se eliminó nada.",
+      );
+    throw new Error("No se pudo confirmar el cambio. Actualiza las notas antes de volver a intentar.");
   }
 }
