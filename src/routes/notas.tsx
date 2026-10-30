@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { VoiceInput } from "@/components/valverde/VoiceInput";
 import { NoteAttachments } from "@/components/notes/NoteAttachments";
+import { NoteNotionSync } from "@/components/notes/NoteNotionSync";
 import { TaskOverview, TaskFields, NotionConnectionNotice } from "@/components/notes/NoteTaskTracking";
 import { DUE_FILTERS, dueBucket, guayaquilToday, taskStatus } from "@/lib/notes-tasks";
 import { noteTitle } from "@/lib/valverde/note-command";
@@ -246,6 +247,7 @@ function Workspace() {
                     </p>
                   )}
                   <NoteAttachments key={n.id} noteId={n.id} readOnly={!!n.deleted_at} />
+                  {n.kind === "Pendiente" && !n.deleted_at && !n.archived && <NoteNotionSync note={n} reload={reload} />}
                   <div className="flex flex-wrap gap-2">
                     {n.deleted_at ? (
                       <Button

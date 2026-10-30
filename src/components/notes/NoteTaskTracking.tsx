@@ -61,9 +61,9 @@ export function TaskFields({ draft, onChange, available }: { draft: NoteDraft; o
 
 export function NotionConnectionNotice() {
   return <details className="space-y-2 rounded-xl border bg-card p-4" aria-label="Conexión con Notion">
-    <summary className="cursor-pointer text-sm font-medium">Notion · Conexión pendiente</summary>
-    <p className="mt-3 text-sm text-muted-foreground">Autoriza Notion en Conexiones de Lovable y comparte solo una página para Valverde. Después hay que terminar y comprobar el enlace antes de activar la sincronización.</p>
+    <summary className="cursor-pointer text-sm font-medium">Notion · Activación pendiente</summary>
+    <p className="mt-3 text-sm text-muted-foreground">La sincronización requiere un destino privado y la autorización de la propietaria. El guardado de notas en Valverde funciona independientemente de Notion.</p>
     <p className="text-xs text-muted-foreground">Aún no se envía ninguna tarea a Notion. Las fotos y los archivos siguen privados en Valverde.</p>
-    <Button asChild variant="outline" size="sm"><a href="https://lovable.dev/dashboard?connectors" target="_blank" rel="noopener noreferrer">Conectar Notion</a></Button>
+    <Button asChild variant="outline" size="sm"><a href="https://lovable.dev/dashboard?connectors" target="_blank" rel="noopener noreferrer">Revisar conexión Notion</a></Button>
   </details>;
 }

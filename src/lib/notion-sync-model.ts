@@ -77,7 +77,7 @@ export function fromNotionPage(page: any) {
   if (!priority) warnings.push(`Prioridad desconocida en Notion: «${priorityName ?? "vacía"}»`);
   const start: unknown = p[NOTION_PROPS.due]?.date?.start;
   return {
-    title: plainText(p[NOTION_PROPS.title]?.title).trim(),
+    title: plainText(p[NOTION_PROPS.title]?.title),
     content: plainText(p[NOTION_PROPS.content]?.rich_text),
     status,
     priority,

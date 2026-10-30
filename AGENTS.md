@@ -10,3 +10,6 @@
 <!-- LOVABLE:END -->
 
 - Keep note attachments in the dedicated private Storage bucket, with owner-scoped metadata and recoverable note trash; use the Storage API for bucket provisioning, never SQL bucket writes, to preserve private files and safe retries.
+- Task tracking migrations stay review-only outside the legacy Drizzle journal until separately approved, preserving original note timestamps and optimistic versions.
+- Shared Notion access requires verified session plus a backend-provisioned owner/connection/destination binding; users cannot self-grant connector access.
+- Notion creates use durable per-task claims and recovery-only retries after uncertain outcomes; never repeat an ambiguous POST or propagate local trash as remote deletion.
