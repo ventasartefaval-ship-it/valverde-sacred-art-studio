@@ -30,9 +30,18 @@ export function syncHash(f: SyncFields): string {
 }
 
 export function richText(value: string) {
+  if (value.length > 200_000 || new TextEncoder().encode(value).length > 300_000)
+    throw new Error("El texto es demasiado largo para sincronizarlo completo con Notion. Divide la nota; no se ha recortado ni enviado.");
   const out: { type: "text"; text: { content: string } }[] = [];
-  for (let i = 0; i < value.length && out.length < 100; i += 2000)
-    out.push({ type: "text", text: { content: value.slice(i, i + 2000) } });
+  for (let i = 0; i < value.length;) {
+    let end = Math.min(i + 2000, value.length);
+    // Keep surrogate pairs together when splitting rich text chunks.
+    if (end < value.length && /[\uD800-\uDBFF]/.test(value[end - 1]!)) end--;
+    out.push({ type: "text", text: { content: value.slice(i, end) } });
+    i = end;
+  }
+  if (out.length > 100)
+    throw new Error("El texto supera el límite de Notion. Divide la nota; no se ha recortado ni enviado.");
   return out;
 }
 

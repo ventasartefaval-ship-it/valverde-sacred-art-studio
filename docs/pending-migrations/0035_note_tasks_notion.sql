@@ -1,7 +1,8 @@
 -- PENDING REVIEW — not applied to any shared database.
 -- Task tracking for Notas y pendientes plus opt-in Notion sync state.
 -- Additive and idempotent: existing notes keep title, content, kind, dates and owner.
--- Existing rows only receive status derived from their own `completed` flag and priority 'Media'.
+-- Existing status/priority may stay NULL: the app infers legacy values without
+-- updating any original row, timestamp or optimistic-lock version.
 BEGIN;
 
 ALTER TABLE public.work_notes
@@ -18,16 +19,11 @@ ALTER TABLE public.work_notes
   ADD COLUMN IF NOT EXISTS notion_sync_error text,
   ADD COLUMN IF NOT EXISTS notion_conflict jsonb;
 
--- Backfill before constraints.
-UPDATE public.work_notes
-   SET status = CASE WHEN completed THEN 'Completado' ELSE 'Pendiente' END
- WHERE status IS NULL;
-UPDATE public.work_notes SET priority = 'Media' WHERE priority IS NULL;
-
-ALTER TABLE public.work_notes ALTER COLUMN status SET DEFAULT 'Pendiente';
-ALTER TABLE public.work_notes ALTER COLUMN status SET NOT NULL;
+-- No backfill UPDATE: notes_updated_at must not fire for existing notes.
+ALTER TABLE public.work_notes ALTER COLUMN status DROP NOT NULL;
+ALTER TABLE public.work_notes ALTER COLUMN status DROP DEFAULT;
 ALTER TABLE public.work_notes ALTER COLUMN priority SET DEFAULT 'Media';
-ALTER TABLE public.work_notes ALTER COLUMN priority SET NOT NULL;
+ALTER TABLE public.work_notes ALTER COLUMN priority DROP NOT NULL;
 
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'work_notes_status_check') THEN
@@ -61,6 +57,10 @@ BEGIN
     IF NEW.completed THEN NEW.status := 'Completado';
     ELSIF NEW.status = 'Completado' THEN NEW.completed := true; END IF;
   END IF;
+  IF NEW.status IS NULL THEN
+    NEW.status := CASE WHEN NEW.completed THEN 'Completado' ELSE 'Pendiente' END;
+  END IF;
+  IF NEW.priority IS NULL THEN NEW.priority := 'Media'; END IF;
   IF NEW.kind = 'Nota' THEN
     NEW.status := 'Pendiente'; NEW.completed := false;
   END IF;

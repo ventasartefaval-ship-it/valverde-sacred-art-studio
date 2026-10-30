@@ -25,5 +25,6 @@ test('un esquema anterior conserva la lectura de notas sin afirmar que existe pa
   const notes = await module.exports.loadNotes();
   assert.equal(notes[0].content, 'Conservar');
   assert.equal(notes[0].deleted_at, null);
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
+  assert.equal(module.exports.isTaskTrackingAvailable(), false);
 });
