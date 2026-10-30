@@ -5,11 +5,9 @@ import { CostDraftCard, type DraftState } from "./CostDraftCard";
 import { parseCostIntent } from "@/lib/valverde/cost-intent";
 import { parseNoteCommand } from "@/lib/valverde/note-command";
 import { createNoteOnce } from "@/lib/notes";
-import {
-  forgetPendingNote,
-  pendingNoteText,
-  rememberPendingNote,
-} from "@/lib/valverde/pending-note";
+import { parseNoteAction, type NoteActionCommand } from "@/lib/valverde/note-command";
+import { NoteActionReview } from "@/components/valverde/VoiceCommandReview";
+import { forgetPendingNote, pendingNoteText, rememberPendingNote } from "@/lib/valverde/pending-note";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { SalesCommandDialog } from "./SalesCommandDialog";
 import {
@@ -28,11 +26,7 @@ import { isDeliveryQuestion } from "@/lib/valverde/delivery-query";
 import { loadLoans } from "@/lib/loans-repo";
 import { isLoanQuestion, loanAnswer } from "@/lib/valverde/loan-query";
 import { loadSupplierPayments } from "@/lib/supplier-payments";
-import {
-  isProjectManagementQuestion,
-  matchingPhotoProjects,
-  projectManagementAnswer,
-} from "@/lib/projects/assistant";
+import { isProjectManagementQuestion, matchingPhotoProjects, projectManagementAnswer } from "@/lib/projects/assistant";
 import { loadProjectManagement } from "@/lib/projects/repo";
 import { loadPhotos } from "@/lib/photos/repo";
 import { loadArchive, documentUrl, readDocumentAuxiliary } from "@/lib/documents/repo";
@@ -54,21 +48,12 @@ import { EvidenceResult } from "@/components/valverde/EvidenceResult";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, Plus, SlidersHorizontal, Sparkles } from "lucide-react";
 
-import {
-  Conversation,
-  ConversationContent,
-  ConversationScrollButton,
-} from "@/components/ai-elements/conversation";
+import { Conversation, ConversationContent, ConversationScrollButton } from "@/components/ai-elements/conversation";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { loadAll } from "@/lib/supabase-repo";
 import { useStore } from "@/lib/store";
-import {
-  answerQuestion,
-  resolveQueryScope,
-  QUESTIONS,
-  type Answer,
-} from "@/lib/valverde/assistant";
+import { answerQuestion, resolveQueryScope, QUESTIONS, type Answer } from "@/lib/valverde/assistant";
 import { tallerEvidence } from "@/lib/valverde/taller";
 import { useKnowledge } from "@/lib/valverde/use-knowledge";
 import { loadKnowledge } from "@/lib/valverde/knowledge-repo";
@@ -77,6 +62,10 @@ import emblema from "@/assets/valverde-ia-emblema.png";
 export function ValverdeChat() {
   const store = useStore();
   const [command, setCommand] = useState<CommandDraft | null>(null);
+  const [noteAction, setNoteAction] = useState<{ command: NoteActionCommand; question: string } | null>(null);
+  useEffect(() => {
+    setNoteAction(null);
+  }, [store.userEmail, store.authed]);
   const [costDraft, setCostDraft] = useState<DraftState | null>(null);
   async function confirmCost() {
     if (!costDraft || costDraft.status === "saving" || costDraft.status === "saved") return;
@@ -169,7 +158,7 @@ export function ValverdeChat() {
   }, [store.authed, store.userEmail]);
   async function send(question: string) {
     if (!question.trim() || inFlight.current) return;
-    if (command) return;
+    if (command || noteAction) return;
     const noteCommand = parseNoteCommand(question);
     if (noteCommand) {
       inFlight.current = true;
@@ -203,6 +192,7 @@ export function ValverdeChat() {
           };
           const pending = rememberPendingNote(sessionStorage, data.user.id, question, draft);
           const saved = await createNoteOnce(pending.id, draft, data.user.id);
+          window.dispatchEvent(new Event("valverde-notes-changed"));
           try {
             forgetPendingNote(sessionStorage, data.user.id, pending.id);
           } catch {
@@ -226,6 +216,12 @@ export function ValverdeChat() {
       setSavingNote(false);
       return;
     }
+    const action = parseNoteAction(question);
+    if (action) {
+      setNoteAction({ command: action, question });
+      setInput("");
+      return;
+    }
     if (loading || error) return;
     if (isProjectCommand(question)) {
       sessionStorage.setItem(PROJECT_VOICE_DRAFT, question);
@@ -241,10 +237,7 @@ export function ValverdeChat() {
     });
     const costIntent = parseCostIntent(question, {
       projects: store.projects,
-      knownPeople: [
-        ...store.suppliers.map((p) => p.name),
-        ...store.laborEntries.map((p) => p.person),
-      ],
+      knownPeople: [...store.suppliers.map((p) => p.name), ...store.laborEntries.map((p) => p.person)],
       today,
     });
     inFlight.current = true;
@@ -258,18 +251,11 @@ export function ValverdeChat() {
         if (saleCommand(question) || targetCommand(question)) {
           setSalesCommand(question);
         } else {
-          const [records, planning, custom] = await Promise.all([
-            loadAll(),
-            loadSalesPlanning(),
-            loadPeriodTargets(),
-          ]);
+          const [records, planning, custom] = await Promise.all([loadAll(), loadSalesPlanning(), loadPeriodTargets()]);
           const period = resolveSalesPeriod(question, today);
           const explicit = question.match(/(?:alcanzar|llegar a)(?: los)?\s+\$?([\d.,]+)/i);
-          const goal = explicit
-            ? amountValue(explicit[1]!)
-            : targetFor(period, planning.targets, custom);
-          if (goal !== undefined && !Number.isFinite(goal))
-            throw new Error("Aclara el importe de la meta.");
+          const goal = explicit ? amountValue(explicit[1]!) : targetFor(period, planning.targets, custom);
+          if (goal !== undefined && !Number.isFinite(goal)) throw new Error("Aclara el importe de la meta.");
           const report = commercialReport(records.projects, planning.dates, period, today, goal);
           setMessages((prev) => [
             ...prev,
@@ -365,8 +351,7 @@ export function ValverdeChat() {
     let effectiveQuestion = previousFinancialQuery
       ? question
       : expandFinancialFollowup(question, messages.at(-1)?.question);
-    const clientFollowup =
-      documentContext.clientId && /(?:me debe|saldo|por cobrar|ha pagado)/i.test(question);
+    const clientFollowup = documentContext.clientId && /(?:me debe|saldo|por cobrar|ha pagado)/i.test(question);
     if (clientFollowup) {
       const client = store.clients.find((c) => c.id === documentContext.clientId);
       if (client) effectiveQuestion = `${question} cliente ${client.name}`;
@@ -422,13 +407,7 @@ export function ValverdeChat() {
           /foto|fotograf|imagen/i.test(effectiveQuestion) && matches.length === 1
             ? await loadPhotos("project", matches[0]!.id)
             : undefined;
-        answer = projectManagementAnswer(
-          effectiveQuestion,
-          financialData,
-          management.sketches,
-          today,
-          photos,
-        );
+        answer = projectManagementAnswer(effectiveQuestion, financialData, management.sketches, today, photos);
       } catch (e) {
         answer = {
           kind: "missing",
@@ -457,12 +436,7 @@ export function ValverdeChat() {
         if (!financialData) throw new Error("No se pudieron consultar los datos actuales.");
         const archive = await loadArchive();
         archive.documents.push(...quoteDocuments(financialData));
-        let reply = documentConversation(
-          question,
-          archive.documents,
-          financialData,
-          documentContext,
-        );
+        let reply = documentConversation(question, archive.documents, financialData, documentContext);
         if (!reply.documents.length) {
           try {
             const {
@@ -474,13 +448,7 @@ export function ValverdeChat() {
                 headers: { Authorization: `Bearer ${session.access_token}` },
               });
               if (semantic.available)
-                reply = documentConversation(
-                  question,
-                  archive.documents,
-                  financialData,
-                  documentContext,
-                  semantic.ids,
-                );
+                reply = documentConversation(question, archive.documents, financialData, documentContext, semantic.ids);
             }
           } catch {
             /* Local results remain usable; no inferred answer on provider failure. */
@@ -518,8 +486,7 @@ export function ValverdeChat() {
           reply.text +=
             " La lectura de contenido se limitó a cinco archivos; añade un cliente, título o fecha para acotar.";
         if (readFailed)
-          reply.text +=
-            " No pude leer algún original; la respuesta usa únicamente los metadatos disponibles.";
+          reply.text += " No pude leer algún original; la respuesta usa únicamente los metadatos disponibles.";
         if (/\b(guarda|guardar|crea|crear|hazme|nueva cotizacion)\b/i.test(question)) {
           reply.text =
             "Puedo ayudarte a localizar la referencia. Para guardar un archivo o preparar una nueva cotización, abre Documentos o Cotizador y revisa los datos antes de confirmar. No he creado ni cambiado registros.";
@@ -590,6 +557,26 @@ export function ValverdeChat() {
   return (
     <div className="mx-auto flex h-[calc(100dvh-12rem)] min-h-[420px] max-w-5xl flex-col overflow-hidden rounded-2xl border border-border/60 bg-background sm:h-[calc(100dvh-10rem)]">
       {command && <VoiceCommandReview initial={command} onClose={() => setCommand(null)} />}
+      {noteAction && (
+        <NoteActionReview
+          key={store.userEmail}
+          command={noteAction.command}
+          onClose={() => setNoteAction(null)}
+          onSaved={(text, id) => {
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: crypto.randomUUID(),
+                question: noteAction.question,
+                answer: { kind: "records", sources: [], text },
+                noteId: id,
+                scope: "taller",
+                at: new Date().toLocaleString("es-EC"),
+              },
+            ]);
+          }}
+        />
+      )}
       {costDraft && (
         <Dialog
           open
@@ -658,51 +645,45 @@ export function ValverdeChat() {
           <details className="rounded-sm border p-3">
             <summary className="cursor-pointer text-sm">Comandos de voz</summary>
             <p className="mt-2 text-sm">
-              El dictado completa el texto. Revise y pulse Enviar. Las respuestas aparecen por
-              escrito.
+              El dictado completa el texto. Revise y pulse Enviar. Las respuestas aparecen por escrito.
             </p>
             <ul className="mt-2 list-disc space-y-2 pl-5 text-sm">
               <li>
-                Notas: «Registra en notas y pendientes: comprar pan de oro». Para una tarea:
-                «Registra un pendiente: revisar el molde». Dicta, revisa el texto y pulsa Enviar
-                para guardarlo. Estas órdenes no consumen saldo de IA ni registran pagos.
+                Notas: «Registra en notas y pendientes: comprar pan de oro». Para una tarea: «Registra un pendiente:
+                revisar el molde». Dicta, revisa el texto y pulsa Enviar para guardarlo. Estas órdenes no consumen saldo
+                de IA ni registran pagos.
+              </li>
+              <li>Consulta: Resumen de proyectos; Cuentas por pagar; Comisiones pendientes; Busca la cotizacion.</li>
+              <li>
+                Costos: Registra un costo de 80 dolares por resina para San Sebastian; Registra mano de obra de 80
+                dolares a Tulio por lijado; Registra un gasto operativo de 25 dolares en transporte.
               </li>
               <li>
-                Consulta: Resumen de proyectos; Cuentas por pagar; Comisiones pendientes; Busca la
-                cotizacion.
+                Salida: Registra un pago de 85 dolares al proveedor Tulio hoy en efectivo. Seleccione la cuenta
+                pendiente exacta.
               </li>
               <li>
-                Costos: Registra un costo de 80 dolares por resina para San Sebastian; Registra mano
-                de obra de 80 dolares a Tulio por lijado; Registra un gasto operativo de 25 dolares
-                en transporte.
-              </li>
-              <li>
-                Salida: Registra un pago de 85 dolares al proveedor Tulio hoy en efectivo.
-                Seleccione la cuenta pendiente exacta.
-              </li>
-              <li>
-                Entrada: Registra un cobro de 85 dolares del cliente hoy en efectivo. Seleccione el
-                proyecto. Si solo dice abono, confirme el sentido del dinero.
+                Entrada: Registra un cobro de 85 dolares del cliente hoy en efectivo. Seleccione el proyecto. Si solo
+                dice abono, confirme el sentido del dinero.
               </li>
               <li>Altas: Crea un cliente; Crea un proyecto. Complete la ficha.</li>
               <li>
-                Ventas y metas: Registra una venta; Mi meta de ventas es $5000 para octubre de 2026;
-                Establece la meta de noviembre de 2026 en $6000. Requieren la cuenta administradora.
+                Ventas y metas: Registra una venta; Mi meta de ventas es $5000 para octubre de 2026; Establece la meta
+                de noviembre de 2026 en $6000. Requieren la cuenta administradora.
               </li>
             </ul>
             <p className="mt-2 text-sm">
-              Revise los datos antes de confirmar. La ficha de pagos, cobros y clientes comprueba si
-              el servicio permite guardar. Un borrador no es un registro guardado.
+              Revise los datos antes de confirmar. La ficha de pagos, cobros y clientes comprueba si el servicio permite
+              guardar. Un borrador no es un registro guardado.
             </p>
           </details>
           <details className="rounded-sm border p-3">
             <summary className="cursor-pointer text-sm">Fuentes y opciones de consulta</summary>
             <p className="text-sm">
-              Consulte vendedores, comisiones, pagos, proyectos y cuentas pendientes en Datos del
-              taller. Cada consulta lee los registros actuales de su cuenta, sin modificarlos.
-              Cerebro Valverde consulta únicamente conocimientos validados. Las preguntas sobre
-              saldos y operaciones se dirigen automáticamente a Datos del taller. La conversación se
-              conserva mientras navegas en esta sesión.
+              Consulte vendedores, comisiones, pagos, proyectos y cuentas pendientes en Datos del taller. Cada consulta
+              lee los registros actuales de su cuenta, sin modificarlos. Cerebro Valverde consulta únicamente
+              conocimientos validados. Las preguntas sobre saldos y operaciones se dirigen automáticamente a Datos del
+              taller. La conversación se conserva mientras navegas en esta sesión.
             </p>
             <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Fuente de consulta">
               <Button
@@ -780,28 +761,23 @@ export function ValverdeChat() {
           {!messages.length && (
             <div className="flex flex-col items-center justify-center py-6 text-center sm:py-10">
               <img src={emblema} alt="" className="size-12 object-contain" />
-              <h2 className="mt-5 font-sans text-2xl font-medium tracking-tight sm:text-3xl">
-                ¿En qué te ayudo hoy?
-              </h2>
+              <h2 className="mt-5 font-sans text-2xl font-medium tracking-tight sm:text-3xl">¿En qué te ayudo hoy?</h2>
               <p className="mt-3 max-w-sm text-sm leading-6 text-muted-foreground">
                 Consulta tu taller, revisa una cotización o prepara un registro.
               </p>
               <div className="mt-6 grid w-full max-w-lg grid-cols-2 gap-2">
-                {[
-                  "Costo de un proyecto",
-                  "Ventas de este mes",
-                  "Metas de este mes",
-                  "Buscar una cotización",
-                ].map((q) => (
-                  <button
-                    key={q}
-                    type="button"
-                    onClick={() => setInput(q)}
-                    className="rounded-2xl border border-border/70 px-3 py-3 text-left text-xs transition hover:bg-muted sm:text-sm"
-                  >
-                    {q}
-                  </button>
-                ))}
+                {["Costo de un proyecto", "Ventas de este mes", "Metas de este mes", "Buscar una cotización"].map(
+                  (q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      onClick={() => setInput(q)}
+                      className="rounded-2xl border border-border/70 px-3 py-3 text-left text-xs transition hover:bg-muted sm:text-sm"
+                    >
+                      {q}
+                    </button>
+                  ),
+                )}
               </div>
             </div>
           )}
@@ -811,8 +787,7 @@ export function ValverdeChat() {
                 {m.question}
               </p>
               <p className="text-xs text-muted-foreground">
-                {m.scope === "taller" ? "Datos del taller" : "Cerebro Valverde"} · Consultado:{" "}
-                {m.at}
+                {m.scope === "taller" ? "Datos del taller" : "Cerebro Valverde"} · Consultado: {m.at}
               </p>
               <p className="whitespace-pre-line text-sm leading-7" role="status">
                 {m.answer.text}
@@ -857,9 +832,7 @@ export function ValverdeChat() {
                         size="sm"
                         onClick={async () => {
                           try {
-                            const fresh = (await loadArchive()).documents.find(
-                              (x) => x.id === d.id,
-                            );
+                            const fresh = (await loadArchive()).documents.find((x) => x.id === d.id);
                             if (!fresh) throw new Error("Documento no disponible");
                             const url = await documentUrl(fresh);
                             const a = document.createElement("a");
@@ -944,7 +917,9 @@ export function ValverdeChat() {
               type="submit"
               aria-label="Enviar mensaje a Valverde IA"
               disabled={
-                !input.trim() || querying || (!parseNoteCommand(input) && (loading || !!error))
+                !input.trim() ||
+                querying ||
+                (!parseNoteCommand(input) && !parseNoteAction(input) && (loading || !!error))
               }
               className="size-10 rounded-full bg-foreground p-0 text-background hover:bg-foreground/80"
             >
@@ -953,8 +928,9 @@ export function ValverdeChat() {
           </div>
         </form>
         <p className="mt-2 text-center text-[10px] text-muted-foreground">
-          Para guardar una nota, dicta «Registra una nota: …», revisa y pulsa Enviar. Los pagos y
-          demás registros requieren su confirmación.
+          Para guardar una nota, dicta «Registra una nota: …», revisa y pulsa Enviar. Los pagos y demás registros
+          requieren su confirmación. Puedes decir «Elimina la nota: título» o «Completa la tarea: título» y confirmar la
+          acción.
         </p>
       </div>
     </div>
