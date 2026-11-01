@@ -22,6 +22,7 @@ export function createWhatsAppStore(
     )
       throw new Error("WhatsApp storage is not configured");
     const headers: Record<string, string> = { apikey: key, "Content-Type": "application/json" };
+    if (method === "PATCH") headers["Prefer"] = "return=representation";
     if (!key.startsWith("sb_secret_")) headers["Authorization"] = "Bearer " + key;
     const response = await http(base + "/rest/v1/" + path, {
       method,
@@ -113,6 +114,31 @@ export function createWhatsAppStore(
       });
       if (typeof result?.duplicate !== "boolean" || typeof result?.conversation_id !== "string")
         throw new Error("Unconfirmed inbound write");
+      const city = plan.state.city;
+      if (city && city !== prior?.state.city) {
+        if (city.length > 160) throw new Error("Invalid city");
+        const lookup = new URLSearchParams({
+          select: "opportunity_id",
+          id: "eq." + result.conversation_id,
+          owner_user_id: "eq." + owner,
+          phone_number_id: "eq." + phone,
+          customer_id: "eq." + event.customerId,
+          limit: "1",
+        });
+        const conversations = await call("crm_whatsapp_conversations?" + lookup);
+        const opportunityId = conversations?.[0]?.opportunity_id;
+        if (typeof opportunityId !== "string" || !/^[a-f0-9-]{36}$/i.test(opportunityId))
+          throw new Error("City contact unavailable");
+        // Fill the existing field once. A manual city edit always wins, including on retries.
+        const target = new URLSearchParams({
+          id: "eq." + opportunityId,
+          owner_user_id: "eq." + owner,
+          city: "eq.",
+          select: "id,city",
+        });
+        const saved = await call("crm_opportunities?" + target, "PATCH", { city });
+        if (!Array.isArray(saved)) throw new Error("Unconfirmed city write");
+      }
       if (typeof result.outbox_id === "string") {
         await dispatchReply(result.outbox_id);
       }
