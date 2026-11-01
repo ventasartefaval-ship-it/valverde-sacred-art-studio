@@ -65,7 +65,8 @@ export function createWhatsAppStore(
     async snapshot(customerId): Promise<InboundSnapshot> {
       if (!/^\d{8,15}$/.test(customerId)) throw new Error("Invalid customer");
       const params = new URLSearchParams({
-        select: "version,mode,awaiting_piece,medallion_explained,latest_at",
+        select:
+          "version,mode,awaiting_piece,medallion_explained,latest_at,opportunity:crm_opportunities(city)",
         owner_user_id: "eq." + owner,
         phone_number_id: "eq." + phone,
         customer_id: "eq." + customerId,
@@ -89,6 +90,7 @@ export function createWhatsAppStore(
           mode: row.mode,
           awaitingPiece: row.awaiting_piece,
           medallionExplained: row.medallion_explained,
+          city: typeof row.opportunity?.city === "string" ? row.opportunity.city : "",
         },
         latestAt: row.latest_at,
       };

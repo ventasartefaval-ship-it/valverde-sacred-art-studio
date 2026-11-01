@@ -3,6 +3,7 @@ export type AttentionState = {
   mode: "automatic" | "human" | "stopped";
   awaitingPiece: boolean;
   medallionExplained: boolean;
+  city?: string;
 };
 export type AttentionPlan = {
   state: AttentionState;
@@ -107,7 +108,22 @@ export function planAttention(input: {
       new Intl.DateTimeFormat("en-CA", { timeZone: "America/Guayaquil" }).format(new Date());
     if (today > "2026-11-15") return pass("Fecha de entrega por confirmar");
     state.medallionExplained = true;
-    return stay(facts);
+    return stay(facts + (state.city ? "" : " ¿De qué ciudad nos escribes?"));
+  }
+  if (state.medallionExplained && !state.city) {
+    const declared =
+      /^(?:soy de|te escribo (?:de|desde)|escribo desde|estoy en|desde|de)\s+([\p{L}][\p{L} .'-]{1,159})[.!]?$/iu.exec(
+        original,
+      );
+    const commonCities =
+      /^(quito|guayaquil|cuenca|ambato|manta|portoviejo|machala|loja|ibarra|riobamba|latacunga|tulcan|esmeraldas|santo domingo|babahoyo|quevedo|salinas|santa elena|daule|samborondon|milagro|yaguachi|durán|duran|otavalo|puyo|tena|macas|zamora|guaranda|azogues|nueva loja|puerto francisco de orellana|galapagos)[.!\s]*$/;
+    const city =
+      declared?.[1]?.trim().replace(/[.!]+$/, "") ??
+      (commonCities.test(t) ? original.replace(/[.!]+$/, "").trim() : "");
+    if (city) {
+      state.city = city;
+      return stay("Gracias. ¿Qué más te gustaría saber del medallón?");
+    }
   }
   if (/^(hola|buen(?:os dias|as tardes|as noches)|saludos|buen dia)[!.\s]*$/.test(t))
     return stay(
