@@ -14,6 +14,7 @@ import { Route as AgenteMetaAdsRouteImport } from './routes/agente-meta-ads'
 import { Route as CerebroValverdeRouteImport } from './routes/cerebro-valverde'
 import { Route as ClientesRouteImport } from './routes/clientes'
 import { Route as CotizadorRouteImport } from './routes/cotizador'
+import { Route as CrmRouteImport } from './routes/crm'
 import { Route as DocumentosRouteImport } from './routes/documentos'
 import { Route as FlujoCajaRouteImport } from './routes/flujo-caja'
 import { Route as GastosRouteImport } from './routes/gastos'
@@ -53,6 +54,11 @@ const ClientesRoute = ClientesRouteImport.update({
 const CotizadorRoute = CotizadorRouteImport.update({
   id: '/cotizador',
   path: '/cotizador',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CrmRoute = CrmRouteImport.update({
+  id: '/crm',
+  path: '/crm',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DocumentosRoute = DocumentosRouteImport.update({
@@ -137,6 +143,7 @@ export interface FileRoutesByFullPath {
   '/cerebro-valverde': typeof CerebroValverdeRoute
   '/clientes': typeof ClientesRoute
   '/cotizador': typeof CotizadorRoute
+  '/crm': typeof CrmRoute
   '/documentos': typeof DocumentosRoute
   '/flujo-caja': typeof FlujoCajaRoute
   '/gastos': typeof GastosRoute
@@ -159,6 +166,7 @@ export interface FileRoutesByTo {
   '/cerebro-valverde': typeof CerebroValverdeRoute
   '/clientes': typeof ClientesRoute
   '/cotizador': typeof CotizadorRoute
+  '/crm': typeof CrmRoute
   '/documentos': typeof DocumentosRoute
   '/flujo-caja': typeof FlujoCajaRoute
   '/gastos': typeof GastosRoute
@@ -182,6 +190,7 @@ export interface FileRoutesById {
   '/cerebro-valverde': typeof CerebroValverdeRoute
   '/clientes': typeof ClientesRoute
   '/cotizador': typeof CotizadorRoute
+  '/crm': typeof CrmRoute
   '/documentos': typeof DocumentosRoute
   '/flujo-caja': typeof FlujoCajaRoute
   '/gastos': typeof GastosRoute
@@ -206,6 +215,7 @@ export interface FileRouteTypes {
     | '/cerebro-valverde'
     | '/clientes'
     | '/cotizador'
+    | '/crm'
     | '/documentos'
     | '/flujo-caja'
     | '/gastos'
@@ -228,6 +238,7 @@ export interface FileRouteTypes {
     | '/cerebro-valverde'
     | '/clientes'
     | '/cotizador'
+    | '/crm'
     | '/documentos'
     | '/flujo-caja'
     | '/gastos'
@@ -250,6 +261,7 @@ export interface FileRouteTypes {
     | '/cerebro-valverde'
     | '/clientes'
     | '/cotizador'
+    | '/crm'
     | '/documentos'
     | '/flujo-caja'
     | '/gastos'
@@ -273,6 +285,7 @@ export interface RootRouteChildren {
   CerebroValverdeRoute: typeof CerebroValverdeRoute
   ClientesRoute: typeof ClientesRoute
   CotizadorRoute: typeof CotizadorRoute
+  CrmRoute: typeof CrmRoute
   DocumentosRoute: typeof DocumentosRoute
   FlujoCajaRoute: typeof FlujoCajaRoute
   GastosRoute: typeof GastosRoute
@@ -325,6 +338,13 @@ declare module '@tanstack/react-router' {
       path: '/cotizador'
       fullPath: '/cotizador'
       preLoaderRoute: typeof CotizadorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/crm': {
+      id: '/crm'
+      path: '/crm'
+      fullPath: '/crm'
+      preLoaderRoute: typeof CrmRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/documentos': {
@@ -441,6 +461,7 @@ const rootRouteChildren: RootRouteChildren = {
   CerebroValverdeRoute: CerebroValverdeRoute,
   ClientesRoute: ClientesRoute,
   CotizadorRoute: CotizadorRoute,
+  CrmRoute: CrmRoute,
   DocumentosRoute: DocumentosRoute,
   FlujoCajaRoute: FlujoCajaRoute,
   GastosRoute: GastosRoute,

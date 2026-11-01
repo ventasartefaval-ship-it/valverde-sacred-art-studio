@@ -1,0 +1,48 @@
+# CRM y atención de WhatsApp de Valverde
+
+Implementación del 1 de noviembre de 2026. Estado: código y pruebas locales aprobados; conexión y envío reales aún no activados. Ningún mensaje real se ha enviado durante las pruebas.
+
+## Comportamiento aprobado
+
+El anuncio de Sagrada Familia se muestra en Instagram y dirige al WhatsApp Business del taller. La primera versión automatiza únicamente las conversaciones atribuidas por Meta al anuncio aprobado; conserva la conversación al continuar sin referencia publicitaria. Otros remitentes no reciben respuestas automáticas de esta versión.
+
+Guion aprobado: «El medallón de la Sagrada Familia en tono beige tiene un valor de $285 y mide 60 cm de diámetro. Está elaborado en resina y fibra de vidrio, materiales que lo hacen resistente. La entrega aproximada es para el 15 de noviembre. Para ordenar la obra, solicitamos un anticipo del 50 %: $142,50».
+
+La fecha corresponde a noviembre de 2026. Después del 15 de noviembre el agente pasa la consulta a atención personal para confirmar la entrega. No promete material irrompible, disponibilidad, envío ni precios no aprobados. Pintura y peticiones especiales requieren atención personal.
+
+Si el cliente ya nombra otra pieza, el agente responde «Claro, con gusto realizamos obras sobre pedido. Te paso con la persona del taller para que revise contigo los detalles». Conserva el contacto, la conversación y el anuncio original; crea una oportunidad separada sin arrastrar el precio del medallón y deja de contestar. Si solo pregunta si se hacen otras obras, pregunta una vez «¿Qué tipo de pieza buscas?» y deriva al responder. No pregunta de nuevo por una pieza ya nombrada.
+
+También deriva pedidos de reserva o compra, comprobantes de pago, solicitudes de hablar con una persona, audios, fotos y preguntas fuera del guion. Una consulta no equivale a venta y una captura no confirma un abono. La petición de no recibir respuestas detiene el agente. La propietaria puede tomar la conversación y mantenerlo en pausa.
+
+## Bandeja y revisión inicial
+
+La pantalla CRM incluye oportunidades y Conversaciones de WhatsApp. Presenta mensajes recibidos y respuestas preparadas, con «Aprobar esta respuesta» y «Tomar conversación». Las primeras cinco respuestas aceptadas por WhatsApp requieren aprobación previa de la propietaria; luego las nuevas respuestas elegibles se envían automáticamente. WhatsApp aceptó no significa entregado o leído.
+
+Un borrador antiguo se cancela si el cliente añade información antes de aprobarlo. El pase se guarda antes de intentar comunicarlo. Un envío ambiguo no se reintenta automáticamente: se conserva para revisión personal. Los datos de demostración son ficticios y no envían mensajes.
+
+## Persistencia y configuración
+
+Aplicar solo las migraciones revisadas `0038_crm_sales.sql` y `0039_crm_whatsapp_inbox.sql`, en ese orden y separadas del diario Drizzle antiguo. Son aditivas, con lectura por propietario, RPC autenticadas para edición/revisión y recepción privada de servidor. No escriben pagos, ventas operativas ni contactos existentes. No reproducir migraciones históricas.
+
+Endpoint público: `/api/crm/whatsapp/webhook`. Verificación GET con token; POST con firma HMAC de Meta, cuenta y número exactos. Almacenar antes de reconocer la recepción; los reenvíos conservan el mismo mensaje y borrador. Despacho mediante claim atómico y una sola petición a la API; caducidad de ventana de atención de 24 horas y política del guion.
+
+Variables privadas de servidor (no usar prefijo VITE para secretos):
+
+- `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`: almacenamiento privado.
+- `WHATSAPP_OWNER_USER_ID`: usuario autenticado propietario de la bandeja.
+- `WHATSAPP_BUSINESS_ID`: cuenta WABA real, no el business portfolio ni la cuenta de prueba.
+- `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APPROVED_AD_IDS`, `WHATSAPP_PUBLIC_ORIGIN`.
+- `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_GRAPH_VERSION`.
+- `WHATSAPP_RECEIVE_ENABLED=true` habilita recepción después de verificar la cuenta.
+- `WHATSAPP_SEND_ENABLED=true`, `WHATSAPP_APPROVED_POLICY=medallion-2026-11-01-15nov`, `WHATSAPP_AUTOMATION_APPROVED_AFTER` (instante de activación ISO) habilitan el despacho. No despachar borradores anteriores a la activación.
+- `WHATSAPP_INITIAL_REVIEW_ENABLED` se mantiene en `true` para las cinco primeras aprobaciones.
+
+La cuenta real aparece Conectado en Meta, pero aún debe verificarse el acceso API/coexistencia, el vínculo de la aplicación, los permisos y la suscripción del webhook. No volver a registrar ni migrar el número de WhatsApp Business sin comprobar su modalidad. No exponer claves en código, navegador, registros ni archivos de entrega.
+
+## Validación y límites
+
+51 pruebas pasaron: modelo CRM, guardado incierto, SQL/RLS, dictado existente, reglas comerciales, firma del receptor, derivación, revisión y transporte sin duplicados. Compilación de cliente y servidor, TypeScript estricto y ESLint del CRM aprobados. La integración también compila sobre la instantánea actual de GitHub (91f189b), conservando las notas existentes. Bandeja probada con conversaciones ficticias; faltan una prueba real controlada y la activación de Meta/servidor.
+
+La primera versión usa reglas y respuestas fijas, sin llamadas a modelos de IA por mensaje. El token de WhatsApp es una credencial, no saldo. Alojamiento, base de datos y posibles cargos de Meta dependen de sus planes; no se compraron créditos ni se cambió el presupuesto de anuncios o el límite de IA.
+
+El propósito comercial recordado es conservar cada oportunidad para la meta base de noviembre de USD20.000 y aspiración USD30.000, separando proyección, reservas y ventas confirmadas. Esta documentación no modifica la nota real Metas nov ni Notion.

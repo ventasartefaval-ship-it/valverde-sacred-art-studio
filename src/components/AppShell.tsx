@@ -35,6 +35,7 @@ import { useStore } from "@/lib/store";
 const NAV = [
   { to: "/", label: "Inicio", icon: LayoutDashboard },
   { to: "/clientes", label: "Clientes", icon: Users },
+  { to: "/crm", label: "CRM · Seguimiento de ventas", icon: Users },
   { to: "/cotizador", label: "Cotizador", icon: Calculator },
   { to: "/ventas", label: "Ventas y metas", icon: Wallet },
   { to: "/proyectos", label: "Proyectos", icon: Hammer },
@@ -57,7 +58,7 @@ const NAV = [
 
 const BOTTOM_NAV = [
   { to: "/", label: "Inicio", icon: LayoutDashboard },
-  { to: "/clientes", label: "Clientes", icon: Users },
+  { to: "/crm", label: "CRM", icon: Users },
   { to: "/cotizador", label: "Cotizador", icon: Calculator },
   { to: "/proyectos", label: "Proyectos", icon: Hammer },
 ] as const;
@@ -176,7 +177,11 @@ export function AppShell({
           </div>
         </header>
 
-        <main className={conversation ? "px-3 py-4 pb-20 sm:px-6 lg:pb-6" : "px-4 pt-6 pb-44 sm:px-6 lg:pb-28"}>
+        <main
+          className={
+            conversation ? "px-3 py-4 pb-20 sm:px-6 lg:pb-6" : "px-4 pt-6 pb-44 sm:px-6 lg:pb-28"
+          }
+        >
           {loadError ? (
             <div className="mb-6 rounded-sm border border-destructive/40 bg-destructive/5 p-4">
               <p className="text-sm font-medium text-destructive">

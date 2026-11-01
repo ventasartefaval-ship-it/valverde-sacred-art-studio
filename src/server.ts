@@ -47,6 +47,10 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      if (new URL(request.url).pathname === "/api/crm/whatsapp/webhook") {
+        const { handleWhatsAppWebhook } = await import("./lib/crm/whatsapp-store.server");
+        return handleWhatsAppWebhook(request);
+      }
       if (new URL(request.url).pathname.startsWith("/api/meta-ads/")) {
         const { handleMetaRequest } = await import("./lib/meta-ads/connection.server");
         return handleMetaRequest(request);
