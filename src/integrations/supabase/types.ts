@@ -547,6 +547,362 @@ export type Database = {
           },
         ]
       }
+      crm_activities: {
+        Row: {
+          action: string
+          channel: string | null
+          contacted_on: string | null
+          created_at: string
+          from_stage: string | null
+          id: string
+          note: string
+          opportunity_id: string
+          owner_user_id: string
+          request_id: string
+          to_stage: string
+        }
+        Insert: {
+          action: string
+          channel?: string | null
+          contacted_on?: string | null
+          created_at?: string
+          from_stage?: string | null
+          id?: string
+          note?: string
+          opportunity_id: string
+          owner_user_id: string
+          request_id: string
+          to_stage: string
+        }
+        Update: {
+          action?: string
+          channel?: string | null
+          contacted_on?: string | null
+          created_at?: string
+          from_stage?: string | null
+          id?: string
+          note?: string
+          opportunity_id?: string
+          owner_user_id?: string
+          request_id?: string
+          to_stage?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_activities_opportunity_id_fkey"
+            columns: ["opportunity_id"]
+            isOneToOne: false
+            referencedRelation: "crm_opportunities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crm_activities_owner_user_id_request_id_fkey"
+            columns: ["owner_user_id", "request_id"]
+            isOneToOne: true
+            referencedRelation: "crm_operations"
+            referencedColumns: ["owner_user_id", "request_id"]
+          },
+        ]
+      }
+      crm_operations: {
+        Row: {
+          created_at: string
+          opportunity_id: string
+          owner_user_id: string
+          payload: Json
+          request_id: string
+          result: Json | null
+        }
+        Insert: {
+          created_at?: string
+          opportunity_id: string
+          owner_user_id: string
+          payload: Json
+          request_id: string
+          result?: Json | null
+        }
+        Update: {
+          created_at?: string
+          opportunity_id?: string
+          owner_user_id?: string
+          payload?: Json
+          request_id?: string
+          result?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_operations_opportunity_id_fkey"
+            columns: ["opportunity_id"]
+            isOneToOne: false
+            referencedRelation: "crm_opportunities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      crm_opportunities: {
+        Row: {
+          ad_name: string
+          amount: number | null
+          archived: boolean
+          artwork: string
+          city: string
+          client_id: string | null
+          closed_on: string | null
+          confirmation_note: string
+          contact_name: string
+          created_at: string
+          deposit_amount: number
+          deposit_on: string | null
+          finish: string
+          id: string
+          last_contact_on: string | null
+          lost_reason: string
+          next_action: string
+          next_follow_up: string | null
+          notes: string
+          owner_user_id: string
+          phone: string
+          priority: string
+          source: string
+          stage: string
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          ad_name?: string
+          amount?: number | null
+          archived?: boolean
+          artwork: string
+          city?: string
+          client_id?: string | null
+          closed_on?: string | null
+          confirmation_note?: string
+          contact_name: string
+          created_at?: string
+          deposit_amount?: number
+          deposit_on?: string | null
+          finish?: string
+          id?: string
+          last_contact_on?: string | null
+          lost_reason?: string
+          next_action?: string
+          next_follow_up?: string | null
+          notes?: string
+          owner_user_id?: string
+          phone?: string
+          priority?: string
+          source?: string
+          stage?: string
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          ad_name?: string
+          amount?: number | null
+          archived?: boolean
+          artwork?: string
+          city?: string
+          client_id?: string | null
+          closed_on?: string | null
+          confirmation_note?: string
+          contact_name?: string
+          created_at?: string
+          deposit_amount?: number
+          deposit_on?: string | null
+          finish?: string
+          id?: string
+          last_contact_on?: string | null
+          lost_reason?: string
+          next_action?: string
+          next_follow_up?: string | null
+          notes?: string
+          owner_user_id?: string
+          phone?: string
+          priority?: string
+          source?: string
+          stage?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_opportunities_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      crm_whatsapp_conversations: {
+        Row: {
+          awaiting_piece: boolean
+          created_at: string
+          customer_id: string
+          handoff_reason: string
+          id: string
+          latest_at: string
+          medallion_explained: boolean
+          mode: string
+          name: string
+          needs_attention: boolean
+          opportunity_id: string
+          original_ad_id: string
+          owner_user_id: string
+          phone_number_id: string
+          requested_piece: string | null
+          version: number
+        }
+        Insert: {
+          awaiting_piece?: boolean
+          created_at?: string
+          customer_id: string
+          handoff_reason?: string
+          id?: string
+          latest_at: string
+          medallion_explained?: boolean
+          mode: string
+          name?: string
+          needs_attention?: boolean
+          opportunity_id: string
+          original_ad_id: string
+          owner_user_id: string
+          phone_number_id: string
+          requested_piece?: string | null
+          version?: number
+        }
+        Update: {
+          awaiting_piece?: boolean
+          created_at?: string
+          customer_id?: string
+          handoff_reason?: string
+          id?: string
+          latest_at?: string
+          medallion_explained?: boolean
+          mode?: string
+          name?: string
+          needs_attention?: boolean
+          opportunity_id?: string
+          original_ad_id?: string
+          owner_user_id?: string
+          phone_number_id?: string
+          requested_piece?: string | null
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_whatsapp_conversations_opportunity_id_fkey"
+            columns: ["opportunity_id"]
+            isOneToOne: false
+            referencedRelation: "crm_opportunities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      crm_whatsapp_messages: {
+        Row: {
+          body: string
+          conversation_id: string
+          created_at: string
+          id: string
+          kind: string
+          occurred_at: string
+          owner_user_id: string
+          phone_number_id: string
+          provider_id: string
+        }
+        Insert: {
+          body: string
+          conversation_id: string
+          created_at?: string
+          id?: string
+          kind: string
+          occurred_at: string
+          owner_user_id: string
+          phone_number_id: string
+          provider_id: string
+        }
+        Update: {
+          body?: string
+          conversation_id?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          occurred_at?: string
+          owner_user_id?: string
+          phone_number_id?: string
+          provider_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_whatsapp_messages_conversation_id_owner_user_id_fkey"
+            columns: ["conversation_id", "owner_user_id"]
+            isOneToOne: false
+            referencedRelation: "crm_whatsapp_conversations"
+            referencedColumns: ["id", "owner_user_id"]
+          },
+        ]
+      }
+      crm_whatsapp_outbox: {
+        Row: {
+          approved_at: string | null
+          body: string
+          conversation_id: string
+          created_at: string
+          id: string
+          inbound_message_id: string
+          kind: string
+          owner_user_id: string
+          policy_version: string
+          provider_id: string | null
+          reviewed_at: string | null
+          status: string
+        }
+        Insert: {
+          approved_at?: string | null
+          body: string
+          conversation_id: string
+          created_at?: string
+          id?: string
+          inbound_message_id: string
+          kind: string
+          owner_user_id: string
+          policy_version: string
+          provider_id?: string | null
+          reviewed_at?: string | null
+          status?: string
+        }
+        Update: {
+          approved_at?: string | null
+          body?: string
+          conversation_id?: string
+          created_at?: string
+          id?: string
+          inbound_message_id?: string
+          kind?: string
+          owner_user_id?: string
+          policy_version?: string
+          provider_id?: string | null
+          reviewed_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_whatsapp_outbox_conversation_id_owner_user_id_fkey"
+            columns: ["conversation_id", "owner_user_id"]
+            isOneToOne: false
+            referencedRelation: "crm_whatsapp_conversations"
+            referencedColumns: ["id", "owner_user_id"]
+          },
+          {
+            foreignKeyName: "crm_whatsapp_outbox_inbound_message_id_owner_user_id_fkey"
+            columns: ["inbound_message_id", "owner_user_id"]
+            isOneToOne: false
+            referencedRelation: "crm_whatsapp_messages"
+            referencedColumns: ["id", "owner_user_id"]
+          },
+        ]
+      }
       customer_payments: {
         Row: {
           amount: number
@@ -1312,6 +1668,144 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      notion_connection_owners: {
+        Row: {
+          connection_id: string
+          created_at: string
+          data_source_id: string
+          database_id: string
+          enabled: boolean
+          owner_user_id: string
+          target_page_id: string
+          updated_at: string
+          verified_at: string
+          writes_approved_at: string | null
+        }
+        Insert: {
+          connection_id: string
+          created_at?: string
+          data_source_id: string
+          database_id: string
+          enabled?: boolean
+          owner_user_id: string
+          target_page_id: string
+          updated_at?: string
+          verified_at: string
+          writes_approved_at?: string | null
+        }
+        Update: {
+          connection_id?: string
+          created_at?: string
+          data_source_id?: string
+          database_id?: string
+          enabled?: boolean
+          owner_user_id?: string
+          target_page_id?: string
+          updated_at?: string
+          verified_at?: string
+          writes_approved_at?: string | null
+        }
+        Relationships: []
+      }
+      notion_sync_settings: {
+        Row: {
+          consent_at: string
+          created_at: string
+          data_source_id: string
+          database_id: string
+          owner_user_id: string
+          status_type: string
+          target_title: string
+          updated_at: string
+        }
+        Insert: {
+          consent_at: string
+          created_at?: string
+          data_source_id: string
+          database_id: string
+          owner_user_id?: string
+          status_type?: string
+          target_title?: string
+          updated_at?: string
+        }
+        Update: {
+          consent_at?: string
+          created_at?: string
+          data_source_id?: string
+          database_id?: string
+          owner_user_id?: string
+          status_type?: string
+          target_title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      notion_task_links: {
+        Row: {
+          connection_id: string
+          created_at: string
+          data_source_id: string
+          lock_id: string | null
+          locked_until: string | null
+          note_id: string
+          owner_user_id: string
+          page_id: string | null
+          remote_edited_at: string | null
+          state: string
+          synced_at: string | null
+          synced_hash: string | null
+          updated_at: string
+          url: string | null
+        }
+        Insert: {
+          connection_id: string
+          created_at?: string
+          data_source_id: string
+          lock_id?: string | null
+          locked_until?: string | null
+          note_id: string
+          owner_user_id: string
+          page_id?: string | null
+          remote_edited_at?: string | null
+          state?: string
+          synced_at?: string | null
+          synced_hash?: string | null
+          updated_at?: string
+          url?: string | null
+        }
+        Update: {
+          connection_id?: string
+          created_at?: string
+          data_source_id?: string
+          lock_id?: string | null
+          locked_until?: string | null
+          note_id?: string
+          owner_user_id?: string
+          page_id?: string | null
+          remote_edited_at?: string | null
+          state?: string
+          synced_at?: string | null
+          synced_hash?: string | null
+          updated_at?: string
+          url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notion_task_links_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "notion_connection_owners"
+            referencedColumns: ["connection_id"]
+          },
+          {
+            foreignKeyName: "notion_task_links_note_id_fkey"
+            columns: ["note_id"]
+            isOneToOne: true
+            referencedRelation: "work_notes"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       production_steps: {
         Row: {
@@ -2409,6 +2903,7 @@ export type Database = {
       work_notes: {
         Row: {
           archived: boolean
+          client_id: string | null
           completed: boolean
           content: string
           created_at: string
@@ -2416,12 +2911,24 @@ export type Database = {
           due_date: string | null
           id: string
           kind: string
+          notion_conflict: Json | null
+          notion_page_id: string | null
+          notion_remote_edited_at: string | null
+          notion_sync_enabled: boolean
+          notion_sync_error: string | null
+          notion_synced_at: string | null
+          notion_synced_hash: string | null
+          notion_url: string | null
           owner_user_id: string
+          priority: string | null
+          project_id: string | null
+          status: string | null
           title: string
           updated_at: string
         }
         Insert: {
           archived?: boolean
+          client_id?: string | null
           completed?: boolean
           content?: string
           created_at?: string
@@ -2429,12 +2936,24 @@ export type Database = {
           due_date?: string | null
           id?: string
           kind?: string
+          notion_conflict?: Json | null
+          notion_page_id?: string | null
+          notion_remote_edited_at?: string | null
+          notion_sync_enabled?: boolean
+          notion_sync_error?: string | null
+          notion_synced_at?: string | null
+          notion_synced_hash?: string | null
+          notion_url?: string | null
           owner_user_id?: string
+          priority?: string | null
+          project_id?: string | null
+          status?: string | null
           title: string
           updated_at?: string
         }
         Update: {
           archived?: boolean
+          client_id?: string | null
           completed?: boolean
           content?: string
           created_at?: string
@@ -2442,11 +2961,37 @@ export type Database = {
           due_date?: string | null
           id?: string
           kind?: string
+          notion_conflict?: Json | null
+          notion_page_id?: string | null
+          notion_remote_edited_at?: string | null
+          notion_sync_enabled?: boolean
+          notion_sync_error?: string | null
+          notion_synced_at?: string | null
+          notion_synced_hash?: string | null
+          notion_url?: string | null
           owner_user_id?: string
+          priority?: string | null
+          project_id?: string | null
+          status?: string | null
           title?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "work_notes_client_fk"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "work_notes_project_fk"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       work_photos: {
         Row: {
@@ -2513,6 +3058,61 @@ export type Database = {
         }
         Returns: undefined
       }
+      claim_notion_task: {
+        Args: { p_connection: string; p_lock: string; p_note: string }
+        Returns: {
+          connection_id: string
+          created_at: string
+          data_source_id: string
+          lock_id: string | null
+          locked_until: string | null
+          note_id: string
+          owner_user_id: string
+          page_id: string | null
+          remote_edited_at: string | null
+          state: string
+          synced_at: string | null
+          synced_hash: string | null
+          updated_at: string
+          url: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "notion_task_links"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      claim_notion_task_server: {
+        Args: {
+          p_connection: string
+          p_lock: string
+          p_note: string
+          p_owner: string
+        }
+        Returns: {
+          connection_id: string
+          created_at: string
+          data_source_id: string
+          lock_id: string | null
+          locked_until: string | null
+          note_id: string
+          owner_user_id: string
+          page_id: string | null
+          remote_edited_at: string | null
+          state: string
+          synced_at: string | null
+          synced_hash: string | null
+          updated_at: string
+          url: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "notion_task_links"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       commercial_mail_runtime: {
         Args: {
           p_key?: string
@@ -2538,6 +3138,62 @@ export type Database = {
           p_reason: string
         }
         Returns: undefined
+      }
+      crm_whatsapp_claim_reply: {
+        Args: {
+          p_approved_after: string
+          p_id: string
+          p_initial_review?: boolean
+          p_owner: string
+          p_policy: string
+        }
+        Returns: Json
+      }
+      crm_whatsapp_finish_reply: {
+        Args: {
+          p_id: string
+          p_owner: string
+          p_provider?: string
+          p_status: string
+        }
+        Returns: undefined
+      }
+      crm_whatsapp_receive: {
+        Args: {
+          p_ad: string
+          p_customer: string
+          p_handoff: Json
+          p_kind: string
+          p_name: string
+          p_occurred: string
+          p_owner: string
+          p_phone: string
+          p_provider: string
+          p_reply: string
+          p_state: Json
+          p_text: string
+          p_version: number
+        }
+        Returns: Json
+      }
+      crm_whatsapp_review_reply: { Args: { p_id: string }; Returns: undefined }
+      crm_whatsapp_takeover: {
+        Args: { p_id: string; p_version: number }
+        Returns: undefined
+      }
+      finish_notion_task_server: {
+        Args: {
+          p_hash: string
+          p_lock: string
+          p_note: string
+          p_owner: string
+          p_page: string
+          p_pull?: Json
+          p_remote_edited: string
+          p_url: string
+          p_version: string
+        }
+        Returns: boolean
       }
       is_commission_admin: { Args: never; Returns: boolean }
       manage_artwork: {
@@ -2619,6 +3275,16 @@ export type Database = {
       }
       register_historical_commission: { Args: { p_entry: Json }; Returns: Json }
       register_loan_payment: { Args: { entry: Json }; Returns: Json }
+      save_crm_opportunity: {
+        Args: {
+          p_activity?: Json
+          p_expected_version: number
+          p_id: string
+          p_request_id: string
+          p_value: Json
+        }
+        Returns: Json
+      }
       save_sale_schedule: {
         Args: {
           p_project: string
