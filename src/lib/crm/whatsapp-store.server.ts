@@ -40,6 +40,38 @@ export function createWhatsAppStore(
         env,
         http,
         store: {
+          async canContinue(id) {
+            const filter = new URLSearchParams({
+              select: "conversation_id,inbound_message_id,status",
+              id: "eq." + id,
+              owner_user_id: "eq." + owner,
+              limit: "1",
+            });
+            const outbox = (await call("crm_whatsapp_outbox?" + filter))?.[0];
+            if (!outbox || outbox.status !== "sending") return false;
+            const target = new URLSearchParams({
+              select: "mode,needs_attention,latest_at",
+              id: "eq." + outbox.conversation_id,
+              owner_user_id: "eq." + owner,
+              phone_number_id: "eq." + phone,
+              limit: "1",
+            });
+            const conversation = (await call("crm_whatsapp_conversations?" + target))?.[0];
+            if (conversation?.mode !== "human" || !conversation.needs_attention) return false;
+            const latest = new URLSearchParams({
+              select: "id,occurred_at",
+              conversation_id: "eq." + outbox.conversation_id,
+              owner_user_id: "eq." + owner,
+              phone_number_id: "eq." + phone,
+              order: "occurred_at.desc,created_at.desc",
+              limit: "1",
+            });
+            const inbound = (await call("crm_whatsapp_messages?" + latest))?.[0];
+            return (
+              inbound?.id === outbox.inbound_message_id &&
+              inbound.occurred_at === conversation.latest_at
+            );
+          },
           claim: (id, policy, approvedAfter, initialReview) =>
             call("rpc/crm_whatsapp_claim_reply", "POST", {
               p_owner: owner,

@@ -1,3 +1,4 @@
+import { encodeCatalogReply, type ApprovedCatalog } from "./catalog-model";
 /** Draft conversation rules. This module never sends messages or writes payments. */
 export type AttentionState = {
   mode: "automatic" | "human" | "stopped";
@@ -31,6 +32,8 @@ export function planAttention(input: {
   eligibleConversation: boolean;
   /** Trusted server date; never take this value from a customer's message. */
   today?: string;
+  /** Private owner-approved catalog; the webhook supplies it, never the customer. */
+  catalog?: ApprovedCatalog | null;
 }): AttentionPlan {
   const state = { ...input.state };
   const stay = (replyDraft: string | null): AttentionPlan => ({ state, replyDraft, handoff: null });
@@ -62,6 +65,30 @@ export function planAttention(input: {
     )
   )
     return pass("Atención personal solicitada");
+
+  if (/\b(ningun[oa](s)? de (est[oa]s|es[oa]s)|no (me gusta|quiero) ninguna)\b/.test(t))
+    return pass("Ninguna de las opciones le interesa; continuar personalmente");
+
+  const lastSupper = /\b(ultima cena|santa cena|last supper)\b/.test(t);
+  const differentNamedPiece =
+    /\b(crucifijo|cruz|retrato|paisaje|virgen|mural|retablo|busto)\b/.test(t);
+  if (lastSupper && !differentNamedPiece) {
+    const handoff = pass("Última Cena solicitada; continuar el seguimiento", "Última Cena");
+    if (
+      /\b(no|sin)\b.{0,30}\b(ultima cena|santa cena|last supper)\b/.test(t) ||
+      /\b(comprar|reservar|separar|encargar|pague|transferi|comprobante|personalizad[oa]|envio|descuento)\b/.test(
+        t,
+      )
+    )
+      return handoff;
+    if (input.catalog?.items.length)
+      return { ...handoff, replyDraft: encodeCatalogReply(input.catalog) };
+    return {
+      ...handoff,
+      replyDraft:
+        "Con gusto. Te paso con la persona del taller para mostrarte las opciones de la Última Cena.",
+    };
+  }
 
   // Negated product requests remain ambiguous: a person resolves them without a false sale.
   const anotherPiece =

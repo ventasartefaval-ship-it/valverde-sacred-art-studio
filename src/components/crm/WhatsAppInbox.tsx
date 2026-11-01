@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { MessageCircle, RefreshCw, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { decodeCatalogReply } from "@/lib/crm/catalog-model";
 import {
   Dialog,
   DialogContent,
@@ -253,68 +254,90 @@ export function WhatsAppInbox({
             <p className="text-sm text-muted-foreground">Cargando mensajes…</p>
           ) : (
             <ol className="space-y-3">
-              {timeline.map((item) => (
-                <li
-                  key={item.direction + item.id}
-                  className={
-                    item.direction === "inbound"
-                      ? "mr-6 rounded-xl border p-3"
-                      : "ml-6 rounded-xl border bg-muted/40 p-3"
-                  }
-                >
-                  <div className="mb-2 flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
-                    <span>
-                      {item.direction === "inbound"
-                        ? "Cliente"
-                        : "Agente · " +
-                          (demonstration && item.status === "accepted"
-                            ? "Aprobada en demostración"
-                            : (labels[item.status] ?? "Estado por comprobar"))}
-                    </span>
-                    <span>{time(item.at)}</span>
-                  </div>
-                  <p className="whitespace-pre-wrap break-words text-sm">{item.body}</p>
-                  {item.direction === "outbound" && item.status === "draft" && (
-                    <Button
-                      className="mt-3"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() =>
-                        void act(async () => {
-                          const result = await api.review(item.id);
-                          toast.success(
-                            demonstration
-                              ? "Respuesta aprobada en demostración. No se envió ningún mensaje."
-                              : result.status === "accepted"
-                                ? "WhatsApp aceptó la respuesta. Todavía no confirma su lectura."
-                                : "Revisión guardada. El envío aún no está confirmado.",
-                          );
-                        })
-                      }
-                    >
-                      {busy ? "Comprobando…" : "Aprobar esta respuesta"}
-                    </Button>
-                  )}
-                  {item.direction === "outbound" &&
-                    item.status === "accepted" &&
-                    !item.reviewed_at && (
+              {timeline.map((item) => {
+                const catalog =
+                  item.direction === "outbound" ? decodeCatalogReply(item.body) : null;
+                return (
+                  <li
+                    key={item.direction + item.id}
+                    className={
+                      item.direction === "inbound"
+                        ? "mr-6 rounded-xl border p-3"
+                        : "ml-6 rounded-xl border bg-muted/40 p-3"
+                    }
+                  >
+                    <div className="mb-2 flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+                      <span>
+                        {item.direction === "inbound"
+                          ? "Cliente"
+                          : "Agente · " +
+                            (demonstration && item.status === "accepted"
+                              ? "Aprobada en demostración"
+                              : (labels[item.status] ?? "Estado por comprobar"))}
+                      </span>
+                      <span>{time(item.at)}</span>
+                    </div>
+                    {catalog ? (
+                      <div className="space-y-2 text-sm">
+                        <p>Opciones de la Última Cena para compartir con el cliente:</p>
+                        <ul className="list-inside list-disc">
+                          {catalog.items.map((media, index) => (
+                            <li key={media.key}>
+                              Opción {index + 1}: {media.title} ·{" "}
+                              {media.type === "video" ? "Video" : "Foto"}
+                            </li>
+                          ))}
+                        </ul>
+                        <p className="text-muted-foreground">
+                          Se pregunta cuál le interesa y la conversación queda bajo tu atención para
+                          continuar.
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="whitespace-pre-wrap break-words text-sm">{item.body}</p>
+                    )}
+                    {item.direction === "outbound" && item.status === "draft" && (
                       <Button
-                        variant="outline"
                         className="mt-3"
                         size="sm"
                         disabled={busy}
                         onClick={() =>
                           void act(async () => {
-                            await api.review(item.id);
-                            toast.success("Respuesta marcada como revisada.");
+                            const result = await api.review(item.id);
+                            toast.success(
+                              demonstration
+                                ? "Respuesta aprobada en demostración. No se envió ningún mensaje."
+                                : result.status === "accepted"
+                                  ? "WhatsApp aceptó la respuesta. Todavía no confirma su lectura."
+                                  : "Revisión guardada. El envío aún no está confirmado.",
+                            );
                           })
                         }
                       >
-                        Marcar como revisada
+                        {busy ? "Comprobando…" : "Aprobar esta respuesta"}
                       </Button>
                     )}
-                </li>
-              ))}
+                    {item.direction === "outbound" &&
+                      item.status === "accepted" &&
+                      !item.reviewed_at && (
+                        <Button
+                          variant="outline"
+                          className="mt-3"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() =>
+                            void act(async () => {
+                              await api.review(item.id);
+                              toast.success("Respuesta marcada como revisada.");
+                            })
+                          }
+                        >
+                          Marcar como revisada
+                        </Button>
+                      )}
+                  </li>
+                );
+              })}
             </ol>
           )}
         </DialogContent>

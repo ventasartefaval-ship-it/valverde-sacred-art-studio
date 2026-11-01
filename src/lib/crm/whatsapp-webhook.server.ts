@@ -9,6 +9,7 @@ import {
   validWhatsAppSignature,
   type WhatsAppInbound,
 } from "./whatsapp-inbound";
+import { readApprovedCatalog } from "./catalog-model";
 export const WHATSAPP_WEBHOOK = "/api/crm/whatsapp/webhook";
 export type InboundSnapshot = { version: number; state: AttentionState; latestAt: string } | null;
 export interface WhatsAppInboxStore {
@@ -140,7 +141,13 @@ export function createWhatsAppWebhook(deps: {
                         message: event.text,
                       },
               }
-            : planAttention({ state, text: event.text, enabled: true, eligibleConversation: true });
+            : planAttention({
+                state,
+                text: event.text,
+                enabled: true,
+                eligibleConversation: true,
+                catalog: readApprovedCatalog(env, deps.now?.()),
+              });
         await store.save(event, prior, plan);
       }
       // Success means durable receipt only. This endpoint never sends a message.
