@@ -4,11 +4,18 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 const module = { exports: {} };
+const catalogModule = { exports: {} };
+vm.runInNewContext(
+  ts.transpileModule(readFileSync("src/lib/crm/catalog-model.ts", "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText,
+  { module: catalogModule, exports: catalogModule.exports },
+);
 vm.runInNewContext(
   ts.transpileModule(readFileSync("src/lib/crm/attention-model.ts", "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText,
-  { module, exports: module.exports },
+  { module, exports: module.exports, require: () => catalogModule.exports },
 );
 const { planAttention, initialAttentionState } = module.exports;
 const run = (text, state = initialAttentionState(), options = {}) =>
