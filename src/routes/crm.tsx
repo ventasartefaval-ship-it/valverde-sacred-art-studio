@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
 import { WhatsAppInbox } from "@/components/crm/WhatsAppInbox";
+import { WhatsAppConnection } from "@/components/crm/WhatsAppConnection";
 import { CrmWorkspace } from "@/components/crm/CrmWorkspace";
 import { useStore } from "@/lib/store";
 
@@ -25,6 +26,7 @@ function CrmPage() {
         </Link>
       </div>
       <div className="space-y-6">
+        <WhatsAppConnection />
         <WhatsAppInbox />
         <CrmWorkspace clients={clients} />
       </div>
