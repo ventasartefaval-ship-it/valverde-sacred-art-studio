@@ -52,14 +52,15 @@ export function createDictationController(
 ) {
   const owner = {};
   let disposed = false;
-  let active: {
+  type Session = {
     recognition: Recognition;
     text: string;
     stopped: boolean;
     startTimer?: ReturnType<typeof setTimeout>;
     stopTimer?: ReturnType<typeof setTimeout>;
-  } | null = null;
-  function finish(session: NonNullable<typeof active>, commit: boolean, message = "") {
+  };
+  let active: Session | null = null;
+  function finish(session: Session, commit: boolean, message = "") {
     if (active !== session) return;
     active = null;
     if (session.startTimer !== undefined) timers.clear(session.startTimer);
@@ -92,7 +93,7 @@ export function createDictationController(
         callbacks.error("No se pudo iniciar el micrófono. Usa el dictado del teclado o vuelve a intentarlo.");
         return;
       }
-      const session: NonNullable<typeof active> = { recognition: r, text: "", stopped: false };
+      const session: Session = { recognition: r, text: "", stopped: false };
       active = session;
       microphoneOwner = owner;
       r.lang = "es-EC";
