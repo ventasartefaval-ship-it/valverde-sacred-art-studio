@@ -13,6 +13,20 @@ vm.runInNewContext(
 const { planAttention, initialAttentionState } = module.exports;
 const run = (text, state = initialAttentionState(), options = {}) =>
   planAttention({ text, state, enabled: true, eligibleConversation: true, ...options });
+test("Pedir una foto del medallón deriva a la propietaria mientras no hay una imagen aprobada", () => {
+  assert.equal(run("¿Me mandas una foto del medallón?").state.mode, "human");
+});
+test("Pregunta la ciudad y conserva la respuesta sin bloquear el pase por otra obra", () => {
+  const first = run("¿Cuánto cuesta?");
+  assert.match(first.replyDraft, /¿De qué ciudad nos escribes\?/);
+  const second = run("Soy de Cuenca", first.state);
+  assert.equal(second.state.city, "Cuenca");
+  assert.equal(second.handoff, null);
+  assert.doesNotMatch(run("¿Cuánto cuesta?", second.state).replyDraft, /qué ciudad/);
+  assert.equal(run("Guayaquil", first.state).state.city, "Guayaquil");
+  assert.equal(run("Quiero un retrato", first.state).state.mode, "human");
+  assert.equal(run("Quiero reservar", first.state).state.mode, "human");
+});
 test("El flujo permanece apagado si no está aprobado o la conversación no pertenece al anuncio autorizado", () => {
   assert.equal(run("cuánto cuesta", undefined, { enabled: false }).replyDraft, null);
   assert.equal(run("cuánto cuesta", undefined, { eligibleConversation: false }).replyDraft, null);
