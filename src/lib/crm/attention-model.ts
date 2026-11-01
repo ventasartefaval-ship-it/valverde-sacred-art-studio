@@ -85,6 +85,8 @@ export function planAttention(input: {
     state.awaitingPiece = true;
     return stay("¿Qué tipo de pieza buscas?");
   }
+  if (/\b(fotos?|fotografias?|imagenes?|videos?|catalogo)\b/.test(t))
+    return pass("Foto o referencia solicitada; requiere atención personal");
   if (
     /\b(pintad[oa]|pintura|colores?|personalizad[oa]|a medida|descuento|rebaja|tarjeta|cuotas|envio|envios|flete)\b/.test(
       t,
