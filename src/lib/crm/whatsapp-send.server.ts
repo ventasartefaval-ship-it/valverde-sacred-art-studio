@@ -83,7 +83,7 @@ export async function dispatchWhatsAppReply(
           type: "text",
           text: { body: claim.body, preview_url: false },
         }),
-        redirect: "error",
+        redirect: "manual",
         signal: AbortSignal.timeout(8000),
       },
     );
@@ -104,3 +104,4 @@ export async function dispatchWhatsAppReply(
     /* Never resend an unconfirmed accepted request. */
   }
 }
+
