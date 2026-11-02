@@ -17,6 +17,7 @@ test(
       await db.query("INSERT INTO auth.users VALUES ($1),($2)", [owner, other]);
       await db.exec(readFileSync("docs/pending-migrations/0038_crm_sales.sql", "utf8"));
       await db.exec(readFileSync("docs/pending-migrations/0039_crm_whatsapp_inbox.sql", "utf8"));
+      await db.exec(readFileSync("docs/pending-migrations/0040_crm_unknown_referral.sql", "utf8"));
       const now = (await db.query("SELECT now()::text AS t")).rows[0].t;
       const state = { mode: "automatic", awaitingPiece: false, medallionExplained: true };
       const as = async (role, id = "") => {
@@ -213,6 +214,94 @@ test(
               .n,
             2,
           );
+        },
+      );
+      await t.test(
+        "La prueba sin referencia conserva origen WhatsApp, anuncio nulo y revisión humana sin venta",
+        async () => {
+          await as("service_role");
+          const args = [
+            owner,
+            "456",
+            "593990000001",
+            "wamid.test.no-referral",
+            "Prueba",
+            "text",
+            "Información del medallón",
+            now,
+            null,
+            null,
+            JSON.stringify({ mode: "human", awaitingPiece: false, medallionExplained: false }),
+            JSON.stringify({
+              reason: "[PRUEBA] Revisar respuesta",
+              requestedPiece: "[PRUEBA] Conexión de WhatsApp",
+            }),
+            "Respuesta de prueba",
+          ];
+          const receive = () =>
+            db.query(
+              "SELECT public.crm_whatsapp_receive($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12::jsonb,$13) AS v",
+              args,
+            );
+          const first = (await receive()).rows[0].v;
+          assert.equal((await receive()).rows[0].v.duplicate, true);
+          const row = (
+            await db.query(
+              "SELECT original_ad_id,mode FROM public.crm_whatsapp_conversations WHERE id=$1",
+              [first.conversation_id],
+            )
+          ).rows[0];
+          assert.equal(row.original_ad_id, null);
+          assert.equal(row.mode, "human");
+          await db.exec("RESET ROLE");
+          const opportunity = (
+            await db.query(
+              "SELECT o.source,o.ad_name,o.amount,o.stage FROM public.crm_opportunities o JOIN public.crm_whatsapp_conversations c ON c.opportunity_id=o.id WHERE c.id=$1",
+              [first.conversation_id],
+            )
+          ).rows[0];
+          assert.equal(opportunity.source, "WhatsApp");
+          assert.equal(opportunity.ad_name, "");
+          assert.equal(opportunity.amount, null);
+          assert.equal(opportunity.stage, "Consulta");
+          await as("service_role");
+          assert.equal(
+            (
+              await db.query(
+                "SELECT public.crm_whatsapp_claim_reply($1,$2,$3,now()-interval '1 hour',true) AS v",
+                [owner, first.outbox_id, "medallion-2026-11-01-15nov"],
+              )
+            ).rows[0].v,
+            null,
+          );
+          await as("authenticated", other);
+          await assert.rejects(receive(), /permission denied/);
+          await as("service_role");
+          args[2] = "593990000002";
+          args[3] = "wamid.review.second";
+          args[10] = JSON.stringify(state);
+          args[11] = null;
+          const second = (await receive()).rows[0].v;
+          const claim = async (id) =>
+            (
+              await db.query(
+                "SELECT public.crm_whatsapp_claim_reply($1,$2,$3,now()-interval '1 hour',true) AS v",
+                [owner, id, "medallion-2026-11-01-15nov"],
+              )
+            ).rows[0].v;
+          assert.equal(await claim(second.outbox_id), null);
+          await as("authenticated", owner);
+          await db.query("SELECT public.crm_whatsapp_review_reply($1)", [second.outbox_id]);
+          await as("service_role");
+          assert.equal((await claim(second.outbox_id)).id, second.outbox_id);
+          await db.query(
+            "SELECT public.crm_whatsapp_finish_reply($1,$2,'accepted','wamid.second.accepted')",
+            [owner, second.outbox_id],
+          );
+          args[3] = "wamid.review.third";
+          args[9] = 2;
+          const third = (await receive()).rows[0].v;
+          assert.equal((await claim(third.outbox_id)).id, third.outbox_id);
         },
       );
     } finally {
