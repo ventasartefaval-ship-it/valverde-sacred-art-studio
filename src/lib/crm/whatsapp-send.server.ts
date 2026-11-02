@@ -94,7 +94,18 @@ export async function dispatchWhatsAppReply(
         result = "accepted";
         providerId = value;
       }
-    } else if (response.status >= 400 && response.status < 500) result = "failed";
+    } else if (response.status >= 400 && response.status < 500) {
+      result = "failed";
+      const payload = await response.json().catch(() => null);
+      const code = payload?.error?.code,
+        subcode = payload?.error?.error_subcode;
+      // Diagnostic metadata only. Never log the body, message, recipient or credentials.
+      console.warn("valverde_whatsapp_send_rejected", {
+        status: response.status,
+        code: Number.isSafeInteger(code) ? code : null,
+        subcode: Number.isSafeInteger(subcode) ? subcode : null,
+      });
+    }
   } catch {
     /* No second request after a timeout or unknown provider response. */
   }
@@ -104,4 +115,3 @@ export async function dispatchWhatsAppReply(
     /* Never resend an unconfirmed accepted request. */
   }
 }
-
