@@ -28,7 +28,7 @@ export function createWhatsAppStore(
       method,
       headers,
       ...(body ? { body: JSON.stringify(body) } : {}),
-      redirect: "error",
+      redirect: "manual",
       signal: AbortSignal.timeout(10000),
     });
     if (!response.ok) throw new Error("WhatsApp storage unavailable");
@@ -148,3 +148,4 @@ export function createWhatsAppStore(
 }
 export const handleWhatsAppWebhook = (request: Request) =>
   createWhatsAppWebhook({ env: process.env, store: createWhatsAppStore(process.env) })(request);
+
