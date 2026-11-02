@@ -49,7 +49,7 @@ export function WhatsAppConnection() {
         <p className="text-sm">
           {result.sendEnabled ? "Envío habilitado." : "Envío desactivado."}{" "}
           {result.initialReview
-            ? "Las primeras cinco respuestas requieren tu aprobación."
+            ? "Las primeras dos respuestas requieren tu aprobación."
             : "Revisión inicial desactivada."}
         </p>
       )}
