@@ -1,5 +1,6 @@
 type Env = Record<string, string | undefined>;
 export type WhatsAppConnection = {
+  revision: "transport-manual-2";
   status:
     | "configuration_missing"
     | "access_denied"
@@ -28,7 +29,7 @@ function config(env: Env): Config | null {
   return { phone, business, app, base: `https://graph.facebook.com/${version}/`, token };
 }
 async function graph(c: Config, path: string, http: typeof fetch, method: "GET" | "POST" = "GET") {
-  const response = await http(c.base + path, {
+  const response = await http.call(globalThis, c.base + path, {
     method,
     headers: { Authorization: "Bearer " + c.token },
     redirect: "manual",
@@ -48,6 +49,7 @@ export async function inspectWhatsAppConnection(
     initialReview: env["WHATSAPP_INITIAL_REVIEW_ENABLED"] !== "false",
   };
   const result = (status: WhatsAppConnection["status"], message: string): WhatsAppConnection => ({
+    revision: "transport-manual-2",
     status,
     message,
     ...flags,
@@ -108,8 +110,10 @@ export async function inspectWhatsAppConnection(
       "Meta confirmó el número y la suscripción del agente. Falta comprobar una consulta real del anuncio en esta bandeja.",
     );
   } catch (error) {
-    const name = error instanceof Error ? error.name : "";
-    const message = error instanceof Error ? error.message : "";
+    const detail =
+      error && typeof error === "object" ? (error as { name?: unknown; message?: unknown }) : {};
+    const name = typeof detail.name === "string" ? detail.name : "";
+    const message = typeof detail.message === "string" ? detail.message : "";
     if (name === "AbortError" || name === "TimeoutError")
       return result(
         "check_failed",
@@ -124,6 +128,11 @@ export async function inspectWhatsAppConnection(
       return result(
         "check_failed",
         "El servidor no pudo iniciar la consulta a Meta. Hace falta ajustar la conexión del servidor; no se enviaron mensajes.",
+      );
+    if (/Invalid redirect value|unsupported redirect/i.test(message))
+      return result(
+        "check_failed",
+        "La versión del servidor aún no admite la configuración de red actual. Hace falta completar su publicación; no se enviaron mensajes.",
       );
     return result(
       "check_failed",
