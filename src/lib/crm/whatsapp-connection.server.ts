@@ -55,6 +55,11 @@ export async function inspectWhatsAppConnection(
   const c = config(env);
   if (!c)
     return result("configuration_missing", "Falta completar la configuración privada de WhatsApp.");
+  if (!/^E[A-Za-z0-9_-]{30,4095}$/.test(c.token))
+    return result(
+      "access_denied",
+      "La clave de acceso guardada no tiene el formato de un identificador de Meta. Hay que volver a copiar el identificador de acceso completo al campo privado, sin títulos ni texto adicional.",
+    );
   try {
     const number = await graph(c, c.phone + "?fields=id,platform_type,is_on_biz_app", http);
     if (!number.ok)
@@ -102,10 +107,27 @@ export async function inspectWhatsAppConnection(
       "ready",
       "Meta confirmó el número y la suscripción del agente. Falta comprobar una consulta real del anuncio en esta bandeja.",
     );
-  } catch {
+  } catch (error) {
+    const name = error instanceof Error ? error.name : "";
+    const message = error instanceof Error ? error.message : "";
+    if (name === "AbortError" || name === "TimeoutError")
+      return result(
+        "check_failed",
+        "Meta no respondió dentro del tiempo de comprobación. No se enviaron mensajes.",
+      );
+    if (/ByteString|invalid header|Headers.*invalid/i.test(message))
+      return result(
+        "access_denied",
+        "La clave guardada contiene caracteres que impiden autenticar con Meta. Hay que volver a copiar el identificador de acceso completo al campo privado.",
+      );
+    if (/Illegal invocation|illegal receiver|bound to context/i.test(message))
+      return result(
+        "check_failed",
+        "El servidor no pudo iniciar la consulta a Meta. Hace falta ajustar la conexión del servidor; no se enviaron mensajes.",
+      );
     return result(
       "check_failed",
-      "No se pudo completar la comprobación con Meta. No se enviaron mensajes; vuelve a comprobar el estado.",
+      "El servidor no pudo completar la conexión segura con Meta. No se enviaron mensajes; vuelve a comprobar el estado.",
     );
   }
 }
