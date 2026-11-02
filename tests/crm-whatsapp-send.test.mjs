@@ -96,7 +96,7 @@ test("Una respuesta reclamada se envía una sola vez, con aprobación inicial y 
   assert.equal(h.claims[0][3], true);
   const [url, options] = h.calls[0];
   assert.equal(url, "https://graph.facebook.com/v99.0/456/messages");
-  assert.equal(options.redirect, "error");
+  assert.equal(options.redirect, "manual");
   assert.equal(options.headers.Authorization, "Bearer synthetic-token");
   assert.equal(JSON.parse(options.body).to, "593991234567");
   assert.deepEqual(h.finished, [["reply-1", "accepted", "wamid.synthetic.reply"]]);
@@ -115,9 +115,13 @@ test("Un timeout, error del proveedor o aceptación ambigua no provoca reenvío 
     assert.equal(h.calls.length, 1);
     assert.equal(h.finished[0][1], "uncertain");
   }
-  const denied = setup({}, () => new Response("{}", { status: 403 }));
-  await denied.send();
-  assert.equal(denied.finished[0][1], "failed");
+  for (const status of [307, 403]) {
+    const denied = setup({}, () => new Response("{}", { status }));
+    await denied.send();
+    await denied.send();
+    assert.equal(denied.calls.length, 1);
+    assert.equal(denied.finished[0][1], "failed");
+  }
 });
 test("Otro número, destinatario inválido o promesa vencida no llega a la API", async () => {
   for (const patch of [
