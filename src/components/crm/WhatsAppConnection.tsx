@@ -30,6 +30,7 @@ export function WhatsAppConnection() {
   }
   return (
     <section
+      data-connection-revision={result?.revision}
       className="space-y-3 rounded-2xl border bg-card p-4 sm:p-5"
       aria-label="Conexión de WhatsApp"
     >
