@@ -165,6 +165,105 @@ test("Una conversación ajena al anuncio aprobado no dispara respuestas ni captu
   await h.handler(await request(envelope({ referral: { source_type: "ad", source_id: "999" } })));
   assert.equal(h.events.length, 0);
 });
+test("Solo el teléfono de prueba autorizado y dentro de 30 minutos crea una revisión identificada, sin valor de venta", async () => {
+  const h = setup({
+    ...env,
+    WHATSAPP_TEST_CUSTOMER_ID: "593991234567",
+    WHATSAPP_TEST_STARTED_AT: new Date(now - 5000).toISOString(),
+  });
+  await h.handler(await request(envelope({ referral: undefined })));
+  assert.equal(h.events.length, 1);
+  assert.equal(h.events[0].adId, null);
+  assert.equal(h.plans[0].state.mode, "human");
+  assert.equal(h.plans[0].state.medallionExplained, false);
+  assert.match(h.plans[0].handoff.requestedPiece, /PRUEBA/);
+  assert.match(h.plans[0].replyDraft, /285/);
+});
+test("Una consulta por medallón escultórico entra sin referencia conservando anuncio nulo", async () => {
+  const h = setup({ ...env, WHATSAPP_APPROVED_POLICY: "medallion-2026-11-01-15nov" });
+  await h.handler(
+    await request(
+      envelope({
+        referral: undefined,
+        text: { body: "¿Cuál es el precio del medallón escultórico?" },
+      }),
+    ),
+  );
+  assert.equal(h.events.length, 1);
+  assert.equal(h.events[0].adId, null);
+  assert.match(h.plans[0].replyDraft, /\$285/);
+});
+test("La excepción no captura saludos u otras obras; las consultas mixtas derivan y siguen necesitando política aprobada", async () => {
+  for (const body of ["Hola", "Quiero un retrato"]) {
+    const h = setup({ ...env, WHATSAPP_APPROVED_POLICY: "medallion-2026-11-01-15nov" });
+    await h.handler(await request(envelope({ referral: undefined, text: { body } })));
+    assert.equal(h.events.length, 0);
+  }
+  const h = setup(env);
+  await h.handler(
+    await request(
+      envelope({
+        referral: undefined,
+        text: { body: "¿Cuál es el precio del medallón escultórico?" },
+      }),
+    ),
+  );
+  assert.equal(h.events.length, 0);
+  const mixed = setup({ ...env, WHATSAPP_APPROVED_POLICY: "medallion-2026-11-01-15nov" });
+  await mixed.handler(
+    await request(
+      envelope({
+        referral: undefined,
+        text: { body: "Vi el medallón escultórico, quiero un crucifijo" },
+      }),
+    ),
+  );
+  assert.equal(mixed.events.length, 1);
+  assert.equal(mixed.plans[0].state.mode, "human");
+  const declined = setup({ ...env, WHATSAPP_APPROVED_POLICY: "medallion-2026-11-01-15nov" });
+  await declined.handler(
+    await request(
+      envelope({
+        referral: undefined,
+        text: { body: "No quiero comprar el medallón escultórico" },
+      }),
+    ),
+  );
+  assert.equal(declined.plans[0].replyDraft, null);
+});
+test("La excepción de prueba no admite otros números, fechas inválidas, futuras o vencidas ni mensajes anteriores", async () => {
+  for (const patch of [
+    {
+      WHATSAPP_TEST_CUSTOMER_ID: "593991234568",
+      WHATSAPP_TEST_STARTED_AT: new Date(now - 5000).toISOString(),
+    },
+    { WHATSAPP_TEST_CUSTOMER_ID: "593991234567", WHATSAPP_TEST_STARTED_AT: "invalid" },
+    {
+      WHATSAPP_TEST_CUSTOMER_ID: "593991234567",
+      WHATSAPP_TEST_STARTED_AT: new Date(now + 60000).toISOString(),
+    },
+    {
+      WHATSAPP_TEST_CUSTOMER_ID: "593991234567",
+      WHATSAPP_TEST_STARTED_AT: new Date(now - 31 * 60000).toISOString(),
+    },
+    {
+      WHATSAPP_TEST_CUSTOMER_ID: "593991234567",
+      WHATSAPP_TEST_STARTED_AT: new Date(now - 5000).toISOString(),
+      oldMessage: true,
+    },
+  ]) {
+    const h = setup({ ...env, ...patch });
+    await h.handler(
+      await request(
+        envelope({
+          referral: undefined,
+          ...(patch.oldMessage ? { timestamp: String(Math.floor((now - 60000) / 1000)) } : {}),
+        }),
+      ),
+    );
+    assert.equal(h.events.length, 0);
+  }
+});
 test("Los siguientes mensajes conservan la sesión aunque no repitan la referencia del anuncio", async () => {
   const h = setup();
   h.setSnapshot({
