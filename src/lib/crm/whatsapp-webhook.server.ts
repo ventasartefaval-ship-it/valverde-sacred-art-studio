@@ -1,6 +1,7 @@
 import {
   initialAttentionState,
   planAttention,
+  ATTENTION_POLICY_VERSION,
   type AttentionPlan,
   type AttentionState,
 } from "./attention-model";
@@ -128,7 +129,20 @@ export function createWhatsAppWebhook(deps: {
           receivedNow >= testStarted &&
           receivedNow - testStarted < 30 * 60 * 1000 &&
           Date.parse(event.occurredAt) >= testStarted;
-        if (!prior && (!event.adId || !ads.has(event.adId)) && !controlledTest) continue;
+        const approvedMedallionQuery =
+          !event.adId &&
+          event.kind === "text" &&
+          env["WHATSAPP_APPROVED_POLICY"] === ATTENTION_POLICY_VERSION &&
+          /\bmedallon\s+escultorico\b/.test(
+            event.text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(),
+          );
+        if (
+          !prior &&
+          (!event.adId || !ads.has(event.adId)) &&
+          !controlledTest &&
+          !approvedMedallionQuery
+        )
+          continue;
         const state = prior?.state ?? initialAttentionState();
         const stale = !!prior && event.occurredAt < prior.latestAt;
         const plan = stale
