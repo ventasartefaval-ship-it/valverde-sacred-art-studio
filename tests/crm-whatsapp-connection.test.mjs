@@ -16,7 +16,7 @@ const env = {
   WHATSAPP_PHONE_NUMBER_ID: "456",
   WHATSAPP_BUSINESS_ID: "789",
   WHATSAPP_GRAPH_VERSION: "v26.0",
-  WHATSAPP_ACCESS_TOKEN: "synthetic-private-token",
+  WHATSAPP_ACCESS_TOKEN: "EAsyntheticPrivateTokenForOfflineTestsOnly1234567890",
   WHATSAPP_RECEIVE_ENABLED: "true",
   WHATSAPP_SEND_ENABLED: "false",
   WHATSAPP_INITIAL_REVIEW_ENABLED: "true",
@@ -59,6 +59,17 @@ test("Configuración incompleta no consulta Meta", async () => {
     (await inspectWhatsAppConnection({ ...env, WHATSAPP_APP_ID: "" }, a.http)).status,
     "configuration_missing",
   );
+  assert.equal(a.calls.length, 0);
+});
+test("Una clave pegada con texto o caracteres ajenos no sale del servidor", async () => {
+  const a = api();
+  const result = await inspectWhatsAppConnection(
+    { ...env, WHATSAPP_ACCESS_TOKEN: "clave: ••••• texto copiado" },
+    a.http,
+  );
+  assert.equal(result.status, "access_denied");
+  assert.ok(result.message.includes("formato"));
+  assert.ok(!JSON.stringify(result).includes("texto copiado"));
   assert.equal(a.calls.length, 0);
 });
 test("Acceso denegado nunca devuelve el error privado del proveedor ni intenta conectar", async () => {
