@@ -130,7 +130,7 @@ export function WhatsAppInbox({
             Conversaciones de WhatsApp
           </h2>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Revisa lo que pregunta cada persona y lo que responde el agente. Las primeras cinco
+            Revisa lo que pregunta cada persona y lo que responde el agente. Las primeras dos
             respuestas se aprueban antes de enviarlas.
           </p>
         </div>
@@ -322,3 +322,4 @@ export function WhatsAppInbox({
     </section>
   );
 }
+
