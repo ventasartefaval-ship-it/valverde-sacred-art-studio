@@ -118,7 +118,17 @@ export function createWhatsAppWebhook(deps: {
     try {
       for (const event of events) {
         const prior = await store.snapshot(event.customerId);
-        if (!prior && (!event.adId || !ads.has(event.adId))) continue;
+        const testStarted = Date.parse(env["WHATSAPP_TEST_STARTED_AT"] ?? "");
+        const receivedNow = deps.now?.() ?? Date.now();
+        const controlledTest =
+          !prior &&
+          /^\d{8,15}$/.test(env["WHATSAPP_TEST_CUSTOMER_ID"] ?? "") &&
+          event.customerId === env["WHATSAPP_TEST_CUSTOMER_ID"] &&
+          Number.isFinite(testStarted) &&
+          receivedNow >= testStarted &&
+          receivedNow - testStarted < 30 * 60 * 1000 &&
+          Date.parse(event.occurredAt) >= testStarted;
+        if (!prior && (!event.adId || !ads.has(event.adId)) && !controlledTest) continue;
         const state = prior?.state ?? initialAttentionState();
         const stale = !!prior && event.occurredAt < prior.latestAt;
         const plan = stale
@@ -141,6 +151,16 @@ export function createWhatsAppWebhook(deps: {
                       },
               }
             : planAttention({ state, text: event.text, enabled: true, eligibleConversation: true });
+        if (controlledTest && plan.replyDraft && plan.state.mode !== "stopped") {
+          // One controlled reply, under owner review. It never becomes a sales projection.
+          plan.state = { ...plan.state, mode: "human", medallionExplained: false };
+          plan.handoff = {
+            reason:
+              "[PRUEBA] Revisar la respuesta antes de enviarla; después queda bajo atención personal",
+            requestedPiece: "[PRUEBA] Conexión de WhatsApp",
+            message: event.text,
+          };
+        }
         await store.save(event, prior, plan);
       }
       // Success means durable receipt only. This endpoint never sends a message.
