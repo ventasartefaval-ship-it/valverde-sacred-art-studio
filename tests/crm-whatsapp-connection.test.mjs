@@ -35,7 +35,7 @@ function api({
     calls.push({ url, options });
     assert.ok(!url.includes(env.WHATSAPP_ACCESS_TOKEN));
     assert.equal(options.headers.Authorization, "Bearer " + env.WHATSAPP_ACCESS_TOKEN);
-    assert.equal(options.redirect, "error");
+    assert.equal(options.redirect, "manual");
     if (denied)
       return response({ error: { message: "Never expose " + env.WHATSAPP_ACCESS_TOKEN } }, 403);
     if (url.includes("/456?"))
