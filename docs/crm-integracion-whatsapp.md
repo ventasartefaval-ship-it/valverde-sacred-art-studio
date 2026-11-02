@@ -16,7 +16,9 @@ También deriva pedidos de reserva o compra, comprobantes de pago, solicitudes d
 
 ## Bandeja y revisión inicial
 
-La pantalla CRM incluye oportunidades y Conversaciones de WhatsApp. Presenta mensajes recibidos y respuestas preparadas, con «Aprobar esta respuesta» y «Tomar conversación». Las primeras cinco respuestas aceptadas por WhatsApp requieren aprobación previa de la propietaria; luego las nuevas respuestas elegibles se envían automáticamente. WhatsApp aceptó no significa entregado o leído.
+La pantalla CRM incluye oportunidades y Conversaciones de WhatsApp. Presenta mensajes recibidos y respuestas preparadas, con «Aprobar esta respuesta» y «Tomar conversación». Las primeras dos respuestas aceptadas por WhatsApp requieren aprobación previa de la propietaria; luego las nuevas respuestas elegibles se envían automáticamente. WhatsApp aceptó no significa entregado o leído.
+
+Por aprobación expresa, una consulta nueva que menciona «medallón escultórico» también es elegible sin referencia del anuncio. En ese caso conserva `original_ad_id = NULL`, origen WhatsApp y nombre del anuncio vacío. Otros mensajes sin referencia siguen con atención manual. No se deduce Instagram del contenido del mensaje.
 
 Un borrador antiguo se cancela si el cliente añade información antes de aprobarlo. El pase se guarda antes de intentar comunicarlo. Un envío ambiguo no se reintenta automáticamente: se conserva para revisión personal. Los datos de demostración son ficticios y no envían mensajes.
 
@@ -35,7 +37,7 @@ Variables privadas de servidor (no usar prefijo VITE para secretos):
 - `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_GRAPH_VERSION`.
 - `WHATSAPP_RECEIVE_ENABLED=true` habilita recepción después de verificar la cuenta.
 - `WHATSAPP_SEND_ENABLED=true`, `WHATSAPP_APPROVED_POLICY=medallion-2026-11-01-15nov`, `WHATSAPP_AUTOMATION_APPROVED_AFTER` (instante de activación ISO) habilitan el despacho. No despachar borradores anteriores a la activación.
-- `WHATSAPP_INITIAL_REVIEW_ENABLED` se mantiene en `true` para las cinco primeras aprobaciones.
+- `WHATSAPP_INITIAL_REVIEW_ENABLED` se mantiene en `true` para las dos primeras aprobaciones.
 
 La cuenta real aparece Conectado en Meta, pero aún debe verificarse el acceso API/coexistencia, el vínculo de la aplicación, los permisos y la suscripción del webhook. No volver a registrar ni migrar el número de WhatsApp Business sin comprobar su modalidad. No exponer claves en código, navegador, registros ni archivos de entrega.
 
