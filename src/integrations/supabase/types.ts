@@ -747,7 +747,7 @@ export type Database = {
           name: string
           needs_attention: boolean
           opportunity_id: string
-          original_ad_id: string
+          original_ad_id: string | null
           owner_user_id: string
           phone_number_id: string
           requested_piece: string | null
@@ -765,7 +765,7 @@ export type Database = {
           name?: string
           needs_attention?: boolean
           opportunity_id: string
-          original_ad_id: string
+          original_ad_id?: string | null
           owner_user_id: string
           phone_number_id: string
           requested_piece?: string | null
@@ -783,7 +783,7 @@ export type Database = {
           name?: string
           needs_attention?: boolean
           opportunity_id?: string
-          original_ad_id?: string
+          original_ad_id?: string | null
           owner_user_id?: string
           phone_number_id?: string
           requested_piece?: string | null
