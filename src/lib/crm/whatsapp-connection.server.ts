@@ -31,7 +31,7 @@ async function graph(c: Config, path: string, http: typeof fetch, method: "GET" 
   const response = await http(c.base + path, {
     method,
     headers: { Authorization: "Bearer " + c.token },
-    redirect: "error",
+    redirect: "manual",
     signal: AbortSignal.timeout(10000),
   });
   // Never return provider payloads or exception text: these can contain credentials.
