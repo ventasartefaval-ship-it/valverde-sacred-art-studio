@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 const cache = new Map();
+const providerDiagnostics = [];
 function load(name) {
   if (cache.has(name)) return cache.get(name);
   const module = { exports: {} };
@@ -20,6 +21,7 @@ function load(name) {
       JSON,
       AbortSignal,
       fetch,
+      console: { warn: (...values) => providerDiagnostics.push(values) },
     },
   );
   cache.set(name, module.exports);
@@ -148,4 +150,30 @@ test("Una confirmación de almacenamiento perdida después del envío no duplica
   await h.send();
   await h.send();
   assert.equal(h.calls.length, 1);
+});
+test("Los rechazos solo registran códigos numéricos sin mensajes ni claves del proveedor", async () => {
+  const h = setup({}, () =>
+    Response.json(
+      {
+        error: {
+          code: 131005,
+          error_subcode: 0,
+          message: "private-provider-message",
+          token: "private-token",
+        },
+      },
+      { status: 403 },
+    ),
+  );
+  await h.send();
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.finished[0][1], "failed");
+  const diagnostic = providerDiagnostics.at(-1);
+  assert.equal(diagnostic[0], "valverde_whatsapp_send_rejected");
+  assert.equal(diagnostic[1].status, 403);
+  assert.equal(diagnostic[1].code, 131005);
+  assert.doesNotMatch(
+    JSON.stringify(diagnostic),
+    /private-provider-message|private-token|recipient|Authorization/,
+  );
 });
