@@ -10,7 +10,7 @@ Estado: **implementado en simulación obligatoria, pausado por defecto.** Ningú
 
 ## Qué hace
 - Base del plazo = último mensaje ENTRANTE del cliente (`latest_at`); las respuestas del agente no lo reinician.
-- 1.er seguimiento a las 20 h; 2.º a las 72 h; máximo 2 (configurable). Horario de Guayaquil 09–19 h (configurable): fuera de horario se aplaza a la siguiente apertura.
+- Exactamente UN seguimiento por oportunidad, a las 72 h (tercer día) del PRIMER mensaje entrante del cliente; fijo en la base. Si el cliente escribió en las últimas 24 h se espera a 24 h de silencio (máximo día 7; después se cancela «Conversación activa»). Siempre plantilla aprobada por Meta, nunca texto libre; tipo A «Solo consultó» o B «Interesado» elegido automáticamente; «Listo para comprar» solo avisa al taller. Sin aprobación individual: el envío real requiere plantillas APPROVED verificadas, revisión de consentimiento, prueba controlada y un cambio aparte que quite el modo simulación. Horario de Guayaquil 09–19 h (configurable): fuera de horario se aplaza a la siguiente apertura.
 - Se cancela si el cliente responde, si se toma control manual, si pide no recibir mensajes, si se gana/pierde la venta o se archiva. Si el cliente respondió tras un seguimiento, la secuencia termina.
 - Regla Meta: ≥24 h desde el último mensaje del cliente ⇒ solo plantilla aprobada; si no hay, queda **Bloqueado** (nunca texto libre).
 - Conversaciones anteriores a la primera activación solo entran si se marcan en «Conversaciones anteriores».
