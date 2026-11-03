@@ -544,3 +544,15 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.crm_follow_up_cancel(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.crm_follow_up_cancel(uuid) TO authenticated;
+
+-- ───────── (c) Imagen del medallón para el 1.er seguimiento (bucket privado crm-follow-up-media) ─────────
+-- Cada propietaria solo accede a su carpeta: <owner_user_id>/...
+DROP POLICY IF EXISTS crm_follow_up_media_owner_read ON storage.objects;
+CREATE POLICY crm_follow_up_media_owner_read ON storage.objects FOR SELECT TO authenticated
+  USING (bucket_id = 'crm-follow-up-media' AND (storage.foldername(name))[1] = auth.uid()::text);
+DROP POLICY IF EXISTS crm_follow_up_media_owner_insert ON storage.objects;
+CREATE POLICY crm_follow_up_media_owner_insert ON storage.objects FOR INSERT TO authenticated
+  WITH CHECK (bucket_id = 'crm-follow-up-media' AND (storage.foldername(name))[1] = auth.uid()::text);
+DROP POLICY IF EXISTS crm_follow_up_media_owner_delete ON storage.objects;
+CREATE POLICY crm_follow_up_media_owner_delete ON storage.objects FOR DELETE TO authenticated
+  USING (bucket_id = 'crm-follow-up-media' AND (storage.foldername(name))[1] = auth.uid()::text);
