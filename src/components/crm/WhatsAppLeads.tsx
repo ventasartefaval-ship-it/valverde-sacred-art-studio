@@ -1,4 +1,7 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { loadLabels, setManualLabel, type LeadLabelRow } from "@/lib/crm/follow-up-repo";
+import { LEAD_LABELS, type LeadLabel } from "@/lib/crm/follow-up-templates";
 import { Link } from "@tanstack/react-router";
 import { MessageCircle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,6 +24,34 @@ export function WhatsAppLeads() {
   const { clients } = useStore();
   const { opportunities, conversations, loading, error, inboxError, reload } = useCrmData();
   const [query, setQuery] = useState("");
+  const [labels, setLabels] = useState<Map<string, LeadLabelRow> | null>(null);
+  const [labelsNote, setLabelsNote] = useState("");
+  const [saving, setSaving] = useState<string | null>(null);
+  const refreshLabels = useCallback(async () => {
+    try {
+      setLabels(await loadLabels());
+      setLabelsNote("");
+    } catch (e) {
+      setLabels(null);
+      setLabelsNote(e instanceof Error ? e.message : "Etiquetas no disponibles.");
+    }
+  }, []);
+  useEffect(() => {
+    void refreshLabels();
+  }, [refreshLabels]);
+  async function changeLabel(id: string, value: string) {
+    if (saving) return;
+    setSaving(id);
+    try {
+      await setManualLabel(id, value === "auto" ? null : (value as LeadLabel));
+      await refreshLabels();
+      toast.success("Etiqueta guardada.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "No se pudo guardar la etiqueta.");
+    } finally {
+      setSaving(null);
+    }
+  }
   const leads = useMemo(
     () => whatsappLeads(conversations, opportunities, clients),
     [conversations, opportunities, clients],
@@ -58,6 +89,7 @@ export function WhatsAppLeads() {
           solos: revísalos en Clientes.
         </p>
       )}
+      {labelsNote && <p className="mb-3 text-xs text-muted-foreground">{labelsNote}</p>}
       <Input
         value={query}
         onChange={(e) => setQuery(e.target.value)}
@@ -71,8 +103,31 @@ export function WhatsAppLeads() {
           return (
             <li key={l.conversationId} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:gap-4">
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">
-                  {l.name}
+                <p className="flex flex-wrap items-center gap-2 font-medium">
+                  <span className="truncate">{l.name}</span>
+                  {(() => {
+                    const row = labels?.get(l.conversationId);
+                    const effective = row ? (row.manual_label ?? row.auto_label) : null;
+                    return (
+                      <select
+                        aria-label={`Etiqueta de ${l.name}`}
+                        className="rounded border border-border bg-background px-1.5 py-0.5 text-xs font-normal"
+                        disabled={!labels || saving === l.conversationId}
+                        value={row?.manual_label ?? "auto"}
+                        onChange={(e) => void changeLabel(l.conversationId, e.target.value)}
+                        title={row?.reason}
+                      >
+                        <option value="auto">
+                          {effective && !row?.manual_label ? `${effective} (auto)` : row ? `Automática: ${row.auto_label}` : "Sin clasificar"}
+                        </option>
+                        {LEAD_LABELS.map((x) => (
+                          <option key={x} value={x}>
+                            {x}
+                          </option>
+                        ))}
+                      </select>
+                    );
+                  })()}
                   {l.needsAttention && (
                     <span className="ml-2 rounded bg-gold/20 px-1.5 py-0.5 text-xs">Requiere atención</span>
                   )}
