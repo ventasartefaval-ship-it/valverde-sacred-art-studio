@@ -140,6 +140,10 @@ export function FollowUpAutomation() {
   const older = crm.conversations.filter(
     (c) => !rules.enroll_after || c.latest_at < rules.enroll_after,
   );
+  const wrote = (id: string) => counts[id] ?? 0;
+  const olderFiltered = older.filter(
+    (c) => wroteFilter === "all" || (wroteFilter === "once" ? wrote(c.id) <= 1 : wrote(c.id) > 1),
+  );
 
   async function persist(next: FollowUpRules, ok: string) {
     if (busy) return;
