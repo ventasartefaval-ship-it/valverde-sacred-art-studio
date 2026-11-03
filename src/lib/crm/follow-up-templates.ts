@@ -13,14 +13,19 @@ export type SuggestedTemplate = {
   language: "es";
   body: string;
 };
-/** Textos de la propietaria. Tipo A → «Solo consultó»; tipo B → «Interesado». */
+/** Textos de la propietaria (editables en Seguimientos). A = no respondió; B = interesado. */
 export const FOLLOW_UP_TEXT = {
-  A: "Hola, ¿cómo estás? Te saludamos de Valverde Sacrum. Queríamos saber qué te pareció nuestro medallón de la Sagrada Familia y si tienes alguna pregunta adicional. También podemos ayudarte con las formas de pago.",
-  B: "Hola, ¿cómo estás? Queríamos ayudarte a avanzar con tu medallón de la Sagrada Familia. ¿Lo prefieres en acabado blanco o beige? También podemos coordinar la forma de pago y el envío. ¿Te gustaría que preparemos los detalles de tu pedido?",
+  A: "Hola, ¿cómo estás? Te saludamos de Valverde Sacrum. Queríamos saber si tuviste oportunidad de revisar nuestro medallón de la Sagrada Familia. ¿Tienes alguna pregunta o te gustaría conocer las formas de pago?",
+  A2: "Hola, te saludamos nuevamente de Valverde Sacrum. Queríamos saber si todavía estás interesado en el medallón de la Sagrada Familia. Con gusto podemos ayudarte a reservar el tuyo.",
+  B: "Hola, ¿cómo estás? Queríamos saber si ya decidiste qué acabado prefieres para tu medallón, blanco o beige. También podemos ayudarte a coordinar el pago y el envío.",
+  // Propuesta para revisar: la propietaria no dio un texto para el día 7 de interesados.
+  B2: "Hola, te saludamos nuevamente de Valverde Sacrum. Seguimos atentos para ayudarte con tu medallón de la Sagrada Familia. Si quieres, coordinamos contigo el acabado, el pago y el envío.",
 } as const;
 export const SUGGESTED_TEMPLATES: SuggestedTemplate[] = [
-  { name: "valverde_seguimiento_a", type: "A", audience: "Solo consultó", category: "MARKETING", language: "es", body: FOLLOW_UP_TEXT.A },
-  { name: "valverde_seguimiento_b", type: "B", audience: "Interesado", category: "MARKETING", language: "es", body: FOLLOW_UP_TEXT.B },
+  { name: "valverde_seguimiento_a1", type: "A", audience: "Solo consultó", category: "MARKETING", language: "es", body: FOLLOW_UP_TEXT.A },
+  { name: "valverde_seguimiento_a2", type: "A", audience: "Solo consultó", category: "MARKETING", language: "es", body: FOLLOW_UP_TEXT.A2 },
+  { name: "valverde_seguimiento_b1", type: "B", audience: "Interesado", category: "MARKETING", language: "es", body: FOLLOW_UP_TEXT.B },
+  { name: "valverde_seguimiento_b2", type: "B", audience: "Interesado", category: "MARKETING", language: "es", body: FOLLOW_UP_TEXT.B2 },
 ];
 
 const FORBIDDEN = [

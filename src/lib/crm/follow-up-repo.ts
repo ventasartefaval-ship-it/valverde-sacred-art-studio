@@ -5,8 +5,17 @@ import { FOLLOW_UP_TEXT, type LeadLabel } from "./follow-up-templates";
 export type FollowUpRules = {
   enabled: boolean;
   dry_run: boolean;
-  first_after_hours: number;
-  max_attempts: number;
+  a1_day: number;
+  a2_enabled: boolean;
+  a2_day: number;
+  b1_day: number;
+  b2_enabled: boolean;
+  b2_day: number;
+  image_path: string;
+  message_a2: string;
+  message_b2: string;
+  template_a2: string;
+  template_b2: string;
   window_start_hour: number;
   window_end_hour: number;
   message_a: string;
@@ -27,6 +36,7 @@ export type FollowUpItem = {
   send_mode: "" | "template";
   template_name: string;
   body: string;
+  image_path?: string;
   reason: string;
   tries: number;
   updated_at: string;
@@ -45,8 +55,17 @@ export const FOLLOW_UP_STATUS: Record<FollowUpItem["status"], string> = {
 export const DEFAULT_RULES: FollowUpRules = {
   enabled: true,
   dry_run: true,
-  first_after_hours: 72,
-  max_attempts: 1,
+  a1_day: 3,
+  a2_enabled: true,
+  a2_day: 7,
+  b1_day: 3,
+  b2_enabled: false,
+  b2_day: 7,
+  image_path: "",
+  message_a2: FOLLOW_UP_TEXT.A2,
+  message_b2: FOLLOW_UP_TEXT.B2,
+  template_a2: "",
+  template_b2: "",
   window_start_hour: 9,
   window_end_hour: 19,
   message_a: FOLLOW_UP_TEXT.A,
@@ -172,4 +191,23 @@ export async function setContactPaused(conversationId: string, paused: boolean) 
       .insert({ conversation_id: conversationId, owner_user_id: auth.user.id, follow_up_paused: paused });
     if (ins.error) throw new Error("No se pudo guardar la pausa.");
   }
+}
+
+export const FOLLOW_UP_MEDIA_BUCKET = "crm-follow-up-media";
+/** Sube la imagen del medallón a la carpeta privada de la propietaria y devuelve su ruta. */
+export async function uploadFollowUpImage(file: File): Promise<string> {
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) throw new Error("Inicia sesión en Valverde.");
+  if (!/^image\/(jpeg|png)$/.test(file.type)) throw new Error("Meta solo acepta imágenes JPG o PNG.");
+  if (file.size > 5 * 1024 * 1024) throw new Error("La imagen supera 5 MB.");
+  const ext = file.type === "image/png" ? "png" : "jpg";
+  const path = `${auth.user.id}/medallon-${Date.now()}.${ext}`;
+  const { error } = await supabase.storage.from(FOLLOW_UP_MEDIA_BUCKET).upload(path, file, { contentType: file.type });
+  if (error) throw new Error("No se pudo subir la imagen. Intenta de nuevo.");
+  return path;
+}
+export async function followUpImageUrl(path: string): Promise<string | null> {
+  if (!path) return null;
+  const { data } = await supabase.storage.from(FOLLOW_UP_MEDIA_BUCKET).createSignedUrl(path, 600);
+  return data?.signedUrl ?? null;
 }
