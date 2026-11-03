@@ -57,6 +57,13 @@
       "when": 1790380800005,
       "tag": "0007_real_cost_commissions",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1793746129008,
+      "tag": "0008_crm_client_link_followups",
+      "breakpoints": true
     }
   ]
 }
