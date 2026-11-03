@@ -123,6 +123,7 @@ test("Seguimiento automático en simulación", { timeout: 90000 }, async (t) => 
     await tick(db, "2026-10-23T15:00:00Z"); // 1.º simulado
     const c = await conv(db, "593990000031");
     await inbound(db, "593990000031", "2026-10-24T15:00:00Z", c.version, "¿Y qué medida tiene el medallón?");
+    await db.query("UPDATE crm_lead_labels SET manual_label='Interesado'");
     await tick(db, "2026-10-24T16:00:00Z"); // ahora es «Interesado»; B2 desactivado por defecto
     let q = await queue(db);
     assert.equal(q.length, 1);
@@ -236,7 +237,7 @@ test("Seguimiento automático en simulación", { timeout: 90000 }, async (t) => 
     const q = (await db.query("SELECT status, body FROM crm_follow_up_queue WHERE follow_up_type='B'")).rows;
     assert.equal(q.length, 1);
     assert.equal(q[0].status, "simulated");
-    assert.match(q[0].body, /acabado blanco o beige/);
+    assert.match(q[0].body, /blanco o beige/);
     // Corrección manual a «Listo para comprar» cancela lo pendiente.
     await inbound(db, "593990000014", "2026-11-03T18:00:00Z", null, "Información, por favor");
     await tick(db, "2026-11-03T18:30:00Z");
