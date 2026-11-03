@@ -201,7 +201,7 @@ export function FollowUpAutomation() {
         <ul className="mt-1 space-y-0.5">
           <li>
             {rules.template_a && rules.template_b ? "✓" : "✗"} Plantillas A y B aprobadas por Meta{" "}
-            {meta ? `(A: ${META_STATUS[meta[0].status]} · B: ${META_STATUS[meta[1].status]})` : metaNote ? `(${metaNote})` : ""}
+            {meta ? `(A: ${META_STATUS[(meta[0]?.status ?? "OTHER")]} · B: ${META_STATUS[(meta[1]?.status ?? "OTHER")]})` : metaNote ? `(${metaNote})` : ""}
             <Button size="sm" variant="link" className="h-auto p-0 pl-2" disabled={busy} onClick={() => void checkMeta(rules, true)}>
               Actualizar estado
             </Button>
