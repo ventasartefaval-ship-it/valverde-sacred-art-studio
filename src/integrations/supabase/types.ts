@@ -127,6 +127,7 @@ export type Database = {
           organization: string
           owner_user_id: string
           phone: string
+          phone_normalized: string | null
           seller_id: string | null
           stage: string
           type: string
@@ -146,6 +147,7 @@ export type Database = {
           organization?: string
           owner_user_id?: string
           phone?: string
+          phone_normalized?: string | null
           seller_id?: string | null
           stage?: string
           type?: string
@@ -165,6 +167,7 @@ export type Database = {
           organization?: string
           owner_user_id?: string
           phone?: string
+          phone_normalized?: string | null
           seller_id?: string | null
           stage?: string
           type?: string
@@ -601,6 +604,261 @@ export type Database = {
             isOneToOne: true
             referencedRelation: "crm_operations"
             referencedColumns: ["owner_user_id", "request_id"]
+          },
+        ]
+      }
+      crm_follow_up_events: {
+        Row: {
+          created_at: string
+          detail: string
+          event: string
+          id: number
+          owner_user_id: string
+          queue_id: string
+        }
+        Insert: {
+          created_at?: string
+          detail?: string
+          event: string
+          id?: number
+          owner_user_id: string
+          queue_id: string
+        }
+        Update: {
+          created_at?: string
+          detail?: string
+          event?: string
+          id?: number
+          owner_user_id?: string
+          queue_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_follow_up_events_queue_id_fkey"
+            columns: ["queue_id"]
+            isOneToOne: false
+            referencedRelation: "crm_follow_up_queue"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      crm_follow_up_queue: {
+        Row: {
+          attempt: number
+          base_at: string
+          body: string
+          conversation_id: string
+          created_at: string
+          due_at: string
+          follow_up_type: string
+          id: string
+          image_path: string
+          opportunity_id: string
+          owner_user_id: string
+          reason: string
+          send_mode: string
+          status: string
+          template_name: string
+          tries: number
+          updated_at: string
+        }
+        Insert: {
+          attempt?: number
+          base_at: string
+          body?: string
+          conversation_id: string
+          created_at?: string
+          due_at: string
+          follow_up_type?: string
+          id?: string
+          image_path?: string
+          opportunity_id: string
+          owner_user_id: string
+          reason?: string
+          send_mode?: string
+          status?: string
+          template_name?: string
+          tries?: number
+          updated_at?: string
+        }
+        Update: {
+          attempt?: number
+          base_at?: string
+          body?: string
+          conversation_id?: string
+          created_at?: string
+          due_at?: string
+          follow_up_type?: string
+          id?: string
+          image_path?: string
+          opportunity_id?: string
+          owner_user_id?: string
+          reason?: string
+          send_mode?: string
+          status?: string
+          template_name?: string
+          tries?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_follow_up_queue_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "crm_whatsapp_conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crm_follow_up_queue_opportunity_id_fkey"
+            columns: ["opportunity_id"]
+            isOneToOne: false
+            referencedRelation: "crm_opportunities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      crm_follow_up_rules: {
+        Row: {
+          a1_day: number
+          a2_day: number
+          a2_enabled: boolean
+          b1_day: number
+          b2_day: number
+          b2_enabled: boolean
+          created_at: string
+          dry_run: boolean
+          enabled: boolean
+          enroll_after: string | null
+          image_path: string
+          message_a: string
+          message_a2: string
+          message_b: string
+          message_b2: string
+          owner_user_id: string
+          template_a: string
+          template_a2: string
+          template_b: string
+          template_b2: string
+          updated_at: string
+          window_end_hour: number
+          window_start_hour: number
+        }
+        Insert: {
+          a1_day?: number
+          a2_day?: number
+          a2_enabled?: boolean
+          b1_day?: number
+          b2_day?: number
+          b2_enabled?: boolean
+          created_at?: string
+          dry_run?: boolean
+          enabled?: boolean
+          enroll_after?: string | null
+          image_path?: string
+          message_a?: string
+          message_a2?: string
+          message_b?: string
+          message_b2?: string
+          owner_user_id?: string
+          template_a?: string
+          template_a2?: string
+          template_b?: string
+          template_b2?: string
+          updated_at?: string
+          window_end_hour?: number
+          window_start_hour?: number
+        }
+        Update: {
+          a1_day?: number
+          a2_day?: number
+          a2_enabled?: boolean
+          b1_day?: number
+          b2_day?: number
+          b2_enabled?: boolean
+          created_at?: string
+          dry_run?: boolean
+          enabled?: boolean
+          enroll_after?: string | null
+          image_path?: string
+          message_a?: string
+          message_a2?: string
+          message_b?: string
+          message_b2?: string
+          owner_user_id?: string
+          template_a?: string
+          template_a2?: string
+          template_b?: string
+          template_b2?: string
+          updated_at?: string
+          window_end_hour?: number
+          window_start_hour?: number
+        }
+        Relationships: []
+      }
+      crm_follow_up_selections: {
+        Row: {
+          conversation_id: string
+          owner_user_id: string
+          selected_at: string
+        }
+        Insert: {
+          conversation_id: string
+          owner_user_id?: string
+          selected_at?: string
+        }
+        Update: {
+          conversation_id?: string
+          owner_user_id?: string
+          selected_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_follow_up_selections_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: true
+            referencedRelation: "crm_whatsapp_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      crm_lead_labels: {
+        Row: {
+          auto_label: string
+          conversation_id: string
+          follow_up_paused: boolean
+          manual_label: string | null
+          owner_user_id: string
+          priority_at: string | null
+          reason: string
+          updated_at: string
+        }
+        Insert: {
+          auto_label?: string
+          conversation_id: string
+          follow_up_paused?: boolean
+          manual_label?: string | null
+          owner_user_id?: string
+          priority_at?: string | null
+          reason?: string
+          updated_at?: string
+        }
+        Update: {
+          auto_label?: string
+          conversation_id?: string
+          follow_up_paused?: boolean
+          manual_label?: string | null
+          owner_user_id?: string
+          priority_at?: string | null
+          reason?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_lead_labels_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: true
+            referencedRelation: "crm_whatsapp_conversations"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -3139,6 +3397,50 @@ export type Database = {
         }
         Returns: undefined
       }
+      crm_client_for_phone: {
+        Args: {
+          p_interest: string
+          p_name: string
+          p_owner: string
+          p_phone: string
+        }
+        Returns: string
+      }
+      crm_follow_up_cancel: { Args: { p_id: string }; Returns: undefined }
+      crm_follow_up_pick: {
+        Args: {
+          p_attempt: number
+          p_template: boolean
+          p_type: string
+          r: Database["public"]["Tables"]["crm_follow_up_rules"]["Row"]
+        }
+        Returns: string
+      }
+      crm_follow_up_run_now: { Args: never; Returns: Json }
+      crm_follow_up_second_allowed: {
+        Args: {
+          p_type: string
+          r: Database["public"]["Tables"]["crm_follow_up_rules"]["Row"]
+        }
+        Returns: boolean
+      }
+      crm_follow_up_stop_reason: { Args: { p_queue: string }; Returns: string }
+      crm_follow_up_tick: {
+        Args: { p_now?: string; p_owner: string }
+        Returns: Json
+      }
+      crm_follow_up_window: {
+        Args: { p_at: string; p_end: number; p_start: number }
+        Returns: string
+      }
+      crm_lead_classify: {
+        Args: { p_conv: string }
+        Returns: {
+          label: string
+          reason: string
+        }[]
+      }
+      crm_phone_digits: { Args: { p: string }; Returns: string }
       crm_whatsapp_claim_reply: {
         Args: {
           p_approved_after: string
