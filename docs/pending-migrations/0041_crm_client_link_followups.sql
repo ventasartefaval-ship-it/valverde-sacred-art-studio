@@ -353,7 +353,8 @@ BEGIN
             WHERE owner_user_id = p_owner AND due_at <= p_now
               AND (status = 'planned'
                    -- reintento cuando la plantilla ya existe; nunca después del día 7
-                   OR (status = 'blocked' AND reason = 'Falta plantilla aprobada de Meta' AND base_at + interval '7 days' > p_now))
+                   OR (status = 'blocked' AND reason = 'Falta plantilla aprobada de Meta' AND base_at + interval '7 days' > p_now
+                       AND (CASE follow_up_type WHEN 'A' THEN r.template_a ELSE r.template_b END) <> ''))
             ORDER BY due_at FOR UPDATE SKIP LOCKED LOOP
     v_when := public.crm_follow_up_window(p_now, r.window_start_hour, r.window_end_hour);
     IF v_when > p_now THEN
