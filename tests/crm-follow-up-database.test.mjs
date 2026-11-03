@@ -1,0 +1,142 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+const { PGlite } = await import(process.env.PGLITE_TEST_MODULE ?? "@electric-sql/pglite");
+const owner = "10000000-0000-4000-8000-000000000001",
+  other = "20000000-0000-4000-8000-000000000002";
+
+async function setup() {
+  const db = new PGlite();
+  await db.exec(`CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN BYPASSRLS;
+    CREATE SCHEMA auth; CREATE TABLE auth.users(id uuid PRIMARY KEY);
+    CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('test.owner_id',true),'')::uuid $$;
+    GRANT USAGE ON SCHEMA auth TO authenticated,anon;
+    CREATE TABLE public.clients(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_user_id uuid NOT NULL DEFAULT auth.uid(), code text,
+      name text NOT NULL, phone text NOT NULL DEFAULT '', whatsapp text NOT NULL DEFAULT '', type text NOT NULL DEFAULT 'Parroquia',
+      interest text NOT NULL DEFAULT '', stage text NOT NULL DEFAULT 'Nuevo contacto', notes text NOT NULL DEFAULT '',
+      created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(owner_user_id, code));`);
+  await db.query("INSERT INTO auth.users VALUES ($1),($2)", [owner, other]);
+  for (const f of ["0038_crm_sales", "0039_crm_whatsapp_inbox", "0040_crm_unknown_referral", "0041_crm_client_link_followups"])
+    await db.exec(readFileSync(`docs/pending-migrations/${f}.sql`, "utf8"));
+  return db;
+}
+const state = JSON.stringify({ mode: "automatic", awaitingPiece: false, medallionExplained: false });
+// Mensaje ENTRANTE del cliente a una hora concreta (UTC).
+async function inbound(db, phone, at, version = null) {
+  const r = await db.query(
+    "SELECT public.crm_whatsapp_receive($1,'456',$2,$3,'Contacto ficticio','text','Hola',$4::timestamptz,'789',$5,$6::jsonb,NULL,NULL) AS v",
+    [owner, phone, "wamid." + randomUUID(), at, version, state],
+  );
+  return r.rows[0].v;
+}
+const conv = async (db, phone) =>
+  (await db.query("SELECT * FROM crm_whatsapp_conversations WHERE customer_id=$1", [phone])).rows[0];
+const tick = async (db, at) =>
+  (await db.query("SELECT public.crm_follow_up_tick($1,$2::timestamptz) AS r", [owner, at])).rows[0].r;
+const queue = async (db) =>
+  (await db.query("SELECT attempt,status,send_mode,reason,due_at FROM crm_follow_up_queue ORDER BY created_at, attempt")).rows;
+async function rules(db, extra = "") {
+  await db.query(
+    `INSERT INTO crm_follow_up_rules(owner_user_id,enabled,message_1,message_2${extra ? "," + extra.split("=")[0] : ""})
+     VALUES ($1,true,'Hola, ¿pudiste revisar la información?','Quedamos atentos si deseas continuar.'${extra ? "," + extra.split("=")[1] : ""})`,
+    [owner],
+  );
+}
+
+test("Seguimiento automático en simulación", { timeout: 90000 }, async (t) => {
+  await t.test("Pausado por defecto: no programa nada", async () => {
+    const db = await setup();
+    await inbound(db, "593990000001", "2026-11-03T15:00:00Z");
+    await db.query("INSERT INTO crm_follow_up_rules(owner_user_id) VALUES ($1)", [owner]);
+    assert.equal((await tick(db, "2026-11-04T15:00:00Z")).status, "paused");
+    assert.equal((await queue(db)).length, 0);
+    await db.close();
+  });
+
+  await t.test("Conversaciones anteriores a la activación no entran sin selección", async () => {
+    const db = await setup();
+    await inbound(db, "593990000002", "2020-01-01T15:00:00Z");
+    await rules(db);
+    await tick(db, "2026-11-04T15:00:00Z");
+    assert.equal((await queue(db)).length, 0);
+    const c = await conv(db, "593990000002");
+    await db.query("INSERT INTO crm_follow_up_selections(conversation_id,owner_user_id) VALUES ($1,$2)", [c.id, owner]);
+    await tick(db, "2026-11-04T15:00:00Z");
+    // Seleccionada: se programa, pero pasó de 24 h y no hay plantilla → bloqueado, sin texto libre.
+    const q = await queue(db);
+    assert.equal(q.length, 1);
+    assert.equal(q[0].status, "blocked");
+    assert.equal(q[0].send_mode, "template");
+    await db.close();
+  });
+
+  await t.test("20 h → 1.º seguimiento simulado; 72 h → 2.º con plantilla; máximo 2; idempotente", async () => {
+    const db = await setup();
+    await rules(db, "template_2='seguimiento_consulta_2'");
+    await db.query("UPDATE crm_follow_up_rules SET enroll_after='2026-01-01'");
+    await inbound(db, "593990000003", "2026-11-03T15:00:00Z"); // 10:00 Guayaquil
+    await tick(db, "2026-11-03T16:00:00Z");
+    assert.equal((await queue(db))[0].status, "planned");
+    await tick(db, "2026-11-04T11:00:00Z"); // 20 h después = 06:00 Guayaquil → fuera de horario
+    let q = await queue(db);
+    assert.equal(q[0].status, "planned");
+    assert.equal(new Date(q[0].due_at).toISOString(), "2026-11-04T14:00:00.000Z"); // 09:00 Guayaquil
+    await tick(db, "2026-11-04T14:00:00Z");
+    await tick(db, "2026-11-04T14:00:00Z"); // repetir no duplica
+    q = await queue(db);
+    assert.equal(q[0].status, "simulated");
+    assert.equal(q[0].send_mode, "free");
+    assert.equal(q.length, 2);
+    assert.equal(q[1].attempt, 2);
+    await tick(db, "2026-11-06T15:00:00Z"); // 72 h: fuera de 24 h → plantilla configurada
+    q = await queue(db);
+    assert.deepEqual([q[1].status, q[1].send_mode], ["simulated", "template"]);
+    await tick(db, "2026-11-20T15:00:00Z");
+    assert.equal((await queue(db)).length, 2);
+    await db.close();
+  });
+
+  await t.test("Se detiene si el cliente responde, si se toma control o si se gana la venta", async () => {
+    const db = await setup();
+    await rules(db);
+    await db.query("UPDATE crm_follow_up_rules SET enroll_after='2026-01-01'");
+    await inbound(db, "593990000004", "2026-11-03T15:00:00Z");
+    await tick(db, "2026-11-03T16:00:00Z");
+    const c = await conv(db, "593990000004");
+    await inbound(db, "593990000004", "2026-11-03T20:00:00Z", c.version); // el cliente responde
+    await tick(db, "2026-11-03T21:00:00Z");
+    let q = await queue(db);
+    assert.deepEqual([q[0].status, q[0].reason], ["cancelled", "Cliente respondió"]);
+    assert.equal(q[1].status, "planned"); // nueva base: el cliente volvió a escribir
+    await db.query("UPDATE crm_opportunities SET stage='Venta confirmada'");
+    await tick(db, "2026-11-04T17:00:00Z");
+    q = await queue(db);
+    assert.deepEqual([q[1].status, q[1].reason], ["cancelled", "Venta confirmada"]);
+    await db.close();
+
+    const db2 = await setup();
+    await rules(db2);
+    await db2.query("UPDATE crm_follow_up_rules SET enroll_after='2026-01-01'");
+    await inbound(db2, "593990000005", "2026-11-03T15:00:00Z");
+    await tick(db2, "2026-11-03T16:00:00Z");
+    await db2.query("UPDATE crm_whatsapp_conversations SET mode='human'");
+    await tick(db2, "2026-11-04T15:00:00Z");
+    assert.equal((await queue(db2))[0].reason, "Atención personal");
+    await db2.close();
+  });
+
+  await t.test("Otra cuenta no ve la cola ni puede ejecutarla para otra propietaria", async () => {
+    const db = await setup();
+    await rules(db);
+    await db.query("UPDATE crm_follow_up_rules SET enroll_after='2026-01-01'");
+    await inbound(db, "593990000006", "2026-11-03T15:00:00Z");
+    await tick(db, "2026-11-03T16:00:00Z");
+    await db.query("SELECT set_config('test.owner_id',$1,false)", [other]);
+    await db.exec("SET ROLE authenticated");
+    assert.equal((await db.query("SELECT * FROM crm_follow_up_queue")).rows.length, 0);
+    await assert.rejects(db.query("SELECT public.crm_follow_up_tick($1)", [owner]));
+    assert.equal((await db.query("SELECT public.crm_follow_up_run_now() AS r")).rows[0].r.status, "paused");
+    await db.close();
+  });
+});

@@ -54,12 +54,12 @@ test("0041: vincula oportunidades con fichas por teléfono sin duplicar", { time
       const r = await db.query("SELECT 1 FROM pg_indexes WHERE indexname='clients_owner_phone_unique'");
       assert.equal(r.rows.length, 1);
     });
-    await t.test("Los seguimientos automáticos no se pueden activar y la cola es privada", async () => {
+    await t.test("El envío real no se puede activar y la cola es privada", async () => {
       await db.exec("RESET ROLE");
       await db.query("SELECT set_config('test.owner_id',$1,false)", [owner]);
       await db.exec("SET ROLE authenticated");
-      await assert.rejects(db.query("INSERT INTO crm_follow_up_rules(enabled) VALUES (true)"));
-      await db.query("INSERT INTO crm_follow_up_rules(idle_days) VALUES (3)");
+      await assert.rejects(db.query("INSERT INTO crm_follow_up_rules(dry_run) VALUES (false)"));
+      await db.query("INSERT INTO crm_follow_up_rules(first_after_hours) VALUES (20)");
       await assert.rejects(db.query("INSERT INTO crm_follow_up_queue(opportunity_id,due_at) VALUES ($1,now())", [oldA]));
       await db.exec("RESET ROLE");
       await db.query("SELECT set_config('test.owner_id',$1,false)", [other]);
