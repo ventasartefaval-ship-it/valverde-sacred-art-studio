@@ -313,7 +313,7 @@ BEGIN
 
   -- 1. Cancelar lo planificado que ya no corresponde.
   FOR q IN SELECT id FROM public.crm_follow_up_queue
-            WHERE owner_user_id = p_owner AND status = 'planned' FOR UPDATE LOOP
+            WHERE owner_user_id = p_owner AND status IN ('planned', 'blocked') FOR UPDATE LOOP
     v_reason := public.crm_follow_up_stop_reason(q.id);
     IF v_reason IS NOT NULL THEN
       UPDATE public.crm_follow_up_queue SET status = 'cancelled', reason = v_reason, updated_at = p_now WHERE id = q.id;
@@ -350,7 +350,10 @@ BEGIN
 
   -- 3. Procesar lo vencido con reconfirmación atómica (bloqueo de fila + recomprobación).
   FOR q IN SELECT * FROM public.crm_follow_up_queue
-            WHERE owner_user_id = p_owner AND status = 'planned' AND due_at <= p_now
+            WHERE owner_user_id = p_owner AND due_at <= p_now
+              AND (status = 'planned'
+                   -- reintento cuando la plantilla ya existe; nunca después del día 7
+                   OR (status = 'blocked' AND reason = 'Falta plantilla aprobada de Meta' AND base_at + interval '7 days' > p_now))
             ORDER BY due_at FOR UPDATE SKIP LOCKED LOOP
     v_when := public.crm_follow_up_window(p_now, r.window_start_hour, r.window_end_hour);
     IF v_when > p_now THEN
