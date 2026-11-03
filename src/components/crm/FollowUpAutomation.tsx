@@ -167,18 +167,10 @@ export function FollowUpAutomation() {
       <details className="rounded-md border border-border p-3">
         <summary className="cursor-pointer font-medium">Reglas</summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <label className="text-sm">
-            1.er seguimiento tras (horas sin respuesta del cliente)
-            <Input type="number" min={1} value={rules.first_after_hours} onChange={num("first_after_hours")} />
-          </label>
-          <label className="text-sm">
-            2.º seguimiento tras (horas desde su último mensaje)
-            <Input type="number" min={2} value={rules.second_after_hours} onChange={num("second_after_hours")} />
-          </label>
-          <label className="text-sm">
-            Seguimientos por oportunidad (1 recomendado)
-            <Input type="number" min={1} max={2} value={rules.max_attempts} onChange={num("max_attempts")} />
-          </label>
+          <p className="text-sm sm:col-span-2">
+            Un solo seguimiento por oportunidad, a las 72 h (tercer día) del primer mensaje del cliente. Si la
+            conversación sigue activa se espera a 24 h de silencio; siempre con plantilla aprobada por Meta.
+          </p>
           <div className="grid grid-cols-2 gap-2 text-sm">
             <label>
               Desde (hora Guayaquil)
@@ -285,7 +277,7 @@ export function FollowUpAutomation() {
                     <p>
                       {FOLLOW_UP_STATUS[i.status]} · {i.status === "planned" ? "Fecha prevista" : "Actualizado"}:{" "}
                       {when(i.status === "planned" ? i.due_at : i.updated_at)}
-                      {i.send_mode && ` · ${i.send_mode === "template" ? `Plantilla ${i.template_name || "(falta)"}` : "Texto libre (<24 h)"}`}
+                      {i.send_mode && ` · ${i.send_mode === "template" ? `Plantilla ${i.template_name || "(falta)"}` : ""}`}
                     </p>
                     {i.reason && (
                       <p className={i.status === "blocked" || i.status === "failed" ? "text-destructive" : "text-muted-foreground"}>

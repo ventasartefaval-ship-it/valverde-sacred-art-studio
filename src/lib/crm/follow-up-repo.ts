@@ -6,7 +6,6 @@ export type FollowUpRules = {
   enabled: boolean;
   dry_run: boolean;
   first_after_hours: number;
-  second_after_hours: number;
   max_attempts: number;
   window_start_hour: number;
   window_end_hour: number;
@@ -25,7 +24,7 @@ export type FollowUpItem = {
   follow_up_type: "A" | "B";
   due_at: string;
   status: "planned" | "processing" | "simulated" | "sent" | "cancelled" | "blocked" | "failed";
-  send_mode: "" | "free" | "template";
+  send_mode: "" | "template";
   template_name: string;
   body: string;
   reason: string;
@@ -46,8 +45,7 @@ export const FOLLOW_UP_STATUS: Record<FollowUpItem["status"], string> = {
 export const DEFAULT_RULES: FollowUpRules = {
   enabled: true,
   dry_run: true,
-  first_after_hours: 20,
-  second_after_hours: 72,
+  first_after_hours: 72,
   max_attempts: 1,
   window_start_hour: 9,
   window_end_hour: 19,
