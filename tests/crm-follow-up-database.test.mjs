@@ -140,7 +140,7 @@ test("Seguimiento automático en simulación", { timeout: 90000 }, async (t) => 
     const db = await setup();
     await rules(db);
     await inbound(db, "593990000010", "2026-11-03T15:00:00Z", null, "¿Cuánto cuesta el medallón?");
-    let c = await conv(db, "593990000011").catch(() => null);
+    let c;
     await inbound(db, "593990000011", "2026-11-03T15:00:00Z", null, "¿Cuánto cuesta?");
     c = await conv(db, "593990000011");
     await inbound(db, "593990000011", "2026-11-03T15:05:00Z", c.version, "¿Y qué medida tiene?");
@@ -163,8 +163,12 @@ test("Seguimiento automático en simulación", { timeout: 90000 }, async (t) => 
     assert.equal(q[0].status, "simulated");
     assert.match(q[0].body, /acabado blanco o beige/);
     // Corrección manual a «Listo para comprar» cancela lo pendiente.
-    await db.query("UPDATE crm_lead_labels l SET manual_label='Listo para comprar' FROM crm_whatsapp_conversations cv WHERE cv.id=l.conversation_id AND cv.customer_id='593990000013'");
-    await db.query("UPDATE crm_follow_up_queue q SET status='planned' FROM crm_whatsapp_conversations cv WHERE cv.id=q.conversation_id AND cv.customer_id='593990000013' AND false");
+    await inbound(db, "593990000014", "2026-11-10T15:00:00Z", null, "Información, por favor");
+    await tick(db, "2026-11-10T16:00:00Z");
+    await db.query("UPDATE crm_lead_labels l SET manual_label='Listo para comprar' FROM crm_whatsapp_conversations cv WHERE cv.id=l.conversation_id AND cv.customer_id='593990000014'");
+    await tick(db, "2026-11-11T14:00:00Z");
+    const m = (await db.query("SELECT q.status, q.reason FROM crm_follow_up_queue q JOIN crm_whatsapp_conversations cv ON cv.id=q.conversation_id WHERE cv.customer_id='593990000014'")).rows;
+    assert.deepEqual([m[0].status, m[0].reason], ["cancelled", "Listo para comprar: atención personal"]);
     await db.close();
   });
 });
