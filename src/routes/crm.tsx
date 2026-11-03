@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
 import { WhatsAppInbox } from "@/components/crm/WhatsAppInbox";
 import { WhatsAppConnection } from "@/components/crm/WhatsAppConnection";
+import { WhatsAppLeads } from "@/components/crm/WhatsAppLeads";
 import { CrmWorkspace } from "@/components/crm/CrmWorkspace";
 import { useStore } from "@/lib/store";
 
@@ -21,6 +22,9 @@ function CrmPage() {
         <Link to="/cotizador" className="underline underline-offset-4">
           Cotizaciones
         </Link>
+        <Link to="/seguimientos" className="underline underline-offset-4">
+          Seguimientos
+        </Link>
         <Link to="/ventas" className="underline underline-offset-4">
           Ventas y metas
         </Link>
@@ -28,6 +32,7 @@ function CrmPage() {
       <div className="space-y-6">
         <WhatsAppConnection />
         <WhatsAppInbox />
+        <WhatsAppLeads />
         <CrmWorkspace clients={clients} />
       </div>
     </AppShell>
