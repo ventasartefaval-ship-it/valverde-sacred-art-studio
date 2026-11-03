@@ -92,8 +92,8 @@ CREATE TABLE IF NOT EXISTS public.crm_follow_up_rules (
   window_end_hour integer NOT NULL DEFAULT 19 CHECK (window_end_hour BETWEEN 1 AND 24),
   message_1 text NOT NULL DEFAULT '' CHECK (length(message_1) <= 1000),
   message_2 text NOT NULL DEFAULT '' CHECK (length(message_2) <= 1000),
-  template_1 text NOT NULL DEFAULT '' CHECK (template_1 ~ '^[a-z0-9_]{0,512}$'),
-  template_2 text NOT NULL DEFAULT '' CHECK (template_2 ~ '^[a-z0-9_]{0,512}$'),
+  template_1 text NOT NULL DEFAULT '' CHECK (template_1 ~ '^[a-z0-9_]{0,200}$'),
+  template_2 text NOT NULL DEFAULT '' CHECK (template_2 ~ '^[a-z0-9_]{0,200}$'),
   enroll_after timestamptz,  -- solo conversaciones con mensaje del cliente posterior entran solas
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
