@@ -23,6 +23,7 @@ import {
   Menu,
   MoreHorizontal,
   MessageSquare,
+  CalendarClock,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
