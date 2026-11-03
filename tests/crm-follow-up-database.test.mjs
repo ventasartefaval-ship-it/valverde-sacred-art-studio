@@ -107,7 +107,7 @@ test("Seguimiento automático en simulación", { timeout: 90000 }, async (t) => 
     let q = await queue(db);
     assert.deepEqual([q[0].status, q[0].reason], ["cancelled", "Cliente respondió"]);
     assert.equal(q[1].status, "planned"); // nueva base: el cliente volvió a escribir
-    await db.query("UPDATE crm_opportunities SET stage='No concretado', lost_reason='Prueba', closed_on=current_date");
+    await db.query("UPDATE crm_opportunities SET stage='No concretado', lost_reason='Prueba', closed_on=current_date, next_follow_up=NULL, next_action=''");
     await tick(db, "2026-11-04T17:00:00Z");
     q = await queue(db);
     assert.deepEqual([q[1].status, q[1].reason], ["cancelled", "Venta perdida"]);
