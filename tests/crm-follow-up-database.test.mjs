@@ -109,16 +109,16 @@ test("Seguimiento automático en simulación", { timeout: 90000 }, async (t) => 
   await t.test("Conversación activa aplaza; venta, control humano o baja cancelan", async () => {
     const db = await setup();
     await rules(db, "template_a='seguimiento_consulta_a'");
-    await inbound(db, "593990000004", "2026-11-03T15:00:00Z");
-    await tick(db, "2026-11-03T16:00:00Z");
+    await inbound(db, "593990000004", "2026-10-27T15:00:00Z");
+    await tick(db, "2026-10-27T16:00:00Z");
     const c = await conv(db, "593990000004");
-    await inbound(db, "593990000004", "2026-11-06T10:00:00Z", c.version, "Hola"); // escribió hace 5 h
-    await tick(db, "2026-11-06T15:00:00Z");
+    await inbound(db, "593990000004", "2026-10-30T10:00:00Z", c.version, "Hola"); // escribió hace 5 h
+    await tick(db, "2026-10-30T15:00:00Z");
     let q = await queue(db);
     assert.equal(q.length, 1);
-    assert.deepEqual([q[0].status, new Date(q[0].due_at).toISOString()], ["planned", "2026-11-07T10:00:00.000Z"]);
+    assert.deepEqual([q[0].status, new Date(q[0].due_at).toISOString()], ["planned", "2026-10-31T10:00:00.000Z"]);
     await db.query("UPDATE crm_opportunities SET stage='Venta confirmada', amount=285, closed_on=current_date, confirmation_note='Prueba ficticia'");
-    await tick(db, "2026-11-07T15:00:00Z");
+    await tick(db, "2026-10-31T15:00:00Z");
     q = await queue(db);
     assert.deepEqual([q.length, q[0].status, q[0].reason], [1, "cancelled", "Venta confirmada"]);
     await db.close();
@@ -160,7 +160,7 @@ test("Seguimiento automático en simulación", { timeout: 90000 }, async (t) => 
 
   await t.test("Clasifica sin tomar una segunda pregunta como compra; tipo A/B; listo para comprar es prioridad", async () => {
     const db = await setup();
-    await rules(db);
+    await rules(db, "template_b='seguimiento_interes_b'");
     await inbound(db, "593990000010", "2026-11-03T15:00:00Z", null, "¿Cuánto cuesta el medallón?");
     let c;
     await inbound(db, "593990000011", "2026-11-03T15:00:00Z", null, "¿Cuánto cuesta?");
@@ -178,7 +178,7 @@ test("Seguimiento automático en simulación", { timeout: 90000 }, async (t) => 
     const types = (await db.query("SELECT cv.customer_id, q.follow_up_type FROM crm_follow_up_queue q JOIN crm_whatsapp_conversations cv ON cv.id=q.conversation_id ORDER BY 1")).rows;
     assert.deepEqual(types.map((x) => [x.customer_id, x.follow_up_type]), [["593990000010","A"],["593990000011","B"],["593990000013","A"]]);
     // Por defecto un solo seguimiento: tras simularlo no se programa otro.
-    await tick(db, "2026-11-04T14:00:00Z");
+    await tick(db, "2026-11-06T15:00:00Z");
     await tick(db, "2026-11-10T14:00:00Z");
     const q = (await db.query("SELECT status, body FROM crm_follow_up_queue WHERE follow_up_type='B'")).rows;
     assert.equal(q.length, 1);
