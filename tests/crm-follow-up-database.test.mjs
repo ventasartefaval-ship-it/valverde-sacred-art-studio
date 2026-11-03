@@ -23,10 +23,10 @@ async function setup() {
 }
 const state = JSON.stringify({ mode: "automatic", awaitingPiece: false, medallionExplained: false });
 // Mensaje ENTRANTE del cliente a una hora concreta (UTC).
-async function inbound(db, phone, at, version = null) {
+async function inbound(db, phone, at, version = null, body = "Hola") {
   const r = await db.query(
-    "SELECT public.crm_whatsapp_receive($1,'456',$2,$3,'Contacto ficticio','text','Hola',$4::timestamptz,'789',$5,$6::jsonb,NULL,NULL) AS v",
-    [owner, phone, "wamid." + randomUUID(), at, version, state],
+    "SELECT public.crm_whatsapp_receive($1,'456',$2,$3,'Contacto ficticio','text',$7,$4::timestamptz,'789',$5,$6::jsonb,NULL,NULL) AS v",
+    [owner, phone, "wamid." + randomUUID(), at, version, state, body],
   );
   return r.rows[0].v;
 }
@@ -133,6 +133,38 @@ test("Seguimiento automático en simulación", { timeout: 90000 }, async (t) => 
     assert.equal((await db.query("SELECT * FROM crm_follow_up_queue")).rows.length, 0);
     await assert.rejects(db.query("SELECT public.crm_follow_up_tick($1)", [owner]));
     assert.equal((await db.query("SELECT public.crm_follow_up_run_now() AS r")).rows[0].r.status, "paused");
+    await db.close();
+  });
+
+  await t.test("Clasifica sin tomar una segunda pregunta como compra; tipo A/B; listo para comprar es prioridad", async () => {
+    const db = await setup();
+    await rules(db);
+    await inbound(db, "593990000010", "2026-11-03T15:00:00Z", null, "¿Cuánto cuesta el medallón?");
+    let c = await conv(db, "593990000011").catch(() => null);
+    await inbound(db, "593990000011", "2026-11-03T15:00:00Z", null, "¿Cuánto cuesta?");
+    c = await conv(db, "593990000011");
+    await inbound(db, "593990000011", "2026-11-03T15:05:00Z", c.version, "¿Y qué medida tiene?");
+    await inbound(db, "593990000012", "2026-11-03T15:00:00Z", null, "¿Cómo hago el pago y el envío a Quito?");
+    await inbound(db, "593990000013", "2026-11-03T15:00:00Z", null, "No quiero pagar todavía, ¿qué medida tiene?");
+    await tick(db, "2026-11-03T16:00:00Z");
+    const labels = (await db.query("SELECT cv.customer_id, l.auto_label, l.priority_at FROM crm_lead_labels l JOIN crm_whatsapp_conversations cv ON cv.id=l.conversation_id ORDER BY 1")).rows;
+    assert.deepEqual(labels.map((l) => l.auto_label), ["Solo consultó", "Interesado", "Listo para comprar", "Solo consultó"]);
+    assert.ok(labels[2].priority_at);
+    const prio = (await db.query("SELECT o.priority, o.next_action FROM crm_opportunities o JOIN crm_whatsapp_conversations cv ON cv.opportunity_id=o.id WHERE cv.customer_id='593990000012'")).rows[0];
+    assert.equal(prio.priority, "Alta");
+    assert.match(prio.next_action, /Atención prioritaria/);
+    const types = (await db.query("SELECT cv.customer_id, q.follow_up_type FROM crm_follow_up_queue q JOIN crm_whatsapp_conversations cv ON cv.id=q.conversation_id ORDER BY 1")).rows;
+    assert.deepEqual(types.map((x) => [x.customer_id, x.follow_up_type]), [["593990000010","A"],["593990000011","B"],["593990000013","A"]]);
+    // Por defecto un solo seguimiento: tras simularlo no se programa otro.
+    await tick(db, "2026-11-04T14:00:00Z");
+    await tick(db, "2026-11-10T14:00:00Z");
+    const q = (await db.query("SELECT status, body FROM crm_follow_up_queue WHERE follow_up_type='B'")).rows;
+    assert.equal(q.length, 1);
+    assert.equal(q[0].status, "simulated");
+    assert.match(q[0].body, /acabado blanco o beige/);
+    // Corrección manual a «Listo para comprar» cancela lo pendiente.
+    await db.query("UPDATE crm_lead_labels l SET manual_label='Listo para comprar' FROM crm_whatsapp_conversations cv WHERE cv.id=l.conversation_id AND cv.customer_id='593990000013'");
+    await db.query("UPDATE crm_follow_up_queue q SET status='planned' FROM crm_whatsapp_conversations cv WHERE cv.id=q.conversation_id AND cv.customer_id='593990000013' AND false");
     await db.close();
   });
 });
