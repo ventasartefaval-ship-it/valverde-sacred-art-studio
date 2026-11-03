@@ -14,6 +14,7 @@ function load(path, require = () => ({})) {
   );
   return module.exports;
 }
+const J = (v) => JSON.parse(JSON.stringify(v));
 const model = load("src/lib/crm/model.ts");
 const f = load("src/lib/crm/follow-ups.ts", () => model);
 const today = "2026-11-03";
@@ -41,7 +42,7 @@ test("Agrupa vencidos, hoy, próximos 7 días y sin fecha; excluye cerradas y ar
     today,
   );
   assert.deepEqual(
-    [g.overdue, g.today, g.upcoming, g.later, g.noDate].map((x) => x.map((o) => o.id)),
+    J([g.overdue, g.today, g.upcoming, g.later, g.noDate].map((x) => x.map((o) => o.id))),
     [["v"], ["h"], ["p"], ["l"], ["s"]],
   );
 });
@@ -58,7 +59,7 @@ test("Los teléfonos repetidos se informan, no se fusionan", () => {
     { id: "b", name: "B", phone: "", whatsapp: "593991234567" },
     { id: "c", name: "C", phone: "0980000000", whatsapp: "" },
   ]);
-  assert.deepEqual(dupes, ["593991234567"]);
+  assert.deepEqual(J(dupes), ["593991234567"]);
 });
 
 test("Interesados muestran obra, último mensaje, estado y ficha", () => {
@@ -87,8 +88,8 @@ test("Un seguimiento se detiene si el cliente respondió, compró o pidió no re
 
 const tpl = load("src/lib/crm/follow-up-templates.ts");
 test("Las plantillas sugeridas no inventan urgencias ni prometen disponibilidad", () => {
-  for (const t of tpl.SUGGESTED_TEMPLATES) assert.deepEqual(tpl.followUpTextProblems(t.body), []);
-  for (const m of Object.values(tpl.SUGGESTED_FREE_MESSAGES)) assert.deepEqual(tpl.followUpTextProblems(m), []);
+  for (const t of tpl.SUGGESTED_TEMPLATES) assert.deepEqual(J(tpl.followUpTextProblems(t.body)), []);
+  for (const m of Object.values(tpl.SUGGESTED_FREE_MESSAGES)) assert.deepEqual(J(tpl.followUpTextProblems(m)), []);
   assert.ok(tpl.followUpTextProblems("¡Últimas piezas, solo hoy!").length > 0);
   assert.ok(tpl.followUpTextProblems("Entrega inmediata garantizada").length > 0);
 });
