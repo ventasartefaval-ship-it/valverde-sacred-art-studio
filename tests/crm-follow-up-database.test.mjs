@@ -71,46 +71,56 @@ test("Seguimiento automático en simulación", { timeout: 90000 }, async (t) => 
     await db.close();
   });
 
-  await t.test("20 h → 1.º seguimiento simulado; 72 h → 2.º con plantilla; máximo 2; idempotente", async () => {
+  await t.test("Un solo seguimiento a las 72 h del PRIMER mensaje, solo con plantilla; idempotente", async () => {
     const db = await setup();
-    await rules(db, "max_attempts,template_a=2,'seguimiento_consulta_a'");
-    await inbound(db, "593990000003", "2026-11-03T15:00:00Z"); // 10:00 Guayaquil
+    await rules(db);
+    await inbound(db, "593990000003", "2026-11-03T15:00:00Z"); // 10:00 Guayaquil, primer mensaje
     await tick(db, "2026-11-03T16:00:00Z");
-    assert.equal((await queue(db))[0].status, "planned");
-    await tick(db, "2026-11-04T11:00:00Z"); // 20 h después = 06:00 Guayaquil → fuera de horario
     let q = await queue(db);
-    assert.equal(q[0].status, "planned");
-    assert.equal(new Date(q[0].due_at).toISOString(), "2026-11-04T14:00:00.000Z"); // 09:00 Guayaquil
-    await tick(db, "2026-11-04T14:00:00Z");
-    await tick(db, "2026-11-04T14:00:00Z"); // repetir no duplica
+    assert.equal(q.length, 1);
+    assert.equal(new Date(q[0].due_at).toISOString(), "2026-11-06T15:00:00.000Z"); // exactamente 72 h
+    await tick(db, "2026-11-04T11:00:00Z"); // a las 20 h no pasa nada
+    assert.equal((await queue(db))[0].status, "planned");
+    await tick(db, "2026-11-06T15:00:00Z");
     q = await queue(db);
-    assert.equal(q[0].status, "simulated");
-    assert.equal(q[0].send_mode, "free");
-    assert.equal(q.length, 2);
-    assert.equal(q[1].attempt, 2);
-    await tick(db, "2026-11-06T15:00:00Z"); // 72 h: fuera de 24 h → plantilla configurada
+    assert.deepEqual([q[0].status, q[0].send_mode, q[0].reason], ["blocked", "template", "Falta plantilla aprobada de Meta"]);
+    await db.query("UPDATE crm_follow_up_rules SET template_a='seguimiento_consulta_a'");
+    await tick(db, "2026-11-06T16:00:00Z");
+    await tick(db, "2026-11-06T16:00:00Z"); // repetir no duplica
     q = await queue(db);
-    assert.deepEqual([q[1].status, q[1].send_mode], ["simulated", "template"]);
+    assert.deepEqual([q.length, q[0].status, q[0].send_mode], [1, "simulated", "template"]);
     await tick(db, "2026-11-20T15:00:00Z");
-    assert.equal((await queue(db)).length, 2);
+    assert.equal((await queue(db)).length, 1); // nunca un segundo
+    await assert.rejects(db.query("UPDATE crm_follow_up_rules SET max_attempts=2"));
+    await assert.rejects(db.query("UPDATE crm_follow_up_rules SET first_after_hours=20"));
     await db.close();
   });
 
-  await t.test("Se detiene si el cliente responde, si se toma control o si se gana la venta", async () => {
+  await t.test("Fuera de horario Guayaquil se aplaza a la apertura", async () => {
     const db = await setup();
-    await rules(db);
+    await rules(db, "template_a='seguimiento_consulta_a'");
+    await inbound(db, "593990000013", "2026-11-03T11:00:00Z"); // 06:00 Guayaquil
+    await tick(db, "2026-11-06T11:00:00Z");
+    const q = await queue(db);
+    assert.equal(new Date(q[0].due_at).toISOString(), "2026-11-06T14:00:00.000Z");
+    await db.close();
+  });
+
+  await t.test("Conversación activa aplaza; venta, control humano o baja cancelan", async () => {
+    const db = await setup();
+    await rules(db, "template_a='seguimiento_consulta_a'");
     await inbound(db, "593990000004", "2026-11-03T15:00:00Z");
     await tick(db, "2026-11-03T16:00:00Z");
     const c = await conv(db, "593990000004");
-    await inbound(db, "593990000004", "2026-11-03T20:00:00Z", c.version); // el cliente responde
-    await tick(db, "2026-11-03T21:00:00Z");
+    await inbound(db, "593990000004", "2026-11-06T10:00:00Z", c.version, "Hola"); // escribió hace 5 h
+    await tick(db, "2026-11-06T15:00:00Z");
     let q = await queue(db);
-    assert.deepEqual([q[0].status, q[0].reason], ["cancelled", "Cliente respondió"]);
-    assert.equal(q[1].status, "planned"); // nueva base: el cliente volvió a escribir
+    assert.equal(q.length, 1);
+    assert.deepEqual([q[0].status, new Date(q[0].due_at).toISOString()], ["planned", "2026-11-07T10:00:00.000Z"]);
     await db.query("UPDATE crm_opportunities SET stage='Venta confirmada', amount=285, closed_on=current_date, confirmation_note='Prueba ficticia'");
-    await tick(db, "2026-11-04T17:00:00Z");
+    await tick(db, "2026-11-07T15:00:00Z");
     q = await queue(db);
-    assert.deepEqual([q[1].status, q[1].reason], ["cancelled", "Venta confirmada"]);
+    assert.deepEqual([q.length, q[0].status, q[0].reason], [1, "cancelled", "Venta confirmada"]);
     await db.close();
 
     const db2 = await setup();
@@ -120,7 +130,19 @@ test("Seguimiento automático en simulación", { timeout: 90000 }, async (t) => 
     await db2.query("UPDATE crm_whatsapp_conversations SET mode='human'");
     await tick(db2, "2026-11-04T15:00:00Z");
     assert.equal((await queue(db2))[0].reason, "Atención personal");
+    await db2.query("UPDATE crm_whatsapp_conversations SET mode='automatic'");
+    await tick(db2, "2026-11-08T15:00:00Z");
+    assert.equal((await queue(db2)).length, 1); // cancelado no se vuelve a programar
     await db2.close();
+
+    const db3 = await setup();
+    await rules(db3);
+    await inbound(db3, "593990000015", "2026-11-03T15:00:00Z");
+    await tick(db3, "2026-11-03T16:00:00Z");
+    await db3.query("UPDATE crm_whatsapp_conversations SET mode='stopped'");
+    await tick(db3, "2026-11-06T15:00:00Z");
+    assert.equal((await queue(db3))[0].reason, "Pidió no recibir mensajes");
+    await db3.close();
   });
 
   await t.test("Otra cuenta no ve la cola ni puede ejecutarla para otra propietaria", async () => {
