@@ -59,7 +59,7 @@ test("0041: vincula oportunidades con fichas por teléfono sin duplicar", { time
       await db.query("SELECT set_config('test.owner_id',$1,false)", [owner]);
       await db.exec("SET ROLE authenticated");
       await assert.rejects(db.query("INSERT INTO crm_follow_up_rules(dry_run) VALUES (false)"));
-      await db.query("INSERT INTO crm_follow_up_rules(first_after_hours) VALUES (20)");
+      await db.query("INSERT INTO crm_follow_up_rules(first_after_hours) VALUES (72)");
       await assert.rejects(db.query("INSERT INTO crm_follow_up_queue(opportunity_id,due_at) VALUES ($1,now())", [oldA]));
       await db.exec("RESET ROLE");
       await db.query("SELECT set_config('test.owner_id',$1,false)", [other]);
