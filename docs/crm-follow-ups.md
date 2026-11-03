@@ -2,6 +2,12 @@
 
 Estado: **implementado en simulación obligatoria, pausado por defecto.** Ningún mensaje se envía.
 
+## Etiquetas y tipos
+- Etiqueta automática por conversación (sin IA), corregible a mano en CRM › Interesados: «Solo consultó», «Interesado» (≥2 mensajes con contenido), «Listo para comprar» (menciona pago/reserva/envío/factura sin negación, o pase por intención de compra), «Cliente» (venta confirmada). Una segunda pregunta no es compra.
+- Tipo A → «Solo consultó»; tipo B → «Interesado». Textos de la propietaria por defecto. Un solo seguimiento por oportunidad por defecto.
+- «Listo para comprar»: sin seguimiento automático; una vez se marca la oportunidad prioridad Alta, próximo paso de atención prioritaria para hoy (datos de factura solo si hacen falta).
+- Clasificación y programación quedan activas al aplicar 0041 (en simulación); el envío real sigue bloqueado.
+
 ## Qué hace
 - Base del plazo = último mensaje ENTRANTE del cliente (`latest_at`); las respuestas del agente no lo reinician.
 - 1.er seguimiento a las 20 h; 2.º a las 72 h; máximo 2 (configurable). Horario de Guayaquil 09–19 h (configurable): fuera de horario se aplaza a la siguiente apertura.

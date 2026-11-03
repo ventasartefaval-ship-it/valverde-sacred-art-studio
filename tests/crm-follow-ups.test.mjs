@@ -89,7 +89,7 @@ test("Un seguimiento se detiene si el cliente respondió, compró o pidió no re
 const tpl = load("src/lib/crm/follow-up-templates.ts");
 test("Las plantillas sugeridas no inventan urgencias ni prometen disponibilidad", () => {
   for (const t of tpl.SUGGESTED_TEMPLATES) assert.deepEqual(J(tpl.followUpTextProblems(t.body)), []);
-  for (const m of Object.values(tpl.SUGGESTED_FREE_MESSAGES)) assert.deepEqual(J(tpl.followUpTextProblems(m)), []);
+  for (const m of Object.values(tpl.FOLLOW_UP_TEXT)) assert.deepEqual(J(tpl.followUpTextProblems(m)), []);
   assert.ok(tpl.followUpTextProblems("¡Últimas piezas, solo hoy!").length > 0);
   assert.ok(tpl.followUpTextProblems("Entrega inmediata garantizada").length > 0);
 });

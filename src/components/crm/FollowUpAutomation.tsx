@@ -20,7 +20,6 @@ import {
   type FollowUpRules,
 } from "@/lib/crm/follow-up-repo";
 import {
-  SUGGESTED_FREE_MESSAGES,
   SUGGESTED_TEMPLATES,
   followUpTextProblems,
 } from "@/lib/crm/follow-up-templates";
@@ -75,8 +74,8 @@ export function FollowUpAutomation() {
   const convs = useMemo(() => new Map(crm.conversations.map((c) => [c.id, c])), [crm.conversations]);
   const disabled = state !== "ready" || busy;
   const problems = [
-    ...(rules.message_1 ? followUpTextProblems(rules.message_1) : []),
-    ...(rules.message_2 ? followUpTextProblems(rules.message_2) : []),
+    ...followUpTextProblems(rules.message_a),
+    ...followUpTextProblems(rules.message_b),
   ];
   const older = crm.conversations.filter(
     (c) => !rules.enroll_after || c.latest_at < rules.enroll_after,
@@ -154,7 +153,18 @@ export function FollowUpAutomation() {
         </p>
       )}
 
-      <details className="rounded-md border border-border p-3" open={state === "ready" && !rules.enabled}>
+      <div className="rounded-md border border-border p-3 text-sm">
+        <p className="font-medium">Envío real: bloqueado hasta cumplir todo esto</p>
+        <ul className="mt-1 space-y-0.5">
+          <li>✗ Plantillas A y B creadas y aprobadas por Meta {rules.template_a && rules.template_b ? "(nombres escritos; aprobación sin verificar)" : ""}</li>
+          <li>✓ Baja de mensajes: «no más mensajes» detiene la conversación</li>
+          <li>✗ Consentimiento revisado por la propietaria para escribir a estos contactos</li>
+          <li>✗ Prueba controlada con tu propio número</li>
+          <li>✗ Activación del envío real aprobada por ti (cambio aparte)</li>
+        </ul>
+      </div>
+
+      <details className="rounded-md border border-border p-3">
         <summary className="cursor-pointer font-medium">Reglas</summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <label className="text-sm">
@@ -166,7 +176,7 @@ export function FollowUpAutomation() {
             <Input type="number" min={2} value={rules.second_after_hours} onChange={num("second_after_hours")} />
           </label>
           <label className="text-sm">
-            Máximo de seguimientos (1 o 2)
+            Seguimientos por oportunidad (1 recomendado)
             <Input type="number" min={1} max={2} value={rules.max_attempts} onChange={num("max_attempts")} />
           </label>
           <div className="grid grid-cols-2 gap-2 text-sm">
@@ -179,19 +189,18 @@ export function FollowUpAutomation() {
               <Input type="number" min={1} max={24} value={rules.window_end_hour} onChange={num("window_end_hour")} />
             </label>
           </div>
-          {([1, 2] as const).map((n) => (
+          {(["a", "b"] as const).map((n) => (
             <div key={n} className="space-y-2 sm:col-span-2">
               <label className="block text-sm">
-                Texto del seguimiento {n} (solo dentro de 24 h del último mensaje del cliente)
+                Tipo {n.toUpperCase()} · para «{n === "a" ? "Solo consultó" : "Interesado"}» (texto dentro de 24 h del último mensaje del cliente)
                 <Textarea
                   value={rules[`message_${n}`]}
                   onChange={(e) => setRules({ ...rules, [`message_${n}`]: e.target.value })}
-                  placeholder={SUGGESTED_FREE_MESSAGES[n]}
                   rows={2}
                 />
               </label>
               <label className="block text-sm">
-                Plantilla aprobada por Meta para el seguimiento {n} (obligatoria fuera de 24 h)
+                Plantilla aprobada por Meta para el tipo {n.toUpperCase()} (obligatoria fuera de 24 h)
                 <Input
                   value={rules[`template_${n}`]}
                   onChange={(e) =>
@@ -211,7 +220,8 @@ export function FollowUpAutomation() {
           </ul>
         )}
         <p className="mt-2 text-xs text-muted-foreground">
-          Se detiene si el cliente responde, si tomas el control, si pide no recibir mensajes, o si la
+          Un solo seguimiento por oportunidad por defecto. «Listo para comprar» y «Cliente» no
+          reciben seguimiento automático: «Listo para comprar» crea una tarea de atención prioritaria. Se detiene si el cliente responde, si tomas el control, si pide no recibir mensajes, o si la
           venta se gana o se pierde. Las respuestas del asistente no reinician el plazo.
         </p>
         <Button
@@ -267,7 +277,7 @@ export function FollowUpAutomation() {
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-medium">
-                      {o?.contact_name ?? c?.name ?? "Contacto"} · Seguimiento {i.attempt}
+                      {o?.contact_name ?? c?.name ?? "Contacto"} · Seguimiento tipo {i.follow_up_type}
                     </p>
                     <p className="text-muted-foreground">
                       {o?.artwork ?? "Obra sin indicar"} · Último mensaje del cliente: {when(i.base_at)}

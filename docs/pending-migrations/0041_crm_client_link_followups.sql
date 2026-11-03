@@ -83,17 +83,18 @@ END $$;
 -- ───────── (b) Seguimiento automático (solo simulación) ─────────
 CREATE TABLE IF NOT EXISTS public.crm_follow_up_rules (
   owner_user_id uuid PRIMARY KEY DEFAULT auth.uid(),
-  enabled boolean NOT NULL DEFAULT false,               -- pausado por defecto
+  enabled boolean NOT NULL DEFAULT true,                -- clasificación y programación activas (solo simulación)
   dry_run boolean NOT NULL DEFAULT true CHECK (dry_run), -- envío real bloqueado
   first_after_hours integer NOT NULL DEFAULT 20 CHECK (first_after_hours BETWEEN 1 AND 720),
   second_after_hours integer NOT NULL DEFAULT 72 CHECK (second_after_hours BETWEEN 2 AND 1440),
-  max_attempts integer NOT NULL DEFAULT 2 CHECK (max_attempts BETWEEN 1 AND 2),
+  max_attempts integer NOT NULL DEFAULT 1 CHECK (max_attempts BETWEEN 1 AND 2),
   window_start_hour integer NOT NULL DEFAULT 9 CHECK (window_start_hour BETWEEN 0 AND 23),
   window_end_hour integer NOT NULL DEFAULT 19 CHECK (window_end_hour BETWEEN 1 AND 24),
-  message_1 text NOT NULL DEFAULT '' CHECK (length(message_1) <= 1000),
-  message_2 text NOT NULL DEFAULT '' CHECK (length(message_2) <= 1000),
-  template_1 text NOT NULL DEFAULT '' CHECK (template_1 ~ '^[a-z0-9_]{0,200}$'),
-  template_2 text NOT NULL DEFAULT '' CHECK (template_2 ~ '^[a-z0-9_]{0,200}$'),
+  -- Tipo A («Solo consultó») y tipo B («Interesado»): textos aprobados por la propietaria.
+  message_a text NOT NULL DEFAULT 'Hola, ¿cómo estás? Te saludamos de Valverde Sacrum. Queríamos saber qué te pareció nuestro medallón de la Sagrada Familia y si tienes alguna pregunta adicional. También podemos ayudarte con las formas de pago.' CHECK (length(message_a) <= 1000),
+  message_b text NOT NULL DEFAULT 'Hola, ¿cómo estás? Queríamos ayudarte a avanzar con tu medallón de la Sagrada Familia. ¿Lo prefieres en acabado blanco o beige? También podemos coordinar la forma de pago y el envío. ¿Te gustaría que preparemos los detalles de tu pedido?' CHECK (length(message_b) <= 1000),
+  template_a text NOT NULL DEFAULT '' CHECK (template_a ~ '^[a-z0-9_]{0,200}$'),
+  template_b text NOT NULL DEFAULT '' CHECK (template_b ~ '^[a-z0-9_]{0,200}$'),
   enroll_after timestamptz,  -- solo conversaciones con mensaje del cliente posterior entran solas
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
@@ -120,6 +121,63 @@ DROP TRIGGER IF EXISTS crm_follow_up_rules_touch ON public.crm_follow_up_rules;
 CREATE TRIGGER crm_follow_up_rules_touch BEFORE INSERT OR UPDATE ON public.crm_follow_up_rules
   FOR EACH ROW EXECUTE FUNCTION public.crm_follow_up_rules_touch();
 
+-- Activación automática solo de lo seguro (clasificar y programar en simulación)
+-- para la propietaria que ya tiene conversaciones. El corte enroll_after = momento de aplicar.
+INSERT INTO public.crm_follow_up_rules(owner_user_id, enabled)
+SELECT DISTINCT owner_user_id, true FROM public.crm_whatsapp_conversations
+ON CONFLICT (owner_user_id) DO NOTHING;
+
+-- Etiqueta comercial por conversación: automática + corrección manual.
+CREATE TABLE IF NOT EXISTS public.crm_lead_labels (
+  conversation_id uuid PRIMARY KEY REFERENCES public.crm_whatsapp_conversations(id) ON DELETE CASCADE,
+  owner_user_id uuid NOT NULL DEFAULT auth.uid(),
+  auto_label text NOT NULL DEFAULT 'Solo consultó'
+    CHECK (auto_label IN ('Solo consultó','Interesado','Listo para comprar','Cliente')),
+  manual_label text CHECK (manual_label IN ('Solo consultó','Interesado','Listo para comprar','Cliente')),
+  reason text NOT NULL DEFAULT '' CHECK (length(reason) <= 300),
+  priority_at timestamptz,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+GRANT SELECT ON public.crm_lead_labels TO authenticated;
+GRANT INSERT (conversation_id, owner_user_id, manual_label), UPDATE (manual_label) ON public.crm_lead_labels TO authenticated;
+GRANT ALL ON public.crm_lead_labels TO service_role;
+ALTER TABLE public.crm_lead_labels ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS crm_lead_labels_owner ON public.crm_lead_labels;
+CREATE POLICY crm_lead_labels_owner ON public.crm_lead_labels FOR ALL TO authenticated
+  USING (owner_user_id = auth.uid())
+  WITH CHECK (owner_user_id = auth.uid() AND EXISTS (
+    SELECT 1 FROM public.crm_whatsapp_conversations c
+     WHERE c.id = conversation_id AND c.owner_user_id = auth.uid()));
+
+/* Clasificación por reglas, sin IA. Una segunda pregunta NO es compra:
+ * «Listo para comprar» exige mención explícita de pago/reserva/envío/factura
+ * (sin negación) o un pase previo por intención de compra. */
+CREATE OR REPLACE FUNCTION public.crm_lead_classify(p_conv uuid) RETURNS TABLE(label text, reason text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE
+  c public.crm_whatsapp_conversations%ROWTYPE;
+  v_stage text; v_buy text; v_count int;
+BEGIN
+  SELECT * INTO c FROM public.crm_whatsapp_conversations WHERE id = p_conv;
+  IF NOT FOUND THEN RETURN; END IF;
+  SELECT stage INTO v_stage FROM public.crm_opportunities WHERE id = c.opportunity_id AND owner_user_id = c.owner_user_id;
+  IF v_stage = 'Venta confirmada' THEN RETURN QUERY SELECT 'Cliente'::text, 'Venta confirmada en el CRM'::text; RETURN; END IF;
+  SELECT m.body INTO v_buy FROM public.crm_whatsapp_messages m
+   WHERE m.conversation_id = c.id AND m.owner_user_id = c.owner_user_id
+     AND translate(lower(m.body), 'áéíóúü', 'aeiouu') ~ '\m(pago|pagos|pagar|pagaria|reserva|reservar|reservo|separar|separo|envio|envios|enviar|envian|factura|facturar|transferencia|transfiero|deposito|abono|abonar)\M'
+     AND translate(lower(m.body), 'áéíóúü', 'aeiouu') !~ '\mno (quiero|deseo|voy a|necesito|me interesa)\M'
+   ORDER BY m.occurred_at DESC LIMIT 1;
+  IF v_buy IS NOT NULL OR c.handoff_reason LIKE 'Intención de compra%' THEN
+    RETURN QUERY SELECT 'Listo para comprar'::text, 'Mencionó pago, reserva, envío o factura'::text; RETURN;
+  END IF;
+  SELECT count(*) INTO v_count FROM public.crm_whatsapp_messages m
+   WHERE m.conversation_id = c.id AND m.owner_user_id = c.owner_user_id AND length(btrim(m.body)) >= 4
+     AND translate(lower(btrim(m.body)), 'áéíóúü', 'aeiouu') !~ '^(hola|buen(os|as)? (dias|tardes|noches)|buen dia|saludos|gracias|muchas gracias|ok|okay|listo|de acuerdo)[!.?\s]*$';
+  IF v_count >= 2 THEN RETURN QUERY SELECT 'Interesado'::text, 'Conversó e hizo preguntas adicionales'::text; RETURN; END IF;
+  RETURN QUERY SELECT 'Solo consultó'::text, 'Preguntó precio o información y no siguió'::text;
+END $$;
+REVOKE ALL ON FUNCTION public.crm_lead_classify(uuid) FROM PUBLIC, anon, authenticated;
+
 -- Conversaciones antiguas elegidas expresamente por la propietaria.
 CREATE TABLE IF NOT EXISTS public.crm_follow_up_selections (
   conversation_id uuid PRIMARY KEY REFERENCES public.crm_whatsapp_conversations(id) ON DELETE CASCADE,
@@ -143,6 +201,7 @@ CREATE TABLE IF NOT EXISTS public.crm_follow_up_queue (
   conversation_id uuid NOT NULL REFERENCES public.crm_whatsapp_conversations(id) ON DELETE CASCADE,
   base_at timestamptz NOT NULL, -- último mensaje ENTRANTE del cliente que originó el seguimiento
   attempt integer NOT NULL CHECK (attempt BETWEEN 1 AND 2),
+  follow_up_type text NOT NULL DEFAULT 'A' CHECK (follow_up_type IN ('A','B')),
   due_at timestamptz NOT NULL,
   status text NOT NULL DEFAULT 'planned'
     CHECK (status IN ('planned','processing','simulated','sent','cancelled','blocked','failed')),
@@ -189,11 +248,13 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
     WHEN o.archived THEN 'Oportunidad archivada'
     WHEN c.mode = 'stopped' THEN 'Pidió no recibir mensajes'
     WHEN c.mode = 'human' OR c.needs_attention THEN 'Atención personal'
+    WHEN coalesce(l.manual_label, l.auto_label) IN ('Listo para comprar', 'Cliente') THEN 'Listo para comprar: atención personal'
     WHEN c.latest_at > q.base_at THEN 'Cliente respondió'
     ELSE NULL END
   FROM public.crm_follow_up_queue q
   LEFT JOIN public.crm_opportunities o ON o.id = q.opportunity_id AND o.owner_user_id = q.owner_user_id
   LEFT JOIN public.crm_whatsapp_conversations c ON c.id = q.conversation_id AND c.owner_user_id = q.owner_user_id
+  LEFT JOIN public.crm_lead_labels l ON l.conversation_id = q.conversation_id
   WHERE q.id = p_queue
 $$;
 REVOKE ALL ON FUNCTION public.crm_follow_up_stop_reason(uuid) FROM PUBLIC, anon, authenticated;
@@ -223,11 +284,34 @@ DECLARE
   c record;
   q record;
   v_done int; v_attempt int; v_reason text; v_when timestamptz; v_id uuid;
+  v_label text; v_why text; v_effective text; v_type text; v_prio int := 0;
   v_planned int := 0; v_cancelled int := 0; v_simulated int := 0; v_blocked int := 0; v_deferred int := 0;
 BEGIN
-  SELECT * INTO r FROM public.crm_follow_up_rules WHERE owner_user_id = p_owner;
-  IF NOT FOUND OR NOT r.enabled THEN RETURN jsonb_build_object('status', 'paused'); END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended('crm-follow-up:' || p_owner::text, 0));
+  -- 0. Clasificar (siempre; es solo lectura de la conversación + etiqueta propia).
+  FOR c IN SELECT cv.id, cv.opportunity_id FROM public.crm_whatsapp_conversations cv WHERE cv.owner_user_id = p_owner LOOP
+    SELECT k.label, k.reason INTO v_label, v_why FROM public.crm_lead_classify(c.id) k;
+    CONTINUE WHEN v_label IS NULL;
+    INSERT INTO public.crm_lead_labels(conversation_id, owner_user_id, auto_label, reason, updated_at)
+    VALUES (c.id, p_owner, v_label, v_why, p_now)
+    ON CONFLICT (conversation_id) DO UPDATE SET auto_label = EXCLUDED.auto_label, reason = EXCLUDED.reason,
+      updated_at = EXCLUDED.updated_at
+      WHERE crm_lead_labels.auto_label IS DISTINCT FROM EXCLUDED.auto_label OR crm_lead_labels.reason IS DISTINCT FROM EXCLUDED.reason;
+    SELECT coalesce(manual_label, auto_label) INTO v_effective FROM public.crm_lead_labels WHERE conversation_id = c.id;
+    -- «Listo para comprar»: tarea de atención prioritaria una sola vez.
+    IF v_effective = 'Listo para comprar' AND (SELECT priority_at FROM public.crm_lead_labels WHERE conversation_id = c.id) IS NULL THEN
+      UPDATE public.crm_lead_labels SET priority_at = p_now WHERE conversation_id = c.id;
+      UPDATE public.crm_opportunities SET priority = 'Alta',
+        next_action = 'Atención prioritaria: listo para comprar. Confirma forma de pago y envío; pide datos de factura solo si los necesita.',
+        next_follow_up = (p_now AT TIME ZONE 'America/Guayaquil')::date
+       WHERE id = c.opportunity_id AND owner_user_id = p_owner AND NOT archived
+         AND stage NOT IN ('Venta confirmada', 'No concretado');
+      v_prio := v_prio + 1;
+    END IF;
+  END LOOP;
+
+  SELECT * INTO r FROM public.crm_follow_up_rules WHERE owner_user_id = p_owner;
+  IF NOT FOUND OR NOT r.enabled THEN RETURN jsonb_build_object('status', 'paused', 'priority', v_prio); END IF;
 
   -- 1. Cancelar lo planificado que ya no corresponde.
   FOR q IN SELECT id FROM public.crm_follow_up_queue
@@ -243,8 +327,12 @@ BEGIN
   -- 2. Planificar el siguiente intento. La base es el último mensaje ENTRANTE
   --    (latest_at solo cambia con mensajes del cliente, no con respuestas del agente).
   FOR c IN
-    SELECT cv.id, cv.opportunity_id, cv.latest_at FROM public.crm_whatsapp_conversations cv
+    SELECT cv.id, cv.opportunity_id, cv.latest_at,
+           CASE coalesce(l.manual_label, l.auto_label) WHEN 'Solo consultó' THEN 'A' WHEN 'Interesado' THEN 'B' END AS kind
+      FROM public.crm_whatsapp_conversations cv
       JOIN public.crm_opportunities o ON o.id = cv.opportunity_id AND o.owner_user_id = p_owner
+      JOIN public.crm_lead_labels l ON l.conversation_id = cv.id
+       AND coalesce(l.manual_label, l.auto_label) IN ('Solo consultó', 'Interesado')
      WHERE cv.owner_user_id = p_owner AND cv.mode = 'automatic' AND NOT cv.needs_attention
        AND o.stage NOT IN ('Venta confirmada', 'No concretado') AND NOT o.archived
        AND (cv.latest_at >= r.enroll_after
@@ -260,12 +348,12 @@ BEGIN
     v_attempt := v_done + 1;
     CONTINUE WHEN v_attempt > r.max_attempts;
     v_when := c.latest_at + make_interval(hours => CASE WHEN v_attempt = 1 THEN r.first_after_hours ELSE r.second_after_hours END);
-    INSERT INTO public.crm_follow_up_queue(owner_user_id, opportunity_id, conversation_id, base_at, attempt, due_at)
-    VALUES (p_owner, c.opportunity_id, c.id, c.latest_at, v_attempt, v_when)
+    INSERT INTO public.crm_follow_up_queue(owner_user_id, opportunity_id, conversation_id, base_at, attempt, follow_up_type, due_at)
+    VALUES (p_owner, c.opportunity_id, c.id, c.latest_at, v_attempt, c.kind, v_when)
     ON CONFLICT (conversation_id, base_at, attempt) DO NOTHING RETURNING id INTO v_id;
     IF v_id IS NOT NULL THEN
       INSERT INTO public.crm_follow_up_events(owner_user_id, queue_id, event, detail)
-      VALUES (p_owner, v_id, 'Programado', 'Intento ' || v_attempt);
+      VALUES (p_owner, v_id, 'Programado', 'Tipo ' || c.kind || ' · intento ' || v_attempt);
       v_planned := v_planned + 1; v_id := NULL;
     END IF;
   END LOOP;
@@ -290,7 +378,7 @@ BEGIN
     UPDATE public.crm_follow_up_queue SET status = 'processing', tries = tries + 1, updated_at = p_now WHERE id = q.id;
     -- Regla de Meta: pasadas 24 h del último mensaje del cliente, SOLO plantilla aprobada.
     IF p_now - q.base_at >= interval '24 hours' THEN
-      IF (CASE WHEN q.attempt = 1 THEN r.template_1 ELSE r.template_2 END) = '' THEN
+      IF (CASE WHEN q.follow_up_type = 'A' THEN r.template_a ELSE r.template_b END) = '' THEN
         UPDATE public.crm_follow_up_queue SET status = 'blocked', send_mode = 'template',
           reason = 'Fuera de 24 h: falta plantilla aprobada de Meta', updated_at = p_now WHERE id = q.id;
         INSERT INTO public.crm_follow_up_events(owner_user_id, queue_id, event, detail)
@@ -298,9 +386,9 @@ BEGIN
         v_blocked := v_blocked + 1; CONTINUE;
       END IF;
       UPDATE public.crm_follow_up_queue SET send_mode = 'template',
-        template_name = CASE WHEN q.attempt = 1 THEN r.template_1 ELSE r.template_2 END WHERE id = q.id;
+        template_name = CASE WHEN q.follow_up_type = 'A' THEN r.template_a ELSE r.template_b END WHERE id = q.id;
     ELSE
-      IF (CASE WHEN q.attempt = 1 THEN r.message_1 ELSE r.message_2 END) = '' THEN
+      IF (CASE WHEN q.follow_up_type = 'A' THEN r.message_a ELSE r.message_b END) = '' THEN
         UPDATE public.crm_follow_up_queue SET status = 'blocked', send_mode = 'free',
           reason = 'Falta el texto del seguimiento', updated_at = p_now WHERE id = q.id;
         INSERT INTO public.crm_follow_up_events(owner_user_id, queue_id, event, detail)
@@ -308,7 +396,7 @@ BEGIN
         v_blocked := v_blocked + 1; CONTINUE;
       END IF;
       UPDATE public.crm_follow_up_queue SET send_mode = 'free',
-        body = CASE WHEN q.attempt = 1 THEN r.message_1 ELSE r.message_2 END WHERE id = q.id;
+        body = CASE WHEN q.follow_up_type = 'A' THEN r.message_a ELSE r.message_b END WHERE id = q.id;
     END IF;
     -- dry_run es obligatorio: se registra la simulación y no se envía nada.
     UPDATE public.crm_follow_up_queue SET status = 'simulated', reason = 'Simulación: no se envió', updated_at = p_now WHERE id = q.id;
@@ -318,7 +406,7 @@ BEGIN
   END LOOP;
 
   RETURN jsonb_build_object('status', 'ok', 'planned', v_planned, 'cancelled', v_cancelled,
-    'simulated', v_simulated, 'blocked', v_blocked, 'deferred', v_deferred);
+    'simulated', v_simulated, 'blocked', v_blocked, 'deferred', v_deferred, 'priority', v_prio);
 END $$;
 REVOKE ALL ON FUNCTION public.crm_follow_up_tick(uuid, timestamptz) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.crm_follow_up_tick(uuid, timestamptz) TO service_role;
