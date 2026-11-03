@@ -73,6 +73,8 @@ export function FollowUpAutomation() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<keyof typeof FILTERS>("Todos");
+  const [wroteFilter, setWroteFilter] = useState<"all" | "once" | "several">("all");
+  const [counts, setCounts] = useState<Record<string, number>>({});
   const [open, setOpen] = useState<string | null>(null);
   const [meta, setMeta] = useState<MetaTemplateState[] | null>(null);
   const [metaNote, setMetaNote] = useState("");
