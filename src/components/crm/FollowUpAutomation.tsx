@@ -14,6 +14,8 @@ import {
   FOLLOW_UP_STATUS,
   FollowUpsNotActivated,
   cancelItem,
+  followUpImageUrl,
+  uploadFollowUpImage,
   loadFollowUps,
   runNow,
   saveRules,
@@ -23,6 +25,18 @@ import {
   type FollowUpRules,
 } from "@/lib/crm/follow-up-repo";
 import { followUpTextProblems } from "@/lib/crm/follow-up-templates";
+type Kind = "A1" | "A2" | "B1" | "B2";
+const KINDS: { kind: Kind; msg: "message_a" | "message_a2" | "message_b" | "message_b2"; tpl: "template_a" | "template_a2" | "template_b" | "template_b2"; title: string }[] = [
+  { kind: "A1", msg: "message_a", tpl: "template_a", title: "«Solo consultó / no respondió» · 1.er seguimiento (con imagen del medallón)" },
+  { kind: "A2", msg: "message_a2", tpl: "template_a2", title: "«Solo consultó / no respondió» · 2.º seguimiento" },
+  { kind: "B1", msg: "message_b", tpl: "template_b", title: "«Interesado» · 1.er seguimiento" },
+  { kind: "B2", msg: "message_b2", tpl: "template_b2", title: "«Interesado» · 2.º seguimiento (opcional)" },
+];
+const metaInputs = (r: FollowUpRules) =>
+  Object.fromEntries(KINDS.map((k) => [k.kind, { text: r[k.msg], image: k.kind === "A1" ? r.image_path : "" }])) as Record<
+    Kind,
+    { text: string; image: string }
+  >;
 const META_STATUS: Record<MetaTemplateState["status"], string> = {
   APPROVED: "Aprobada por Meta",
   PENDING: "En revisión de Meta",
@@ -87,16 +101,14 @@ export function FollowUpAutomation() {
     async (current: FollowUpRules, saved: boolean) => {
       setMetaNote("Consultando a Meta…");
       try {
-        const states = await fetchTemplates({ data: { A: current.message_a, B: current.message_b } });
+        const states = await fetchTemplates({ data: metaInputs(current) });
         setMeta(states);
         setMetaNote("");
-        const want = {
-          template_a: states.find((s) => s.kind === "A" && s.status === "APPROVED")?.name ?? "",
-          template_b: states.find((s) => s.kind === "B" && s.status === "APPROVED")?.name ?? "",
-        };
-        if (saved && (want.template_a !== current.template_a || want.template_b !== current.template_b)) {
-          const next = { ...DEFAULT_RULES, ...(await saveRules({ ...current, ...want })) };
-          setRules(next);
+        const want = Object.fromEntries(
+          KINDS.map((k) => [k.tpl, states.find((x) => x.kind === k.kind && x.status === "APPROVED")?.name ?? ""]),
+        ) as Partial<FollowUpRules>;
+        if (saved && KINDS.some((k) => want[k.tpl] !== current[k.tpl])) {
+          setRules({ ...DEFAULT_RULES, ...(await saveRules({ ...current, ...want })) });
         }
       } catch (e) {
         setMeta(null);
@@ -117,8 +129,8 @@ export function FollowUpAutomation() {
   const convs = useMemo(() => new Map(crm.conversations.map((c) => [c.id, c])), [crm.conversations]);
   const disabled = state !== "ready" || busy;
   const problems = [
-    ...followUpTextProblems(rules.message_a),
-    ...followUpTextProblems(rules.message_b),
+    ...new Set(KINDS.flatMap((k) => followUpTextProblems(rules[k.msg]))),
+    ...(rules.a2_day <= rules.a1_day || rules.b2_day <= rules.b1_day ? ["El 2.º seguimiento debe ser después del 1.º."] : []),
   ];
   const older = crm.conversations.filter(
     (c) => !rules.enroll_after || c.latest_at < rules.enroll_after,
@@ -200,12 +212,14 @@ export function FollowUpAutomation() {
         <p className="font-medium">Envío real: bloqueado hasta cumplir todo esto</p>
         <ul className="mt-1 space-y-0.5">
           <li>
-            {rules.template_a && rules.template_b ? "✓" : "✗"} Plantillas A y B aprobadas por Meta{" "}
-            {meta ? `(A: ${META_STATUS[(meta[0]?.status ?? "OTHER")]} · B: ${META_STATUS[(meta[1]?.status ?? "OTHER")]})` : metaNote ? `(${metaNote})` : ""}
+            {KINDS.every((k) => (k.kind === "A2" && !rules.a2_enabled) || (k.kind === "B2" && !rules.b2_enabled) || rules[k.tpl]) ? "✓" : "✗"}{" "}
+            Plantillas en uso aprobadas por Meta{" "}
+            {meta ? `(${meta.map((m) => `${m.kind}: ${META_STATUS[m.status]}`).join(" · ")})` : metaNote ? `(${metaNote})` : ""}
             <Button size="sm" variant="link" className="h-auto p-0 pl-2" disabled={busy} onClick={() => void checkMeta(rules, true)}>
               Actualizar estado
             </Button>
           </li>
+          <li>{rules.image_path ? "✓" : "✗"} Imagen del medallón para el 1.er seguimiento a quien no respondió</li>
           <li>✓ Baja de mensajes: «no más mensajes» detiene la conversación</li>
           <li>✗ Consentimiento revisado por la propietaria para escribir a estos contactos</li>
           <li>✗ Prueba controlada con tu propio número</li>
@@ -217,9 +231,49 @@ export function FollowUpAutomation() {
         <summary className="cursor-pointer font-medium">Reglas</summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <p className="text-sm sm:col-span-2">
-            Un solo seguimiento por oportunidad, a las 72 h (tercer día) del primer mensaje del cliente. Si la
-            conversación sigue activa se espera a 24 h de silencio; siempre con plantilla aprobada por Meta.
+            Días contados desde el primer mensaje del cliente. Máximo 2 seguimientos por oportunidad. Si el cliente
+            responde, lo pendiente se recalcula desde su último mensaje; si la conversación sigue activa se espera a 24 h
+            de silencio. Siempre con plantilla aprobada por Meta.
           </p>
+          <div className="grid grid-cols-2 gap-2 text-sm">
+            <label>
+              «Solo consultó»: 1.º el día
+              <Input type="number" min={1} max={30} value={rules.a1_day} onChange={num("a1_day")} />
+            </label>
+            <label>
+              2.º el día
+              <Input type="number" min={2} max={60} value={rules.a2_day} disabled={!rules.a2_enabled} onChange={num("a2_day")} />
+            </label>
+            <label className="col-span-2 flex items-center gap-2">
+              <Checkbox checked={rules.a2_enabled} onCheckedChange={(v) => setRules({ ...rules, a2_enabled: v === true })} />
+              2.º seguimiento si no respondió
+            </label>
+          </div>
+          <div className="grid grid-cols-2 gap-2 text-sm">
+            <label>
+              «Interesado»: 1.º el día
+              <Input type="number" min={1} max={30} value={rules.b1_day} onChange={num("b1_day")} />
+            </label>
+            <label>
+              2.º el día
+              <Input type="number" min={2} max={60} value={rules.b2_day} disabled={!rules.b2_enabled} onChange={num("b2_day")} />
+            </label>
+            <label className="col-span-2 flex items-center gap-2">
+              <Checkbox checked={rules.b2_enabled} onCheckedChange={(v) => setRules({ ...rules, b2_enabled: v === true })} />
+              2.º seguimiento si sigue pendiente
+            </label>
+          </div>
+          <MedallionImage
+            path={rules.image_path}
+            busy={busy}
+            onUpload={(file) =>
+              void act(async () => {
+                const path = await uploadFollowUpImage(file);
+                const next = { ...DEFAULT_RULES, ...(await saveRules({ ...rules, image_path: path })) };
+                setRules(next);
+              }, "Imagen del medallón guardada. Si cambias la imagen, la plantilla 1 de «Solo consultó» debe revisarse de nuevo.")
+            }
+          />
           <div className="grid grid-cols-2 gap-2 text-sm">
             <label>
               Desde (hora Guayaquil)
@@ -230,23 +284,19 @@ export function FollowUpAutomation() {
               <Input type="number" min={1} max={24} value={rules.window_end_hour} onChange={num("window_end_hour")} />
             </label>
           </div>
-          {(["a", "b"] as const).map((n) => (
-            <div key={n} className="space-y-2 sm:col-span-2">
+          {KINDS.map((k) => (
+            <div key={k.kind} className="space-y-2 sm:col-span-2">
               <label className="block text-sm">
-                Tipo {n.toUpperCase()} · para «{n === "a" ? "Solo consultó" : "Interesado"}» — es el texto exacto de la plantilla de Meta; si lo cambias, hay que enviarla otra vez a revisión
-                <Textarea
-                  value={rules[`message_${n}`]}
-                  onChange={(e) => setRules({ ...rules, [`message_${n}`]: e.target.value })}
-                  rows={2}
-                />
+                {k.title} — es el texto exacto de su plantilla de Meta; si lo cambias, hay que enviarla otra vez a revisión
+                <Textarea value={rules[k.msg]} onChange={(e) => setRules({ ...rules, [k.msg]: e.target.value })} rows={2} />
               </label>
               <TemplateStatus
-                state={meta?.find((m) => m.kind === n.toUpperCase())}
+                state={meta?.find((m) => m.kind === k.kind)}
                 busy={busy}
                 onSubmit={() =>
                   void act(async () => {
                     await saveRules(rules);
-                    await sendTemplate({ data: { kind: n === "a" ? "A" : "B", text: rules[`message_${n}`] } });
+                    await sendTemplate({ data: { kind: k.kind, input: metaInputs(rules)[k.kind] } });
                     await checkMeta(rules, true);
                   }, "Plantilla enviada a revisión de Meta. Puede tardar hasta 48 h.")
                 }
@@ -262,8 +312,7 @@ export function FollowUpAutomation() {
           </ul>
         )}
         <p className="mt-2 text-xs text-muted-foreground">
-          Un solo seguimiento por oportunidad, sin aprobar cada envío. «Listo para comprar» y «Cliente» no
-          reciben seguimiento automático: «Listo para comprar» crea una tarea de atención prioritaria. Se aplaza si la conversación sigue activa o si pausas al contacto; se detiene si tomas el control, si pide no recibir mensajes, o si la
+          Funciona solo, sin aprobar cada envío. «Listo para comprar» y «Cliente» no reciben mensajes automáticos: «Listo para comprar» crea una tarea de atención prioritaria y «Cliente» una tarea de seguimiento de entrega. Se aplaza si la conversación sigue activa o si pausas al contacto; se detiene si tomas el control, si pide no recibir mensajes, o si la
           venta se gana o se pierde. Las respuestas del asistente no reinician el plazo.
         </p>
         <Button
@@ -392,6 +441,41 @@ function TemplateStatus({
           <Send className="size-3.5" /> Guardar y enviar a revisión de Meta
         </Button>
       )}
+    </div>
+  );
+}
+
+function MedallionImage({ path, busy, onUpload }: { path: string; busy: boolean; onUpload: (f: File) => void }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void followUpImageUrl(path).then((u) => live && setUrl(u));
+    return () => {
+      live = false;
+    };
+  }, [path]);
+  return (
+    <div className="flex items-center gap-3 text-sm sm:col-span-2">
+      {url ? (
+        <img src={url} alt="Medallón de la Sagrada Familia" className="size-20 rounded border border-border object-cover" />
+      ) : (
+        <div className="grid size-20 place-items-center rounded border border-dashed border-border text-xs text-muted-foreground">
+          Sin imagen
+        </div>
+      )}
+      <label className="space-y-1">
+        <span className="block">Imagen del medallón (1.er seguimiento a quien no respondió) · JPG o PNG, máx. 5 MB</span>
+        <Input
+          type="file"
+          accept="image/jpeg,image/png"
+          disabled={busy}
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) onUpload(f);
+            e.target.value = "";
+          }}
+        />
+      </label>
     </div>
   );
 }

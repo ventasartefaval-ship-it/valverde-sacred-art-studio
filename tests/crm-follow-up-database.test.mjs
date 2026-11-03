@@ -42,6 +42,7 @@ async function rules(db, extra = "") {
      VALUES ($1,true,'2026-01-01'${extra ? "," + extra.split("=")[1] : ""})`,
     [owner],
   );
+  await db.query("UPDATE crm_follow_up_rules SET image_path='seguimiento/medallon.jpg'");
 }
 
 test("Seguimiento automático en simulación", { timeout: 90000 }, async (t) => {
@@ -71,28 +72,65 @@ test("Seguimiento automático en simulación", { timeout: 90000 }, async (t) => 
     await db.close();
   });
 
-  await t.test("Un solo seguimiento a las 72 h del PRIMER mensaje, solo con plantilla; idempotente", async () => {
+  await t.test("No respondió: día 3 con imagen y día 7; máximo 2; solo plantillas; idempotente", async () => {
     const db = await setup();
     await rules(db);
-    await inbound(db, "593990000003", "2026-11-03T15:00:00Z"); // 10:00 Guayaquil, primer mensaje
-    await tick(db, "2026-11-03T16:00:00Z");
+    await inbound(db, "593990000003", "2026-10-20T15:00:00Z"); // 10:00 Guayaquil
+    await tick(db, "2026-10-20T16:00:00Z");
+    let q = await queue(db);
+    assert.equal(new Date(q[0].due_at).toISOString(), "2026-10-23T15:00:00.000Z"); // día 3
+    await tick(db, "2026-10-23T15:00:00Z");
+    q = await queue(db);
+    assert.deepEqual([q[0].status, q[0].reason], ["blocked", "Falta plantilla aprobada de Meta"]);
+    await db.query("UPDATE crm_follow_up_rules SET template_a='seg_a1', template_a2='seg_a2'");
+    await tick(db, "2026-10-23T16:00:00Z");
+    await tick(db, "2026-10-23T16:00:00Z");
+    q = await queue(db);
+    assert.deepEqual([q[0].status, q[0].send_mode], ["simulated", "template"]);
+    const img = (await db.query("SELECT image_path FROM crm_follow_up_queue WHERE attempt=1")).rows[0].image_path;
+    assert.equal(img, "seguimiento/medallon.jpg");
+    assert.equal(q.length, 2);
+    assert.equal(new Date(q[1].due_at).toISOString(), "2026-10-27T15:00:00.000Z"); // día 7
+    await tick(db, "2026-10-27T15:00:00Z");
+    q = await queue(db);
+    assert.deepEqual([q[1].attempt, q[1].status], [2, "simulated"]);
+    const a2 = (await db.query("SELECT image_path, body FROM crm_follow_up_queue WHERE attempt=2")).rows[0];
+    assert.equal(a2.image_path, "");
+    assert.match(a2.body, /nuevamente/);
+    await tick(db, "2026-11-20T15:00:00Z");
+    assert.equal((await queue(db)).length, 2); // nunca un tercero
+    await db.close();
+  });
+
+  await t.test("Sin imagen del medallón el 1.er seguimiento A queda bloqueado", async () => {
+    const db = await setup();
+    await rules(db, "template_a='seg_a1'");
+    await db.query("UPDATE crm_follow_up_rules SET image_path=''");
+    await inbound(db, "593990000030", "2026-10-20T15:00:00Z");
+    await tick(db, "2026-10-20T16:00:00Z");
+    await tick(db, "2026-10-23T15:00:00Z");
+    const q = await queue(db);
+    assert.deepEqual([q[0].status, q[0].reason], ["blocked", "Falta la imagen del medallón"]);
+    await db.close();
+  });
+
+  await t.test("Si responde tras el 1.º se recalcula; interesado sin 2.º si está desactivado", async () => {
+    const db = await setup();
+    await rules(db, "template_a='seg_a1'");
+    await db.query("UPDATE crm_follow_up_rules SET template_a2='seg_a2', template_b='seg_b1'");
+    await inbound(db, "593990000031", "2026-10-20T15:00:00Z");
+    await tick(db, "2026-10-20T16:00:00Z");
+    await tick(db, "2026-10-23T15:00:00Z"); // 1.º simulado
+    const c = await conv(db, "593990000031");
+    await inbound(db, "593990000031", "2026-10-24T15:00:00Z", c.version, "¿Y qué medida tiene el medallón?");
+    await db.query("UPDATE crm_lead_labels SET manual_label='Interesado'");
+    await tick(db, "2026-10-24T16:00:00Z"); // ahora es «Interesado»; B2 desactivado por defecto
     let q = await queue(db);
     assert.equal(q.length, 1);
-    assert.equal(new Date(q[0].due_at).toISOString(), "2026-11-06T15:00:00.000Z"); // exactamente 72 h
-    await tick(db, "2026-11-04T11:00:00Z"); // a las 20 h no pasa nada
-    assert.equal((await queue(db))[0].status, "planned");
-    await tick(db, "2026-11-06T15:00:00Z");
+    await db.query("UPDATE crm_follow_up_rules SET b2_enabled=true, template_b2='seg_b2'");
+    await tick(db, "2026-10-24T17:00:00Z");
     q = await queue(db);
-    assert.deepEqual([q[0].status, q[0].send_mode, q[0].reason], ["blocked", "template", "Falta plantilla aprobada de Meta"]);
-    await db.query("UPDATE crm_follow_up_rules SET template_a='seguimiento_consulta_a'");
-    await tick(db, "2026-11-06T16:00:00Z");
-    await tick(db, "2026-11-06T16:00:00Z"); // repetir no duplica
-    q = await queue(db);
-    assert.deepEqual([q.length, q[0].status, q[0].send_mode], [1, "simulated", "template"]);
-    await tick(db, "2026-11-20T15:00:00Z");
-    assert.equal((await queue(db)).length, 1); // nunca un segundo
-    await assert.rejects(db.query("UPDATE crm_follow_up_rules SET max_attempts=2"));
-    await assert.rejects(db.query("UPDATE crm_follow_up_rules SET first_after_hours=20"));
+    assert.deepEqual([q.length, new Date(q[1].due_at).toISOString()], [2, "2026-10-27T15:00:00.000Z"]); // 3 días tras su respuesta
     await db.close();
   });
 
@@ -199,7 +237,7 @@ test("Seguimiento automático en simulación", { timeout: 90000 }, async (t) => 
     const q = (await db.query("SELECT status, body FROM crm_follow_up_queue WHERE follow_up_type='B'")).rows;
     assert.equal(q.length, 1);
     assert.equal(q[0].status, "simulated");
-    assert.match(q[0].body, /acabado blanco o beige/);
+    assert.match(q[0].body, /blanco o beige/);
     // Corrección manual a «Listo para comprar» cancela lo pendiente.
     await inbound(db, "593990000014", "2026-11-03T18:00:00Z", null, "Información, por favor");
     await tick(db, "2026-11-03T18:30:00Z");
