@@ -32,6 +32,14 @@ const errorMessage = (e: { code?: string } | null) =>
   ["42P01", "PGRST205", "PGRST202"].includes(e?.code ?? "")
     ? "La bandeja de WhatsApp necesita terminar su conexión. Tus conversaciones siguen en WhatsApp Business."
     : "No se pudo cargar WhatsApp. Actualiza para volver a intentarlo.";
+// Cuántos mensajes envió el cliente en cada conversación (solo entrantes).
+export async function inboundMessageCounts(): Promise<Record<string, number>> {
+  const { data, error } = await db.from("crm_whatsapp_messages").select("conversation_id").limit(5000);
+  if (error) throw new Error(errorMessage(error));
+  const counts: Record<string, number> = {};
+  for (const row of data ?? []) counts[row.conversation_id] = (counts[row.conversation_id] ?? 0) + 1;
+  return counts;
+}
 export const inboxApi: InboxApi = {
   async list() {
     const { data, error } = await db
