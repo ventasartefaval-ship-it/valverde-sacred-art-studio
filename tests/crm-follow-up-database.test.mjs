@@ -163,10 +163,10 @@ test("Seguimiento automático en simulación", { timeout: 90000 }, async (t) => 
     assert.equal(q[0].status, "simulated");
     assert.match(q[0].body, /acabado blanco o beige/);
     // Corrección manual a «Listo para comprar» cancela lo pendiente.
-    await inbound(db, "593990000014", "2026-11-10T15:00:00Z", null, "Información, por favor");
-    await tick(db, "2026-11-10T16:00:00Z");
+    await inbound(db, "593990000014", "2026-11-03T18:00:00Z", null, "Información, por favor");
+    await tick(db, "2026-11-03T18:30:00Z");
     await db.query("UPDATE crm_lead_labels l SET manual_label='Listo para comprar' FROM crm_whatsapp_conversations cv WHERE cv.id=l.conversation_id AND cv.customer_id='593990000014'");
-    await tick(db, "2026-11-11T14:00:00Z");
+    await tick(db, "2026-11-04T15:00:00Z");
     const m = (await db.query("SELECT q.status, q.reason FROM crm_follow_up_queue q JOIN crm_whatsapp_conversations cv ON cv.id=q.conversation_id WHERE cv.customer_id='593990000014'")).rows;
     assert.deepEqual([m[0].status, m[0].reason], ["cancelled", "Listo para comprar: atención personal"]);
     await db.close();
