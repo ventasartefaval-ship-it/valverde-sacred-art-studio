@@ -38,17 +38,17 @@ const queue = async (db) =>
   (await db.query("SELECT attempt,status,send_mode,reason,due_at FROM crm_follow_up_queue ORDER BY created_at, attempt")).rows;
 async function rules(db, extra = "") {
   await db.query(
-    `INSERT INTO crm_follow_up_rules(owner_user_id,enabled,enroll_after,message_1,message_2${extra ? "," + extra.split("=")[0] : ""})
-     VALUES ($1,true,'2026-01-01','Hola, ¿pudiste revisar la información?','Quedamos atentos si deseas continuar.'${extra ? "," + extra.split("=")[1] : ""})`,
+    `INSERT INTO crm_follow_up_rules(owner_user_id,enabled,enroll_after${extra ? "," + extra.split("=")[0] : ""})
+     VALUES ($1,true,'2026-01-01'${extra ? "," + extra.split("=")[1] : ""})`,
     [owner],
   );
 }
 
 test("Seguimiento automático en simulación", { timeout: 90000 }, async (t) => {
-  await t.test("Pausado por defecto: no programa nada", async () => {
+  await t.test("Pausado: clasifica pero no programa nada", async () => {
     const db = await setup();
     await inbound(db, "593990000001", "2026-11-03T15:00:00Z");
-    await db.query("INSERT INTO crm_follow_up_rules(owner_user_id) VALUES ($1)", [owner]);
+    await db.query("INSERT INTO crm_follow_up_rules(owner_user_id,enabled) VALUES ($1,false)", [owner]);
     assert.equal((await tick(db, "2026-11-04T15:00:00Z")).status, "paused");
     assert.equal((await queue(db)).length, 0);
     await db.close();
@@ -73,7 +73,7 @@ test("Seguimiento automático en simulación", { timeout: 90000 }, async (t) => 
 
   await t.test("20 h → 1.º seguimiento simulado; 72 h → 2.º con plantilla; máximo 2; idempotente", async () => {
     const db = await setup();
-    await rules(db, "template_2='seguimiento_consulta_2'");
+    await rules(db, "max_attempts,template_a=2,'seguimiento_consulta_a'");
     await inbound(db, "593990000003", "2026-11-03T15:00:00Z"); // 10:00 Guayaquil
     await tick(db, "2026-11-03T16:00:00Z");
     assert.equal((await queue(db))[0].status, "planned");
