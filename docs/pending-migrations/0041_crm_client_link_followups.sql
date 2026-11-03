@@ -85,20 +85,32 @@ CREATE TABLE IF NOT EXISTS public.crm_follow_up_rules (
   owner_user_id uuid PRIMARY KEY DEFAULT auth.uid(),
   enabled boolean NOT NULL DEFAULT true,                -- clasificación y programación activas (solo simulación)
   dry_run boolean NOT NULL DEFAULT true CHECK (dry_run), -- envío real bloqueado
-  -- Regla de la propietaria: UN solo seguimiento, a las 72 h del PRIMER mensaje del cliente.
-  first_after_hours integer NOT NULL DEFAULT 72 CHECK (first_after_hours = 72),
-  max_attempts integer NOT NULL DEFAULT 1 CHECK (max_attempts = 1),
+  -- Política editable desde Sacrum Manager. Días contados desde el PRIMER mensaje del cliente.
+  -- Máximo 2 seguimientos por oportunidad. A = «Solo consultó/no respondió», B = «Interesado».
+  a1_day integer NOT NULL DEFAULT 3 CHECK (a1_day BETWEEN 1 AND 30),
+  a2_enabled boolean NOT NULL DEFAULT true,
+  a2_day integer NOT NULL DEFAULT 7 CHECK (a2_day BETWEEN 2 AND 60),
+  b1_day integer NOT NULL DEFAULT 3 CHECK (b1_day BETWEEN 1 AND 30),
+  b2_enabled boolean NOT NULL DEFAULT false,
+  b2_day integer NOT NULL DEFAULT 7 CHECK (b2_day BETWEEN 2 AND 60),
   window_start_hour integer NOT NULL DEFAULT 9 CHECK (window_start_hour BETWEEN 0 AND 23),
   window_end_hour integer NOT NULL DEFAULT 19 CHECK (window_end_hour BETWEEN 1 AND 24),
-  -- Tipo A («Solo consultó») y tipo B («Interesado»): textos aprobados por la propietaria.
-  message_a text NOT NULL DEFAULT 'Hola, ¿cómo estás? Te saludamos de Valverde Sacrum. Queríamos saber qué te pareció nuestro medallón de la Sagrada Familia y si tienes alguna pregunta adicional. También podemos ayudarte con las formas de pago.' CHECK (length(message_a) <= 1000),
-  message_b text NOT NULL DEFAULT 'Hola, ¿cómo estás? Queríamos ayudarte a avanzar con tu medallón de la Sagrada Familia. ¿Lo prefieres en acabado blanco o beige? También podemos coordinar la forma de pago y el envío. ¿Te gustaría que preparemos los detalles de tu pedido?' CHECK (length(message_b) <= 1000),
+  message_a text NOT NULL DEFAULT 'Hola, ¿cómo estás? Te saludamos de Valverde Sacrum. Queríamos saber si tuviste oportunidad de revisar nuestro medallón de la Sagrada Familia. ¿Tienes alguna pregunta o te gustaría conocer las formas de pago?' CHECK (length(message_a) <= 1000),
+  message_a2 text NOT NULL DEFAULT 'Hola, te saludamos nuevamente de Valverde Sacrum. Queríamos saber si todavía estás interesado en el medallón de la Sagrada Familia. Con gusto podemos ayudarte a reservar el tuyo.' CHECK (length(message_a2) <= 1000),
+  message_b text NOT NULL DEFAULT 'Hola, ¿cómo estás? Queríamos saber si ya decidiste qué acabado prefieres para tu medallón, blanco o beige. También podemos ayudarte a coordinar el pago y el envío.' CHECK (length(message_b) <= 1000),
+  message_b2 text NOT NULL DEFAULT 'Hola, te saludamos nuevamente de Valverde Sacrum. Seguimos atentos para ayudarte con tu medallón de la Sagrada Familia. Si quieres, coordinamos contigo el acabado, el pago y el envío.' CHECK (length(message_b2) <= 1000),
+  -- Imagen del medallón (bucket privado) que acompaña al 1.er seguimiento tipo A.
+  image_path text NOT NULL DEFAULT '' CHECK (length(image_path) <= 300),
+  -- Nombres de plantillas que Meta reporta APROBADAS (los asigna la app, no se escriben a mano).
   template_a text NOT NULL DEFAULT '' CHECK (template_a ~ '^[a-z0-9_]{0,200}$'),
+  template_a2 text NOT NULL DEFAULT '' CHECK (template_a2 ~ '^[a-z0-9_]{0,200}$'),
   template_b text NOT NULL DEFAULT '' CHECK (template_b ~ '^[a-z0-9_]{0,200}$'),
+  template_b2 text NOT NULL DEFAULT '' CHECK (template_b2 ~ '^[a-z0-9_]{0,200}$'),
   enroll_after timestamptz,  -- solo conversaciones con mensaje del cliente posterior entran solas
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  CHECK (window_end_hour > window_start_hour)
+  CHECK (window_end_hour > window_start_hour),
+  CHECK (a2_day > a1_day AND b2_day > b1_day)
 );
 GRANT SELECT, INSERT, UPDATE ON public.crm_follow_up_rules TO authenticated;
 GRANT ALL ON public.crm_follow_up_rules TO service_role;
@@ -200,8 +212,8 @@ CREATE TABLE IF NOT EXISTS public.crm_follow_up_queue (
   owner_user_id uuid NOT NULL,
   opportunity_id uuid NOT NULL REFERENCES public.crm_opportunities(id) ON DELETE CASCADE,
   conversation_id uuid NOT NULL REFERENCES public.crm_whatsapp_conversations(id) ON DELETE CASCADE,
-  base_at timestamptz NOT NULL, -- PRIMER mensaje entrante del cliente
-  attempt integer NOT NULL DEFAULT 1 CHECK (attempt = 1),
+  base_at timestamptz NOT NULL, -- desde qué momento se calculó (primer mensaje, envío previo o respuesta)
+  attempt integer NOT NULL DEFAULT 1 CHECK (attempt BETWEEN 1 AND 2),
   follow_up_type text NOT NULL DEFAULT 'A' CHECK (follow_up_type IN ('A','B')),
   due_at timestamptz NOT NULL,
   status text NOT NULL DEFAULT 'planned'
@@ -209,11 +221,12 @@ CREATE TABLE IF NOT EXISTS public.crm_follow_up_queue (
   send_mode text NOT NULL DEFAULT '' CHECK (send_mode IN ('','template')), -- nunca texto libre
   template_name text NOT NULL DEFAULT '',
   body text NOT NULL DEFAULT '',
+  image_path text NOT NULL DEFAULT '',
   reason text NOT NULL DEFAULT '' CHECK (length(reason) <= 300),
   tries integer NOT NULL DEFAULT 0 CHECK (tries BETWEEN 0 AND 3),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (opportunity_id) -- exactamente un seguimiento por oportunidad, para siempre
+  UNIQUE (opportunity_id, attempt) -- máximo 2 por oportunidad, para siempre
 );
 CREATE INDEX IF NOT EXISTS crm_follow_up_queue_owner_due ON public.crm_follow_up_queue(owner_user_id, status, due_at);
 GRANT SELECT ON public.crm_follow_up_queue TO authenticated;
@@ -272,6 +285,21 @@ BEGIN
   RETURN (v_local + make_interval(hours => p_start)) AT TIME ZONE 'America/Guayaquil';
 END $$;
 
+-- Texto / plantilla según tipo (A/B) y número de seguimiento (1/2).
+CREATE OR REPLACE FUNCTION public.crm_follow_up_pick(r public.crm_follow_up_rules, p_type text, p_attempt int, p_template boolean)
+RETURNS text LANGUAGE sql IMMUTABLE SET search_path = public, pg_temp AS $$
+  SELECT CASE WHEN p_template THEN
+    CASE p_type || p_attempt WHEN 'A1' THEN r.template_a WHEN 'A2' THEN r.template_a2 WHEN 'B1' THEN r.template_b ELSE r.template_b2 END
+  ELSE
+    CASE p_type || p_attempt WHEN 'A1' THEN r.message_a WHEN 'A2' THEN r.message_a2 WHEN 'B1' THEN r.message_b ELSE r.message_b2 END
+  END
+$$;
+-- ¿Se permite un 2.º seguimiento para este tipo?
+CREATE OR REPLACE FUNCTION public.crm_follow_up_second_allowed(r public.crm_follow_up_rules, p_type text)
+RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path = public, pg_temp AS $$
+  SELECT CASE p_type WHEN 'A' THEN r.a2_enabled WHEN 'B' THEN r.b2_enabled ELSE false END
+$$;
+
 /*
  * Un ciclo del programador para una propietaria. Idempotente y serializado por
  * propietaria. Planifica, cancela y procesa. Como dry_run es obligatorio, procesar
@@ -308,6 +336,13 @@ BEGIN
          AND stage NOT IN ('Venta confirmada', 'No concretado');
       v_prio := v_prio + 1;
     END IF;
+    -- «Cliente»: seguimiento de ENTREGA (tarea interna), nunca mensaje de venta.
+    IF v_effective = 'Cliente' AND (SELECT priority_at FROM public.crm_lead_labels WHERE conversation_id = c.id) IS NULL THEN
+      UPDATE public.crm_lead_labels SET priority_at = p_now WHERE conversation_id = c.id;
+      UPDATE public.crm_opportunities SET
+        next_action = 'Seguimiento de entrega: confirma estado de la pieza, fecha y envío con el cliente.'
+       WHERE id = c.opportunity_id AND owner_user_id = p_owner AND NOT archived;
+    END IF;
   END LOOP;
 
   SELECT * INTO r FROM public.crm_follow_up_rules WHERE owner_user_id = p_owner;
@@ -324,10 +359,36 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- 2. Planificar: UNO por oportunidad, a las 72 h del PRIMER mensaje entrante.
+  -- 1b. Si el cliente respondió después de calcular el 2.º seguimiento, se recalcula
+  --     según la nueva conversación (o se cancela si ya no corresponde). Sin bombardear.
+  FOR q IN SELECT f.id, f.base_at, cv.latest_at, coalesce(l.manual_label, l.auto_label) AS label
+             FROM public.crm_follow_up_queue f
+             JOIN public.crm_whatsapp_conversations cv ON cv.id = f.conversation_id
+             LEFT JOIN public.crm_lead_labels l ON l.conversation_id = f.conversation_id
+            WHERE f.owner_user_id = p_owner AND f.attempt = 2 AND f.status IN ('planned', 'blocked')
+              AND cv.latest_at > f.base_at FOR UPDATE OF f LOOP
+    v_type := CASE q.label WHEN 'Solo consultó' THEN 'A' WHEN 'Interesado' THEN 'B' END;
+    IF v_type IS NULL OR NOT public.crm_follow_up_second_allowed(r, v_type) THEN
+      UPDATE public.crm_follow_up_queue SET status = 'cancelled', reason = 'Cliente respondió', updated_at = p_now WHERE id = q.id;
+      INSERT INTO public.crm_follow_up_events(owner_user_id, queue_id, event, detail) VALUES (p_owner, q.id, 'Cancelado', 'Cliente respondió');
+      v_cancelled := v_cancelled + 1;
+    ELSE
+      UPDATE public.crm_follow_up_queue SET status = 'planned', follow_up_type = v_type, base_at = q.latest_at, tries = 0,
+        due_at = q.latest_at + make_interval(days => CASE v_type WHEN 'A' THEN r.a1_day ELSE r.b1_day END),
+        reason = '', updated_at = p_now WHERE id = q.id;
+      INSERT INTO public.crm_follow_up_events(owner_user_id, queue_id, event, detail)
+      VALUES (p_owner, q.id, 'Recalculado', 'El cliente respondió; nuevo plazo desde su último mensaje, tipo ' || v_type);
+    END IF;
+  END LOOP;
+
+  -- 2. Planificar el siguiente paso (máximo 2 por oportunidad).
   FOR c IN
-    SELECT cv.id, cv.opportunity_id, f.first_at,
-           CASE coalesce(l.manual_label, l.auto_label) WHEN 'Solo consultó' THEN 'A' WHEN 'Interesado' THEN 'B' END AS kind
+    SELECT cv.id, cv.opportunity_id, cv.latest_at, f.first_at,
+           CASE coalesce(l.manual_label, l.auto_label) WHEN 'Solo consultó' THEN 'A' WHEN 'Interesado' THEN 'B' END AS kind,
+           (SELECT max(x.updated_at) FROM public.crm_follow_up_queue x
+             WHERE x.opportunity_id = cv.opportunity_id AND x.attempt = 1 AND x.status IN ('simulated', 'sent')) AS first_sent_at,
+           EXISTS (SELECT 1 FROM public.crm_follow_up_queue x WHERE x.opportunity_id = cv.opportunity_id AND x.attempt = 1) AS has1,
+           EXISTS (SELECT 1 FROM public.crm_follow_up_queue x WHERE x.opportunity_id = cv.opportunity_id AND x.attempt = 2) AS has2
       FROM public.crm_whatsapp_conversations cv
       JOIN LATERAL (SELECT min(m.occurred_at) AS first_at FROM public.crm_whatsapp_messages m
                      WHERE m.conversation_id = cv.id AND m.owner_user_id = p_owner) f ON f.first_at IS NOT NULL
@@ -336,17 +397,38 @@ BEGIN
        AND coalesce(l.manual_label, l.auto_label) IN ('Solo consultó', 'Interesado') AND NOT l.follow_up_paused
      WHERE cv.owner_user_id = p_owner AND cv.mode = 'automatic' AND NOT cv.needs_attention
        AND o.stage NOT IN ('Venta confirmada', 'No concretado') AND NOT o.archived
-       AND NOT EXISTS (SELECT 1 FROM public.crm_follow_up_queue x WHERE x.opportunity_id = cv.opportunity_id)
        AND (f.first_at >= r.enroll_after
             OR EXISTS (SELECT 1 FROM public.crm_follow_up_selections s WHERE s.conversation_id = cv.id AND s.owner_user_id = p_owner))
   LOOP
-    INSERT INTO public.crm_follow_up_queue(owner_user_id, opportunity_id, conversation_id, base_at, attempt, follow_up_type, due_at)
-    VALUES (p_owner, c.opportunity_id, c.id, c.first_at, 1, c.kind, c.first_at + interval '72 hours')
-    ON CONFLICT (opportunity_id) DO NOTHING RETURNING id INTO v_id;
-    IF v_id IS NOT NULL THEN
-      INSERT INTO public.crm_follow_up_events(owner_user_id, queue_id, event, detail)
-      VALUES (p_owner, v_id, 'Programado', 'Tipo ' || c.kind || ' · 72 h desde el primer mensaje');
-      v_planned := v_planned + 1; v_id := NULL;
+    v_id := NULL;
+    IF NOT c.has1 THEN
+      INSERT INTO public.crm_follow_up_queue(owner_user_id, opportunity_id, conversation_id, base_at, attempt, follow_up_type, due_at)
+      VALUES (p_owner, c.opportunity_id, c.id, c.first_at, 1, c.kind,
+              c.first_at + make_interval(days => CASE c.kind WHEN 'A' THEN r.a1_day ELSE r.b1_day END))
+      ON CONFLICT (opportunity_id, attempt) DO NOTHING RETURNING id INTO v_id;
+      IF v_id IS NOT NULL THEN
+        INSERT INTO public.crm_follow_up_events(owner_user_id, queue_id, event, detail)
+        VALUES (p_owner, v_id, 'Programado', '1.er seguimiento tipo ' || c.kind || ' · día ' || CASE c.kind WHEN 'A' THEN r.a1_day ELSE r.b1_day END || ' desde el primer mensaje');
+        v_planned := v_planned + 1;
+      END IF;
+    ELSIF c.first_sent_at IS NOT NULL AND NOT c.has2 AND public.crm_follow_up_second_allowed(r, c.kind) THEN
+      IF c.latest_at > c.first_sent_at THEN
+        -- Respondió al 1.º: un único paso más, calculado desde su último mensaje.
+        v_when := c.latest_at + make_interval(days => CASE c.kind WHEN 'A' THEN r.a1_day ELSE r.b1_day END);
+        v_why := 'tras su respuesta';
+      ELSE
+        v_when := greatest(c.first_at + make_interval(days => CASE c.kind WHEN 'A' THEN r.a2_day ELSE r.b2_day END),
+                           c.first_sent_at + interval '24 hours');
+        v_why := 'día ' || CASE c.kind WHEN 'A' THEN r.a2_day ELSE r.b2_day END || ' desde el primer mensaje, sin respuesta';
+      END IF;
+      INSERT INTO public.crm_follow_up_queue(owner_user_id, opportunity_id, conversation_id, base_at, attempt, follow_up_type, due_at)
+      VALUES (p_owner, c.opportunity_id, c.id, greatest(c.latest_at, c.first_sent_at), 2, c.kind, v_when)
+      ON CONFLICT (opportunity_id, attempt) DO NOTHING RETURNING id INTO v_id;
+      IF v_id IS NOT NULL THEN
+        INSERT INTO public.crm_follow_up_events(owner_user_id, queue_id, event, detail)
+        VALUES (p_owner, v_id, 'Programado', '2.º seguimiento tipo ' || c.kind || ' · ' || v_why);
+        v_planned := v_planned + 1;
+      END IF;
     END IF;
   END LOOP;
 
@@ -355,8 +437,9 @@ BEGIN
             WHERE owner_user_id = p_owner AND due_at <= p_now
               AND (status = 'planned'
                    -- reintento cuando la plantilla ya existe; nunca después del día 7
-                   OR (status = 'blocked' AND reason = 'Falta plantilla aprobada de Meta' AND base_at + interval '7 days' > p_now
-                       AND (CASE follow_up_type WHEN 'A' THEN r.template_a ELSE r.template_b END) <> ''))
+                   OR (status = 'blocked' AND reason IN ('Falta plantilla aprobada de Meta', 'Falta la imagen del medallón') AND base_at + interval '7 days' > p_now
+                       AND public.crm_follow_up_pick(r, follow_up_type, attempt, true) <> ''
+                       AND (follow_up_type || attempt <> 'A1' OR r.image_path <> '')))
             ORDER BY due_at FOR UPDATE SKIP LOCKED LOOP
     v_when := public.crm_follow_up_window(p_now, r.window_start_hour, r.window_end_hour);
     IF v_when > p_now THEN
@@ -397,17 +480,34 @@ BEGIN
       v_deferred := v_deferred + 1; CONTINUE;
     END IF;
     UPDATE public.crm_follow_up_queue SET status = 'processing', tries = tries + 1, updated_at = p_now WHERE id = q.id;
-    -- A las 72 h siempre se está fuera de la ventana de 24 h: SOLO plantilla aprobada, nunca texto libre.
-    IF (CASE WHEN q.follow_up_type = 'A' THEN r.template_a ELSE r.template_b END) = '' THEN
-      UPDATE public.crm_follow_up_queue SET status = 'blocked', send_mode = 'template',
+    -- El tipo se adapta a la conversación actual (p. ej. pasó de «Solo consultó» a «Interesado»).
+    SELECT CASE coalesce(l.manual_label, l.auto_label) WHEN 'Solo consultó' THEN 'A' WHEN 'Interesado' THEN 'B' END
+      INTO v_type FROM public.crm_lead_labels l WHERE l.conversation_id = q.conversation_id;
+    v_type := coalesce(v_type, q.follow_up_type);
+    IF q.attempt = 2 AND NOT public.crm_follow_up_second_allowed(r, v_type) THEN
+      UPDATE public.crm_follow_up_queue SET status = 'cancelled', reason = '2.º seguimiento desactivado para este tipo', updated_at = p_now WHERE id = q.id;
+      INSERT INTO public.crm_follow_up_events(owner_user_id, queue_id, event, detail) VALUES (p_owner, q.id, 'Cancelado', '2.º seguimiento desactivado');
+      v_cancelled := v_cancelled + 1; CONTINUE;
+    END IF;
+    -- Fuera de 24 h: SOLO plantilla aprobada por Meta, nunca texto libre.
+    IF public.crm_follow_up_pick(r, v_type, q.attempt, true) = '' THEN
+      UPDATE public.crm_follow_up_queue SET status = 'blocked', send_mode = 'template', follow_up_type = v_type,
         reason = 'Falta plantilla aprobada de Meta', updated_at = p_now WHERE id = q.id;
       INSERT INTO public.crm_follow_up_events(owner_user_id, queue_id, event, detail)
       VALUES (p_owner, q.id, 'Bloqueado', 'Sin plantilla aprobada; no se usa texto libre');
       v_blocked := v_blocked + 1; CONTINUE;
     END IF;
-    UPDATE public.crm_follow_up_queue SET send_mode = 'template',
-      template_name = CASE WHEN q.follow_up_type = 'A' THEN r.template_a ELSE r.template_b END,
-      body = CASE WHEN q.follow_up_type = 'A' THEN r.message_a ELSE r.message_b END WHERE id = q.id;
+    IF v_type = 'A' AND q.attempt = 1 AND r.image_path = '' THEN
+      UPDATE public.crm_follow_up_queue SET status = 'blocked', send_mode = 'template', follow_up_type = v_type,
+        reason = 'Falta la imagen del medallón', updated_at = p_now WHERE id = q.id;
+      INSERT INTO public.crm_follow_up_events(owner_user_id, queue_id, event, detail)
+      VALUES (p_owner, q.id, 'Bloqueado', 'El 1.er seguimiento a quien no respondió lleva la imagen del medallón');
+      v_blocked := v_blocked + 1; CONTINUE;
+    END IF;
+    UPDATE public.crm_follow_up_queue SET send_mode = 'template', follow_up_type = v_type,
+      template_name = public.crm_follow_up_pick(r, v_type, q.attempt, true),
+      body = public.crm_follow_up_pick(r, v_type, q.attempt, false),
+      image_path = CASE WHEN v_type = 'A' AND q.attempt = 1 THEN r.image_path ELSE '' END WHERE id = q.id;
     -- dry_run es obligatorio: se registra la simulación y no se envía nada.
     UPDATE public.crm_follow_up_queue SET status = 'simulated', reason = 'Simulación: no se envió', updated_at = p_now WHERE id = q.id;
     INSERT INTO public.crm_follow_up_events(owner_user_id, queue_id, event, detail)
