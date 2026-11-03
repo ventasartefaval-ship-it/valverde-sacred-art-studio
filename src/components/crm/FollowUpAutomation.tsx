@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { inboundMessageCounts } from "@/lib/crm/inbox-repo";
 import { useCrmData } from "@/lib/crm/use-crm-data";
 import {
   DEFAULT_RULES,
