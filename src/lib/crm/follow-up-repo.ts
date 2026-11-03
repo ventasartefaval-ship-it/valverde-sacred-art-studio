@@ -122,9 +122,10 @@ export type LeadLabelRow = {
   manual_label: LeadLabel | null;
   reason: string;
   priority_at: string | null;
+  follow_up_paused?: boolean;
 };
 export async function loadLabels(): Promise<Map<string, LeadLabelRow>> {
-  const { data, error } = await db.from("crm_lead_labels").select("conversation_id,auto_label,manual_label,reason,priority_at");
+  const { data, error } = await db.from("crm_lead_labels").select("conversation_id,auto_label,manual_label,reason,priority_at,follow_up_paused");
   if (missing(error)) throw notActivated();
   if (error) throw new Error("No se pudieron cargar las etiquetas.");
   return new Map((data ?? []).map((r: LeadLabelRow) => [r.conversation_id, r]));
@@ -152,4 +153,23 @@ export async function setManualLabel(conversationId: string, label: LeadLabel | 
 export async function cancelItem(id: string) {
   const { error } = await db.rpc("crm_follow_up_cancel", { p_id: id });
   if (error) throw new Error("No se pudo cancelar el seguimiento.");
+}
+
+/** Pausa o reanuda el seguimiento automático solo para este contacto. */
+export async function setContactPaused(conversationId: string, paused: boolean) {
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) throw new Error("Inicia sesión en Valverde.");
+  const { data: updated, error } = await db
+    .from("crm_lead_labels")
+    .update({ follow_up_paused: paused })
+    .eq("conversation_id", conversationId)
+    .select("conversation_id");
+  if (missing(error)) throw notActivated();
+  if (error) throw new Error("No se pudo guardar la pausa.");
+  if ((updated ?? []).length === 0) {
+    const ins = await db
+      .from("crm_lead_labels")
+      .insert({ conversation_id: conversationId, owner_user_id: auth.user.id, follow_up_paused: paused });
+    if (ins.error) throw new Error("No se pudo guardar la pausa.");
+  }
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { loadLabels, setManualLabel, type LeadLabelRow } from "@/lib/crm/follow-up-repo";
+import { loadLabels, setContactPaused, setManualLabel, type LeadLabelRow } from "@/lib/crm/follow-up-repo";
 import { LEAD_LABELS, type LeadLabel } from "@/lib/crm/follow-up-templates";
 import { Link } from "@tanstack/react-router";
 import { MessageCircle, RefreshCw } from "lucide-react";
@@ -48,6 +48,19 @@ export function WhatsAppLeads() {
       toast.success("Etiqueta guardada.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "No se pudo guardar la etiqueta.");
+    } finally {
+      setSaving(null);
+    }
+  }
+  async function togglePause(id: string, paused: boolean) {
+    if (saving) return;
+    setSaving(id);
+    try {
+      await setContactPaused(id, paused);
+      await refreshLabels();
+      toast.success(paused ? "Seguimiento pausado para este contacto." : "Seguimiento reanudado para este contacto.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "No se pudo guardar la pausa.");
     } finally {
       setSaving(null);
     }
@@ -128,6 +141,16 @@ export function WhatsAppLeads() {
                       </select>
                     );
                   })()}
+                  {labels && (
+                    <button
+                      type="button"
+                      className="rounded border border-border px-1.5 py-0.5 text-xs font-normal hover:bg-muted"
+                      disabled={saving === l.conversationId}
+                      onClick={() => void togglePause(l.conversationId, !labels.get(l.conversationId)?.follow_up_paused)}
+                    >
+                      {labels.get(l.conversationId)?.follow_up_paused ? "Seguimiento en pausa · reanudar" : "Pausar seguimiento"}
+                    </button>
+                  )}
                   {l.needsAttention && (
                     <span className="ml-2 rounded bg-gold/20 px-1.5 py-0.5 text-xs">Requiere atención</span>
                   )}

@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Pause, Play, RefreshCw, ShieldCheck } from "lucide-react";
+import { Pause, Play, RefreshCw, Send, ShieldCheck } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { getFollowUpTemplates, submitFollowUpTemplate } from "@/lib/crm/follow-up-meta.functions";
+import type { MetaTemplateState } from "@/lib/crm/follow-up-meta.server";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -19,10 +22,14 @@ import {
   type FollowUpItem,
   type FollowUpRules,
 } from "@/lib/crm/follow-up-repo";
-import {
-  SUGGESTED_TEMPLATES,
-  followUpTextProblems,
-} from "@/lib/crm/follow-up-templates";
+import { followUpTextProblems } from "@/lib/crm/follow-up-templates";
+const META_STATUS: Record<MetaTemplateState["status"], string> = {
+  APPROVED: "Aprobada por Meta",
+  PENDING: "En revisión de Meta",
+  REJECTED: "Rechazada por Meta",
+  NOT_SUBMITTED: "Sin enviar a Meta",
+  OTHER: "Otro estado en Meta",
+};
 
 const when = (v: string) =>
   new Intl.DateTimeFormat("es-EC", {
@@ -51,6 +58,10 @@ export function FollowUpAutomation() {
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<keyof typeof FILTERS>("Todos");
   const [open, setOpen] = useState<string | null>(null);
+  const [meta, setMeta] = useState<MetaTemplateState[] | null>(null);
+  const [metaNote, setMetaNote] = useState("");
+  const fetchTemplates = useServerFn(getFollowUpTemplates);
+  const sendTemplate = useServerFn(submitFollowUpTemplate);
 
   const reload = useCallback(async () => {
     setState("loading");
@@ -69,6 +80,38 @@ export function FollowUpAutomation() {
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  // Estado real de las plantillas para los textos GUARDADOS. Solo una plantilla
+  // APROBADA para el texto exacto queda asignada; si no, el campo queda vacío.
+  const checkMeta = useCallback(
+    async (current: FollowUpRules, saved: boolean) => {
+      setMetaNote("Consultando a Meta…");
+      try {
+        const states = await fetchTemplates({ data: { A: current.message_a, B: current.message_b } });
+        setMeta(states);
+        setMetaNote("");
+        const want = {
+          template_a: states.find((s) => s.kind === "A" && s.status === "APPROVED")?.name ?? "",
+          template_b: states.find((s) => s.kind === "B" && s.status === "APPROVED")?.name ?? "",
+        };
+        if (saved && (want.template_a !== current.template_a || want.template_b !== current.template_b)) {
+          const next = { ...DEFAULT_RULES, ...(await saveRules({ ...current, ...want })) };
+          setRules(next);
+        }
+      } catch (e) {
+        setMeta(null);
+        setMetaNote(e instanceof Error ? e.message : "No se pudo consultar a Meta.");
+      }
+    },
+    [fetchTemplates],
+  );
+  const [savedOnce, setSavedOnce] = useState(false);
+  useEffect(() => {
+    if (state === "ready" && !savedOnce) {
+      setSavedOnce(true);
+      void checkMeta(rules, true);
+    }
+  }, [state, savedOnce, checkMeta, rules]);
 
   const opps = useMemo(() => new Map(crm.opportunities.map((o) => [o.id, o])), [crm.opportunities]);
   const convs = useMemo(() => new Map(crm.conversations.map((c) => [c.id, c])), [crm.conversations]);
@@ -156,7 +199,13 @@ export function FollowUpAutomation() {
       <div className="rounded-md border border-border p-3 text-sm">
         <p className="font-medium">Envío real: bloqueado hasta cumplir todo esto</p>
         <ul className="mt-1 space-y-0.5">
-          <li>✗ Plantillas A y B creadas y aprobadas por Meta {rules.template_a && rules.template_b ? "(nombres escritos; aprobación sin verificar)" : ""}</li>
+          <li>
+            {rules.template_a && rules.template_b ? "✓" : "✗"} Plantillas A y B aprobadas por Meta{" "}
+            {meta ? `(A: ${META_STATUS[(meta[0]?.status ?? "OTHER")]} · B: ${META_STATUS[(meta[1]?.status ?? "OTHER")]})` : metaNote ? `(${metaNote})` : ""}
+            <Button size="sm" variant="link" className="h-auto p-0 pl-2" disabled={busy} onClick={() => void checkMeta(rules, true)}>
+              Actualizar estado
+            </Button>
+          </li>
           <li>✓ Baja de mensajes: «no más mensajes» detiene la conversación</li>
           <li>✗ Consentimiento revisado por la propietaria para escribir a estos contactos</li>
           <li>✗ Prueba controlada con tu propio número</li>
@@ -184,23 +233,24 @@ export function FollowUpAutomation() {
           {(["a", "b"] as const).map((n) => (
             <div key={n} className="space-y-2 sm:col-span-2">
               <label className="block text-sm">
-                Tipo {n.toUpperCase()} · para «{n === "a" ? "Solo consultó" : "Interesado"}» (texto dentro de 24 h del último mensaje del cliente)
+                Tipo {n.toUpperCase()} · para «{n === "a" ? "Solo consultó" : "Interesado"}» — es el texto exacto de la plantilla de Meta; si lo cambias, hay que enviarla otra vez a revisión
                 <Textarea
                   value={rules[`message_${n}`]}
                   onChange={(e) => setRules({ ...rules, [`message_${n}`]: e.target.value })}
                   rows={2}
                 />
               </label>
-              <label className="block text-sm">
-                Plantilla aprobada por Meta para el tipo {n.toUpperCase()} (obligatoria fuera de 24 h)
-                <Input
-                  value={rules[`template_${n}`]}
-                  onChange={(e) =>
-                    setRules({ ...rules, [`template_${n}`]: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "") })
-                  }
-                  placeholder="Vacío = se bloquea, nunca se usa texto libre"
-                />
-              </label>
+              <TemplateStatus
+                state={meta?.find((m) => m.kind === n.toUpperCase())}
+                busy={busy}
+                onSubmit={() =>
+                  void act(async () => {
+                    await saveRules(rules);
+                    await sendTemplate({ data: { kind: n === "a" ? "A" : "B", text: rules[`message_${n}`] } });
+                    await checkMeta(rules, true);
+                  }, "Plantilla enviada a revisión de Meta. Puede tardar hasta 48 h.")
+                }
+              />
             </div>
           ))}
         </div>
@@ -212,8 +262,8 @@ export function FollowUpAutomation() {
           </ul>
         )}
         <p className="mt-2 text-xs text-muted-foreground">
-          Un solo seguimiento por oportunidad por defecto. «Listo para comprar» y «Cliente» no
-          reciben seguimiento automático: «Listo para comprar» crea una tarea de atención prioritaria. Se detiene si el cliente responde, si tomas el control, si pide no recibir mensajes, o si la
+          Un solo seguimiento por oportunidad, sin aprobar cada envío. «Listo para comprar» y «Cliente» no
+          reciben seguimiento automático: «Listo para comprar» crea una tarea de atención prioritaria. Se aplaza si la conversación sigue activa o si pausas al contacto; se detiene si tomas el control, si pide no recibir mensajes, o si la
           venta se gana o se pierde. Las respuestas del asistente no reinician el plazo.
         </p>
         <Button
@@ -315,19 +365,33 @@ export function FollowUpAutomation() {
         </ul>
       </div>
 
-      <details className="rounded-md border border-border p-3">
-        <summary className="cursor-pointer font-medium">Plantillas sugeridas para crear en Meta</summary>
-        <p className="mt-2 text-xs text-muted-foreground">
-          Aún no existen en Meta. Debes crearlas en WhatsApp Manager y esperar su aprobación antes de
-          escribir su nombre arriba. Categoría prevista: Marketing.
-        </p>
-        {SUGGESTED_TEMPLATES.map((t) => (
-          <div key={t.name} className="mt-2 rounded border border-border p-2 text-sm">
-            <p className="font-mono text-xs">{t.name}</p>
-            <p>{t.body}</p>
-          </div>
-        ))}
-      </details>
     </section>
+  );
+}
+
+function TemplateStatus({
+  state,
+  busy,
+  onSubmit,
+}: {
+  state: MetaTemplateState | undefined;
+  busy: boolean;
+  onSubmit: () => void;
+}) {
+  if (!state) return <p className="text-xs text-muted-foreground">Estado en Meta: sin consultar.</p>;
+  const tone =
+    state.status === "APPROVED" ? "text-foreground" : state.status === "REJECTED" ? "text-destructive" : "text-muted-foreground";
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs">
+      <span className={tone}>
+        Plantilla oficial: <strong>{META_STATUS[state.status]}</strong>
+        {state.detail && ` · ${state.detail}`} · <span className="font-mono">{state.name}</span>
+      </span>
+      {(state.status === "NOT_SUBMITTED" || state.status === "REJECTED") && (
+        <Button size="sm" variant="outline" disabled={busy} onClick={onSubmit}>
+          <Send className="size-3.5" /> Guardar y enviar a revisión de Meta
+        </Button>
+      )}
+    </div>
   );
 }
