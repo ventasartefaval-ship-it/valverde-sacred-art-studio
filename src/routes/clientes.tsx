@@ -1,3 +1,4 @@
+import { ClientOpportunities } from "@/components/crm/ClientOpportunities";
 import { ClientDossier } from "@/components/projects/ClientDossier";
 import { RecordTable } from "@/components/RecordTable";
 import { createFileRoute } from "@tanstack/react-router";
@@ -430,6 +431,7 @@ function ClientesPage() {
             <DialogDescription>{currentHistory?.name}</DialogDescription>
           </DialogHeader>
           {currentHistory && <ClientDossier clientId={currentHistory.id} />}
+          {currentHistory && <ClientOpportunities clientId={currentHistory.id} />}
 
           <div className="space-y-3">
             <div className="grid gap-2 sm:grid-cols-[auto_minmax(0,1fr)]">

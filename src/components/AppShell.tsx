@@ -36,6 +36,7 @@ const NAV = [
   { to: "/", label: "Inicio", icon: LayoutDashboard },
   { to: "/clientes", label: "Clientes", icon: Users },
   { to: "/crm", label: "CRM · Seguimiento de ventas", icon: Users },
+  { to: "/seguimientos", label: "Seguimientos", icon: CalendarClock },
   { to: "/cotizador", label: "Cotizador", icon: Calculator },
   { to: "/ventas", label: "Ventas y metas", icon: Wallet },
   { to: "/proyectos", label: "Proyectos", icon: Hammer },
