@@ -84,3 +84,22 @@ test("Un seguimiento se detiene si el cliente respondió, compró o pidió no re
   assert.equal(f.followUpStopReason(opp("x"), c("human", "2026-11-01T00:00:00Z"), planned), "Atención personal");
   assert.equal(f.followUpStopReason(opp("x"), c("automatic", "2026-11-01T00:00:00Z"), planned), null);
 });
+
+const tpl = load("src/lib/crm/follow-up-templates.ts");
+test("Las plantillas sugeridas no inventan urgencias ni prometen disponibilidad", () => {
+  for (const t of tpl.SUGGESTED_TEMPLATES) assert.deepEqual(tpl.followUpTextProblems(t.body), []);
+  for (const m of Object.values(tpl.SUGGESTED_FREE_MESSAGES)) assert.deepEqual(tpl.followUpTextProblems(m), []);
+  assert.ok(tpl.followUpTextProblems("¡Últimas piezas, solo hoy!").length > 0);
+  assert.ok(tpl.followUpTextProblems("Entrega inmediata garantizada").length > 0);
+});
+
+const att = load("src/lib/crm/attention-model.ts");
+test("Tras explicar el medallón, una pregunta de precio no repite el párrafo y conserva $285", () => {
+  const base = { enabled: true, eligibleConversation: true, today: "2026-11-03" };
+  const first = att.planAttention({ ...base, state: att.initialAttentionState(), text: "¿Cuánto cuesta?" });
+  assert.match(first.replyDraft, /\$285 y mide 60 cm/);
+  const again = att.planAttention({ ...base, state: { ...first.state, city: "Quito" }, text: "¿Y cuál es el precio?" });
+  assert.equal(again.replyDraft, "El medallón tiene un valor de $285.");
+  const delivery = att.planAttention({ ...base, state: { ...first.state, city: "Quito" }, text: "¿Cuándo es la entrega?" });
+  assert.equal(delivery.replyDraft, "La entrega aproximada es para el 15 de noviembre.");
+});
