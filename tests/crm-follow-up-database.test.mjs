@@ -145,6 +145,22 @@ test("Seguimiento automático en simulación", { timeout: 90000 }, async (t) => 
     await db3.close();
   });
 
+  await t.test("Pausa por contacto: no se envía mientras está pausado; al reanudar sigue", async () => {
+    const db = await setup();
+    await rules(db, "template_a='seguimiento_consulta_a'");
+    await inbound(db, "593990000020", "2026-10-27T15:00:00Z");
+    await tick(db, "2026-10-27T16:00:00Z");
+    await db.query("UPDATE crm_lead_labels SET follow_up_paused=true");
+    await tick(db, "2026-10-30T15:00:00Z");
+    let q = await queue(db);
+    assert.deepEqual([q[0].status, new Date(q[0].due_at).toISOString()], ["planned", "2026-10-31T15:00:00.000Z"]);
+    await db.query("UPDATE crm_lead_labels SET follow_up_paused=false");
+    await tick(db, "2026-10-31T15:00:00Z");
+    q = await queue(db);
+    assert.deepEqual([q.length, q[0].status], [1, "simulated"]);
+    await db.close();
+  });
+
   await t.test("Otra cuenta no ve la cola ni puede ejecutarla para otra propietaria", async () => {
     const db = await setup();
     await rules(db);
