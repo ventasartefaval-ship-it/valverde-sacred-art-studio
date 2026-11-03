@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
 import { FollowUpsBoard } from "@/components/crm/FollowUpsBoard";
+import { FollowUpAutomation } from "@/components/crm/FollowUpAutomation";
 
 export const Route = createFileRoute("/seguimientos")({
   ssr: false,
@@ -20,7 +21,10 @@ export const Route = createFileRoute("/seguimientos")({
 function SeguimientosPage() {
   return (
     <AppShell title="Seguimientos" subtitle="Contactos pendientes, próximos y vencidos">
-      <FollowUpsBoard />
+      <div className="space-y-6">
+        <FollowUpAutomation />
+        <FollowUpsBoard />
+      </div>
     </AppShell>
   );
 }

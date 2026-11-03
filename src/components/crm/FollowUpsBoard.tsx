@@ -32,8 +32,7 @@ export function FollowUpsBoard() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
-          Fecha de Guayaquil: {day(today)}. Solo se muestran oportunidades abiertas. Los mensajes
-          automáticos de seguimiento aún no están activados.
+          Fecha de Guayaquil: {day(today)}. Solo se muestran oportunidades abiertas.
         </p>
         <Button size="sm" variant="outline" onClick={() => void reload()} disabled={loading}>
           <RefreshCw className="size-4" /> Actualizar
