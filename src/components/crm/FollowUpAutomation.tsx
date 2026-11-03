@@ -89,6 +89,7 @@ export function FollowUpAutomation() {
       setQueue(d.queue);
       setEvents(d.events);
       setSel(d.selected);
+      setCounts(await inboundMessageCounts().catch(() => ({})));
       setState("ready");
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Error al cargar.");
