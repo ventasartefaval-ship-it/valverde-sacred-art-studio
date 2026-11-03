@@ -14,7 +14,7 @@ export type MetaTemplateState = {
   status: "APPROVED" | "PENDING" | "REJECTED" | "NOT_SUBMITTED" | "OTHER";
   detail: string;
 };
-export type TemplateInput = { text: string; image?: string };
+export type TemplateInput = { text: string; image?: string | undefined };
 
 function config(env: Env) {
   const business = env["WHATSAPP_BUSINESS_ID"] ?? "",
@@ -86,7 +86,7 @@ async function uploadExample(c: ReturnType<typeof config>, bytes: Uint8Array, ty
   const put = await http.call(globalThis, `${c.graph}${session.id}`, {
     method: "POST",
     headers: { Authorization: "OAuth " + c.token, file_offset: "0" },
-    body: bytes,
+    body: bytes as unknown as BodyInit,
     signal: AbortSignal.timeout(20000),
   });
   const done = (await put.json().catch(() => null)) as { h?: string } | null;
