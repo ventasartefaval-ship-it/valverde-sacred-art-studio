@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { inboundMessageCounts } from "@/lib/crm/inbox-repo";
 import { useCrmData } from "@/lib/crm/use-crm-data";
 import {
   DEFAULT_RULES,
@@ -71,6 +73,8 @@ export function FollowUpAutomation() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<keyof typeof FILTERS>("Todos");
+  const [wroteFilter, setWroteFilter] = useState<"all" | "once" | "several">("all");
+  const [counts, setCounts] = useState<Record<string, number>>({});
   const [open, setOpen] = useState<string | null>(null);
   const [meta, setMeta] = useState<MetaTemplateState[] | null>(null);
   const [metaNote, setMetaNote] = useState("");
@@ -85,6 +89,7 @@ export function FollowUpAutomation() {
       setQueue(d.queue);
       setEvents(d.events);
       setSel(d.selected);
+      setCounts(await inboundMessageCounts().catch(() => ({})));
       setState("ready");
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Error al cargar.");
@@ -134,6 +139,10 @@ export function FollowUpAutomation() {
   ];
   const older = crm.conversations.filter(
     (c) => !rules.enroll_after || c.latest_at < rules.enroll_after,
+  );
+  const wrote = (id: string) => counts[id] ?? 0;
+  const olderFiltered = older.filter(
+    (c) => wroteFilter === "all" || (wroteFilter === "once" ? wrote(c.id) <= 1 : wrote(c.id) > 1),
   );
 
   async function persist(next: FollowUpRules, ok: string) {
@@ -329,8 +338,25 @@ export function FollowUpAutomation() {
         <summary className="cursor-pointer font-medium">
           Conversaciones anteriores ({older.length}) · solo entran si las eliges
         </summary>
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted-foreground">Mostrar:</span>
+          <Select value={wroteFilter} onValueChange={(v) => setWroteFilter(v as typeof wroteFilter)}>
+            <SelectTrigger className="w-56">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos ({older.length})</SelectItem>
+              <SelectItem value="once">
+                Escribió una sola vez ({older.filter((c) => wrote(c.id) <= 1).length})
+              </SelectItem>
+              <SelectItem value="several">
+                Escribió varias veces ({older.filter((c) => wrote(c.id) > 1).length})
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
         <ul className="mt-2 divide-y divide-border">
-          {older.map((c) => (
+          {olderFiltered.map((c) => (
             <li key={c.id} className="flex items-center gap-3 py-2 text-sm">
               <Checkbox
                 id={"sel-" + c.id}
@@ -344,9 +370,12 @@ export function FollowUpAutomation() {
                 {opps.get(c.opportunity_id)?.contact_name ?? c.name} ·{" "}
                 {opps.get(c.opportunity_id)?.artwork ?? "Obra sin indicar"} · último mensaje {when(c.latest_at)}
               </label>
+              <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
+                {wrote(c.id) <= 1 ? "Escribió una vez" : `Escribió ${wrote(c.id)} veces`}
+              </span>
             </li>
           ))}
-          {older.length === 0 && <li className="py-2 text-sm text-muted-foreground">No hay.</li>}
+          {olderFiltered.length === 0 && <li className="py-2 text-sm text-muted-foreground">No hay.</li>}
         </ul>
       </details>
 
