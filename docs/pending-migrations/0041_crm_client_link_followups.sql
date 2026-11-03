@@ -135,10 +135,12 @@ CREATE TABLE IF NOT EXISTS public.crm_lead_labels (
   manual_label text CHECK (manual_label IN ('Solo consultó','Interesado','Listo para comprar','Cliente')),
   reason text NOT NULL DEFAULT '' CHECK (length(reason) <= 300),
   priority_at timestamptz,
+  follow_up_paused boolean NOT NULL DEFAULT false, -- pausa por contacto desde Sacrum Manager
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE public.crm_lead_labels ADD COLUMN IF NOT EXISTS follow_up_paused boolean NOT NULL DEFAULT false;
 GRANT SELECT ON public.crm_lead_labels TO authenticated;
-GRANT INSERT (conversation_id, owner_user_id, manual_label), UPDATE (manual_label) ON public.crm_lead_labels TO authenticated;
+GRANT INSERT (conversation_id, owner_user_id, manual_label, follow_up_paused), UPDATE (manual_label, follow_up_paused) ON public.crm_lead_labels TO authenticated;
 GRANT ALL ON public.crm_lead_labels TO service_role;
 ALTER TABLE public.crm_lead_labels ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS crm_lead_labels_owner ON public.crm_lead_labels;
@@ -331,7 +333,7 @@ BEGIN
                      WHERE m.conversation_id = cv.id AND m.owner_user_id = p_owner) f ON f.first_at IS NOT NULL
       JOIN public.crm_opportunities o ON o.id = cv.opportunity_id AND o.owner_user_id = p_owner
       JOIN public.crm_lead_labels l ON l.conversation_id = cv.id
-       AND coalesce(l.manual_label, l.auto_label) IN ('Solo consultó', 'Interesado')
+       AND coalesce(l.manual_label, l.auto_label) IN ('Solo consultó', 'Interesado') AND NOT l.follow_up_paused
      WHERE cv.owner_user_id = p_owner AND cv.mode = 'automatic' AND NOT cv.needs_attention
        AND o.stage NOT IN ('Venta confirmada', 'No concretado') AND NOT o.archived
        AND NOT EXISTS (SELECT 1 FROM public.crm_follow_up_queue x WHERE x.opportunity_id = cv.opportunity_id)
@@ -368,6 +370,17 @@ BEGIN
       UPDATE public.crm_follow_up_queue SET status = 'cancelled', reason = v_reason, updated_at = p_now WHERE id = q.id;
       INSERT INTO public.crm_follow_up_events(owner_user_id, queue_id, event, detail) VALUES (p_owner, q.id, 'Cancelado', v_reason);
       v_cancelled := v_cancelled + 1; CONTINUE;
+    END IF;
+    -- Pausa por contacto: se aplaza un día; pasado el día 7, se cancela.
+    IF coalesce((SELECT follow_up_paused FROM public.crm_lead_labels WHERE conversation_id = q.conversation_id), false) THEN
+      IF p_now + interval '1 day' > q.base_at + interval '7 days' THEN
+        UPDATE public.crm_follow_up_queue SET status = 'cancelled', reason = 'Pausado para este contacto', updated_at = p_now WHERE id = q.id;
+        INSERT INTO public.crm_follow_up_events(owner_user_id, queue_id, event, detail) VALUES (p_owner, q.id, 'Cancelado', 'Pausado para este contacto');
+        v_cancelled := v_cancelled + 1; CONTINUE;
+      END IF;
+      UPDATE public.crm_follow_up_queue SET due_at = p_now + interval '1 day', updated_at = p_now WHERE id = q.id;
+      INSERT INTO public.crm_follow_up_events(owner_user_id, queue_id, event, detail) VALUES (p_owner, q.id, 'Aplazado', 'Pausado para este contacto');
+      v_deferred := v_deferred + 1; CONTINUE;
     END IF;
     -- Conversación activa: si el cliente escribió hace menos de 24 h, el seguimiento
     -- sobra ahora. Se aplaza hasta 24 h de silencio; pasado el día 7, se cancela.
