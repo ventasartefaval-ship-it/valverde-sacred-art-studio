@@ -1,0 +1,115 @@
+import { useMemo, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { MessageCircle, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useStore } from "@/lib/store";
+import { useCrmData } from "@/lib/crm/use-crm-data";
+import { duplicatePhones, whatsappLeads } from "@/lib/crm/follow-ups";
+import { whatsappContact } from "@/lib/crm/model";
+
+export const shortDateTime = (value: string) =>
+  new Intl.DateTimeFormat("es-EC", {
+    timeZone: "America/Guayaquil",
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(value));
+
+export function WhatsAppLeads() {
+  const { clients } = useStore();
+  const { opportunities, conversations, loading, error, inboxError, reload } = useCrmData();
+  const [query, setQuery] = useState("");
+  const leads = useMemo(
+    () => whatsappLeads(conversations, opportunities, clients),
+    [conversations, opportunities, clients],
+  );
+  const dupes = useMemo(() => duplicatePhones(clients), [clients]);
+  const q = query.trim().toLowerCase();
+  const shown = q
+    ? leads.filter((l) =>
+        [l.name, l.phone, l.artwork, l.stage].some((v) => v.toLowerCase().includes(q)),
+      )
+    : leads;
+  const failure = error || inboxError;
+
+  return (
+    <section className="rounded-lg border border-border bg-card p-4 sm:p-5">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="font-display text-xl">Interesados de WhatsApp</h2>
+          <p className="text-sm text-muted-foreground">
+            {loading ? "Cargando…" : `${leads.length} interesados · ${leads.filter((l) => !l.client).length} sin ficha de cliente`}
+          </p>
+        </div>
+        <Button size="sm" variant="outline" onClick={() => void reload()} disabled={loading}>
+          <RefreshCw className="size-4" /> Actualizar
+        </Button>
+      </div>
+      {failure && (
+        <p role="alert" className="mb-3 text-sm text-destructive">
+          {failure}
+        </p>
+      )}
+      {dupes.length > 0 && (
+        <p className="mb-3 rounded-md border border-gold/40 bg-gold/10 p-2 text-sm">
+          Hay {dupes.length} teléfono(s) repetidos en más de una ficha de cliente. No se fusionan
+          solos: revísalos en Clientes.
+        </p>
+      )}
+      <Input
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Buscar por nombre, teléfono, obra o estado"
+        aria-label="Buscar interesados"
+        className="mb-3"
+      />
+      <ul className="divide-y divide-border">
+        {shown.map((l) => {
+          const wa = whatsappContact(l.phone);
+          return (
+            <li key={l.conversationId} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:gap-4">
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">
+                  {l.name}
+                  {l.needsAttention && (
+                    <span className="ml-2 rounded bg-gold/20 px-1.5 py-0.5 text-xs">Requiere atención</span>
+                  )}
+                </p>
+                <p className="truncate text-sm text-muted-foreground">
+                  {l.phone} · {l.artwork || "Obra sin indicar"}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                <span>{l.stage}</span>
+                <span className="text-muted-foreground">Último mensaje: {shortDateTime(l.lastMessageAt)}</span>
+                {l.client ? (
+                  <Link to="/clientes" className="underline underline-offset-4">
+                    Ficha {l.client.code ?? l.client.name}
+                  </Link>
+                ) : (
+                  <span className="text-muted-foreground">Sin ficha</span>
+                )}
+                {wa && (
+                  <a
+                    href={`https://wa.me/${wa}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 underline underline-offset-4"
+                    aria-label={`Abrir WhatsApp de ${l.name}`}
+                  >
+                    <MessageCircle className="size-4" /> Abrir chat
+                  </a>
+                )}
+              </div>
+            </li>
+          );
+        })}
+        {!loading && shown.length === 0 && (
+          <li className="py-3 text-sm text-muted-foreground">No hay interesados para mostrar.</li>
+        )}
+      </ul>
+    </section>
+  );
+}
