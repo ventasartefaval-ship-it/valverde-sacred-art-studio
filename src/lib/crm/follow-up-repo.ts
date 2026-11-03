@@ -1,0 +1,122 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- tablas de seguimiento pendientes de tipos generados */
+import { supabase } from "@/integrations/supabase/client";
+
+export type FollowUpRules = {
+  enabled: boolean;
+  dry_run: boolean;
+  first_after_hours: number;
+  second_after_hours: number;
+  max_attempts: number;
+  window_start_hour: number;
+  window_end_hour: number;
+  message_1: string;
+  message_2: string;
+  template_1: string;
+  template_2: string;
+  enroll_after: string | null;
+};
+export type FollowUpItem = {
+  id: string;
+  opportunity_id: string;
+  conversation_id: string;
+  base_at: string;
+  attempt: number;
+  due_at: string;
+  status: "planned" | "processing" | "simulated" | "sent" | "cancelled" | "blocked" | "failed";
+  send_mode: "" | "free" | "template";
+  template_name: string;
+  body: string;
+  reason: string;
+  tries: number;
+  updated_at: string;
+};
+export type FollowUpEvent = { id: number; queue_id: string; event: string; detail: string; created_at: string };
+
+export const FOLLOW_UP_STATUS: Record<FollowUpItem["status"], string> = {
+  planned: "Programado",
+  processing: "Procesando",
+  simulated: "Simulado (no enviado)",
+  sent: "Enviado",
+  cancelled: "Cancelado",
+  blocked: "Bloqueado",
+  failed: "Error",
+};
+export const DEFAULT_RULES: FollowUpRules = {
+  enabled: false,
+  dry_run: true,
+  first_after_hours: 20,
+  second_after_hours: 72,
+  max_attempts: 2,
+  window_start_hour: 9,
+  window_end_hour: 19,
+  message_1: "",
+  message_2: "",
+  template_1: "",
+  template_2: "",
+  enroll_after: null,
+};
+export class FollowUpsNotActivated extends Error {}
+const db = supabase as any;
+const missing = (e: { code?: string } | null) =>
+  ["42P01", "42883", "PGRST202", "PGRST205"].includes(e?.code ?? "");
+const notActivated = () =>
+  new FollowUpsNotActivated(
+    "El seguimiento automático está preparado, pero falta aplicar su cambio de base de datos (0041). Nada se programa ni se envía.",
+  );
+
+export async function loadFollowUps() {
+  const [rules, queue, events, selections] = await Promise.all([
+    db.from("crm_follow_up_rules").select("*").maybeSingle(),
+    db.from("crm_follow_up_queue").select("*").order("due_at", { ascending: false }).limit(300),
+    db.from("crm_follow_up_events").select("*").order("created_at", { ascending: false }).limit(500),
+    db.from("crm_follow_up_selections").select("conversation_id"),
+  ]);
+  for (const r of [rules, queue, events, selections]) {
+    if (missing(r.error)) throw notActivated();
+    if (r.error) throw new Error("No se pudo cargar el seguimiento automático. Actualiza para reintentar.");
+  }
+  return {
+    rules: { ...DEFAULT_RULES, ...(rules.data ?? {}) } as FollowUpRules,
+    saved: !!rules.data,
+    queue: (queue.data ?? []) as FollowUpItem[],
+    events: (events.data ?? []) as FollowUpEvent[],
+    selected: new Set<string>((selections.data ?? []).map((s: { conversation_id: string }) => s.conversation_id)),
+  };
+}
+
+/** Guarda reglas. dry_run nunca se envía: la base lo mantiene obligatorio. */
+export async function saveRules(rules: FollowUpRules): Promise<FollowUpRules> {
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) throw new Error("Inicia sesión en Valverde.");
+  const { dry_run: _ignored, enroll_after: _cutoff, ...editable } = rules;
+  const { data, error } = await db
+    .from("crm_follow_up_rules")
+    .upsert({ owner_user_id: auth.user.id, ...editable }, { onConflict: "owner_user_id" })
+    .select("*")
+    .single();
+  if (missing(error)) throw notActivated();
+  if (error) throw new Error("No se pudieron guardar las reglas: " + (error.message ?? "revisa los valores."));
+  return data as FollowUpRules;
+}
+
+export async function setSelected(conversationId: string, on: boolean) {
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) throw new Error("Inicia sesión en Valverde.");
+  const q = on
+    ? db.from("crm_follow_up_selections").insert({ conversation_id: conversationId, owner_user_id: auth.user.id })
+    : db.from("crm_follow_up_selections").delete().eq("conversation_id", conversationId);
+  const { error } = await q;
+  if (error && error.code !== "23505") throw new Error("No se pudo guardar la selección.");
+}
+
+export async function runNow(): Promise<Record<string, unknown>> {
+  const { data, error } = await db.rpc("crm_follow_up_run_now");
+  if (missing(error)) throw notActivated();
+  if (error) throw new Error("No se pudo ejecutar la revisión de seguimientos.");
+  return data ?? {};
+}
+
+export async function cancelItem(id: string) {
+  const { error } = await db.rpc("crm_follow_up_cancel", { p_id: id });
+  if (error) throw new Error("No se pudo cancelar el seguimiento.");
+}
