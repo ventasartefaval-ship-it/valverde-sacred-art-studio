@@ -3,37 +3,25 @@
  * la propietaria debe revisarlas, crearlas en WhatsApp Manager y esperar aprobación.
  * Sin urgencias inventadas ni promesas de disponibilidad. Precio solo si ya está configurado.
  */
+export const LEAD_LABELS = ["Solo consultó", "Interesado", "Listo para comprar", "Cliente"] as const;
+export type LeadLabel = (typeof LEAD_LABELS)[number];
 export type SuggestedTemplate = {
   name: string;
-  attempt: 1 | 2;
+  type: "A" | "B";
+  audience: LeadLabel;
   category: "MARKETING";
   language: "es";
   body: string;
-  example: string[];
 };
-export const SUGGESTED_TEMPLATES: SuggestedTemplate[] = [
-  {
-    name: "valverde_seguimiento_consulta_1",
-    attempt: 1,
-    category: "MARKETING",
-    language: "es",
-    body: "Hola {{1}}, te escribimos de Valverde Sacrum sobre tu consulta por {{2}}. Si te quedó alguna duda sobre la obra, sus medidas o el proceso de encargo, con gusto te ayudamos por este medio.",
-    example: ["María", "el medallón de la Sagrada Familia"],
-  },
-  {
-    name: "valverde_seguimiento_consulta_2",
-    attempt: 2,
-    category: "MARKETING",
-    language: "es",
-    body: "Hola {{1}}, seguimos a tu disposición en Valverde Sacrum para cualquier pregunta sobre {{2}}. Si prefieres no recibir más mensajes, respóndenos «no más mensajes» y lo respetaremos.",
-    example: ["María", "el medallón de la Sagrada Familia"],
-  },
-];
-/** Textos libres sugeridos, solo válidos dentro de las 24 h del último mensaje del cliente. */
-export const SUGGESTED_FREE_MESSAGES = {
-  1: "Hola, ¿pudiste revisar la información del medallón? Si tienes alguna pregunta, aquí estamos.",
-  2: "Seguimos atentos por si deseas continuar con tu consulta. Si prefieres no recibir más mensajes, solo dínoslo.",
+/** Textos de la propietaria. Tipo A → «Solo consultó»; tipo B → «Interesado». */
+export const FOLLOW_UP_TEXT = {
+  A: "Hola, ¿cómo estás? Te saludamos de Valverde Sacrum. Queríamos saber qué te pareció nuestro medallón de la Sagrada Familia y si tienes alguna pregunta adicional. También podemos ayudarte con las formas de pago.",
+  B: "Hola, ¿cómo estás? Queríamos ayudarte a avanzar con tu medallón de la Sagrada Familia. ¿Lo prefieres en acabado blanco o beige? También podemos coordinar la forma de pago y el envío. ¿Te gustaría que preparemos los detalles de tu pedido?",
 } as const;
+export const SUGGESTED_TEMPLATES: SuggestedTemplate[] = [
+  { name: "valverde_seguimiento_a", type: "A", audience: "Solo consultó", category: "MARKETING", language: "es", body: FOLLOW_UP_TEXT.A },
+  { name: "valverde_seguimiento_b", type: "B", audience: "Interesado", category: "MARKETING", language: "es", body: FOLLOW_UP_TEXT.B },
+];
 
 const FORBIDDEN = [
   /\bultim[oa]s?\b/i,

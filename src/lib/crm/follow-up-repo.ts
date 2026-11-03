@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- tablas de seguimiento pendientes de tipos generados */
 import { supabase } from "@/integrations/supabase/client";
+import { FOLLOW_UP_TEXT, type LeadLabel } from "./follow-up-templates";
 
 export type FollowUpRules = {
   enabled: boolean;
@@ -9,10 +10,10 @@ export type FollowUpRules = {
   max_attempts: number;
   window_start_hour: number;
   window_end_hour: number;
-  message_1: string;
-  message_2: string;
-  template_1: string;
-  template_2: string;
+  message_a: string;
+  message_b: string;
+  template_a: string;
+  template_b: string;
   enroll_after: string | null;
 };
 export type FollowUpItem = {
@@ -21,6 +22,7 @@ export type FollowUpItem = {
   conversation_id: string;
   base_at: string;
   attempt: number;
+  follow_up_type: "A" | "B";
   due_at: string;
   status: "planned" | "processing" | "simulated" | "sent" | "cancelled" | "blocked" | "failed";
   send_mode: "" | "free" | "template";
@@ -42,17 +44,17 @@ export const FOLLOW_UP_STATUS: Record<FollowUpItem["status"], string> = {
   failed: "Error",
 };
 export const DEFAULT_RULES: FollowUpRules = {
-  enabled: false,
+  enabled: true,
   dry_run: true,
   first_after_hours: 20,
   second_after_hours: 72,
-  max_attempts: 2,
+  max_attempts: 1,
   window_start_hour: 9,
   window_end_hour: 19,
-  message_1: "",
-  message_2: "",
-  template_1: "",
-  template_2: "",
+  message_a: FOLLOW_UP_TEXT.A,
+  message_b: FOLLOW_UP_TEXT.B,
+  template_a: "",
+  template_b: "",
   enroll_after: null,
 };
 export class FollowUpsNotActivated extends Error {}
@@ -114,6 +116,39 @@ export async function runNow(): Promise<Record<string, unknown>> {
   if (missing(error)) throw notActivated();
   if (error) throw new Error("No se pudo ejecutar la revisión de seguimientos.");
   return data ?? {};
+}
+
+export type LeadLabelRow = {
+  conversation_id: string;
+  auto_label: LeadLabel;
+  manual_label: LeadLabel | null;
+  reason: string;
+  priority_at: string | null;
+};
+export async function loadLabels(): Promise<Map<string, LeadLabelRow>> {
+  const { data, error } = await db.from("crm_lead_labels").select("conversation_id,auto_label,manual_label,reason,priority_at");
+  if (missing(error)) throw notActivated();
+  if (error) throw new Error("No se pudieron cargar las etiquetas.");
+  return new Map((data ?? []).map((r: LeadLabelRow) => [r.conversation_id, r]));
+}
+/** Corrección manual; null vuelve a la clasificación automática. */
+export async function setManualLabel(conversationId: string, label: LeadLabel | null) {
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) throw new Error("Inicia sesión en Valverde.");
+  const { data: updated, error } = await db
+    .from("crm_lead_labels")
+    .update({ manual_label: label })
+    .eq("conversation_id", conversationId)
+    .select("conversation_id");
+  if (missing(error)) throw notActivated();
+  if (!error && (updated ?? []).length === 0) {
+    const ins = await db
+      .from("crm_lead_labels")
+      .insert({ conversation_id: conversationId, owner_user_id: auth.user.id, manual_label: label });
+    if (ins.error) throw new Error("No se pudo guardar la etiqueta.");
+    return;
+  }
+  if (error) throw new Error("No se pudo guardar la etiqueta.");
 }
 
 export async function cancelItem(id: string) {
