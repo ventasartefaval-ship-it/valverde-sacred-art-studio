@@ -315,7 +315,7 @@ test("Emisor real de plantillas aprobadas (0042)", { timeout: 120000 }, async (t
     await rules(db, "template_a='seg_a1'");
     await inbound(db, "593990000023", "2026-10-20T15:00:00Z");
     await tick(db, "2026-10-20T16:00:00Z");
-    await db.query("UPDATE crm_follow_up_queue SET status='processing', updated_at = now() - interval '20 minutes'");
+    await db.query("UPDATE crm_follow_up_queue SET status='processing', updated_at = '2026-10-23T14:40:00Z'::timestamptz");
     await tick(db, "2026-10-23T15:00:00Z");
     const q = await queue(db);
     assert.deepEqual([q[0].status, q[0].reason], ["failed", "Resultado sin confirmar; no se reenvía"]);
