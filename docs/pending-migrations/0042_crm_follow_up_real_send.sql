@@ -241,7 +241,8 @@ BEGIN
 
   RETURN jsonb_build_object('status', 'ok', 'planned', v_planned, 'cancelled', v_cancelled,
     'simulated', v_simulated, 'sending', v_sending, 'blocked', v_blocked, 'deferred', v_deferred, 'priority', v_prio);
-END $function$
+END $function$;
+
 
 -- ───────── El emisor: tres funciones mínimas ─────────
 
