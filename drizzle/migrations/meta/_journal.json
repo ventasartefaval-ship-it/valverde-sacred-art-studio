@@ -64,6 +64,13 @@
       "when": 1793746129008,
       "tag": "0008_crm_client_link_followups",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1793797061975,
+      "tag": "0009_crm_follow_up_real_send",
+      "breakpoints": true
     }
   ]
 }
