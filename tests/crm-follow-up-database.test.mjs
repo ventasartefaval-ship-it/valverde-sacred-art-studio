@@ -264,3 +264,81 @@ test("Seguimiento automático en simulación", { timeout: 90000 }, async (t) => 
     await db.close();
   });
 });
+
+const asOwner = async (db, id = owner) => db.exec(`SET test.owner_id = '${id}'`);
+
+test("Emisor real de plantillas aprobadas (0042)", { timeout: 120000 }, async (t) => {
+  await t.test("Con la simulación obligatoria nada pasa a la cola de envío real", async () => {
+    const db = await setup();
+    await rules(db, "template_a='seg_a1'");
+    await inbound(db, "593990000021", "2026-10-20T15:00:00Z");
+    await tick(db, "2026-10-20T16:00:00Z");
+    await tick(db, "2026-10-23T15:00:00Z");
+    const q = await queue(db);
+    assert.equal(q[0].status, "simulated");
+    assert.equal((await db.query("SELECT count(*)::int n FROM crm_follow_up_queue WHERE status='sending'")).rows[0].n, 0);
+    await asOwner(db);
+    assert.equal((await db.query("SELECT count(*)::int n FROM public.crm_follow_up_pending_send()")).rows[0].n, 0);
+    // El bloqueo de la base sigue vigente: no se puede apagar la simulación.
+    await assert.rejects(db.query("UPDATE crm_follow_up_rules SET dry_run=false"));
+    await db.close();
+  });
+
+  await t.test("Sin simulación, el seguimiento aprobado queda en manos del emisor y se envía una vez", async () => {
+    const db = await setup();
+    await rules(db, "template_a='seg_a1'");
+    // Solo en esta prueba aislada: se quita el bloqueo para ejercitar la rama real.
+    await db.exec("ALTER TABLE crm_follow_up_rules DROP CONSTRAINT crm_follow_up_rules_dry_run_check");
+    await db.query("UPDATE crm_follow_up_rules SET dry_run=false");
+    await inbound(db, "593990000022", "2026-10-20T15:00:00Z");
+    await tick(db, "2026-10-20T16:00:00Z");
+    await tick(db, "2026-10-23T15:00:00Z");
+    const row = (await db.query("SELECT id,status,template_name FROM crm_follow_up_queue WHERE attempt=1")).rows[0];
+    assert.deepEqual([row.status, row.template_name], ["sending", "seg_a1"]);
+    await asOwner(db);
+    assert.equal((await db.query("SELECT count(*)::int n FROM public.crm_follow_up_pending_send()")).rows[0].n, 1);
+    const claimed = await db.query("SELECT id,template_name,recipient,attempt FROM public.crm_follow_up_claim_send($1)", [row.id]);
+    assert.equal(claimed.rows.length, 1);
+    assert.deepEqual([claimed.rows[0].template_name, claimed.rows[0].recipient, claimed.rows[0].attempt], ["seg_a1", "593990000022", 1]);
+    // Un segundo reclamo no lo entrega a nadie más.
+    assert.equal((await db.query("SELECT count(*)::int n FROM public.crm_follow_up_claim_send($1)", [row.id])).rows[0].n, 0);
+    await db.query("SELECT public.crm_follow_up_finish_send($1,'sent','wamid.synthetic.1','')", [row.id]);
+    const done = (await db.query("SELECT status,provider_message_id,sent_at IS NOT NULL s FROM crm_follow_up_queue WHERE id=$1", [row.id])).rows[0];
+    assert.deepEqual([done.status, done.provider_message_id, done.s], ["sent", "wamid.synthetic.1", true]);
+    const ev = (await db.query("SELECT event FROM crm_follow_up_events WHERE queue_id=$1 ORDER BY id DESC LIMIT 1", [row.id])).rows[0];
+    assert.equal(ev.event, "Enviado");
+    await db.close();
+  });
+
+  await t.test("Un envío cuyo resultado no se confirmó no se reenvía nunca", async () => {
+    const db = await setup();
+    await rules(db, "template_a='seg_a1'");
+    await inbound(db, "593990000023", "2026-10-20T15:00:00Z");
+    await tick(db, "2026-10-20T16:00:00Z");
+    await db.query("UPDATE crm_follow_up_queue SET status='processing', updated_at = now() - interval '20 minutes'");
+    await tick(db, "2026-10-23T15:00:00Z");
+    const q = await queue(db);
+    assert.deepEqual([q[0].status, q[0].reason], ["failed", "Resultado sin confirmar; no se reenvía"]);
+    const ev = (await db.query("SELECT event FROM crm_follow_up_events WHERE queue_id=(SELECT id FROM crm_follow_up_queue WHERE attempt=1) ORDER BY id DESC LIMIT 1")).rows[0];
+    assert.equal(ev.event, "Error");
+    await db.close();
+  });
+
+  await t.test("Otra cuenta no puede ver ni reclamar los seguimientos de la propietaria", async () => {
+    const db = await setup();
+    await rules(db, "template_a='seg_a1'");
+    await db.exec("ALTER TABLE crm_follow_up_rules DROP CONSTRAINT crm_follow_up_rules_dry_run_check");
+    await db.query("UPDATE crm_follow_up_rules SET dry_run=false");
+    await inbound(db, "593990000024", "2026-10-20T15:00:00Z");
+    await tick(db, "2026-10-20T16:00:00Z");
+    await tick(db, "2026-10-23T15:00:00Z");
+    const id = (await db.query("SELECT id FROM crm_follow_up_queue WHERE attempt=1")).rows[0].id;
+    await asOwner(db, other);
+    assert.equal((await db.query("SELECT count(*)::int n FROM public.crm_follow_up_pending_send()")).rows[0].n, 0);
+    assert.equal((await db.query("SELECT count(*)::int n FROM public.crm_follow_up_claim_send($1)", [id])).rows[0].n, 0);
+    await db.query("SELECT public.crm_follow_up_finish_send($1,'sent','wamid.robado','')", [id]);
+    const still = (await db.query("SELECT status,provider_message_id FROM crm_follow_up_queue WHERE id=$1", [id])).rows[0];
+    assert.deepEqual([still.status, still.provider_message_id], ["sending", ""]);
+    await db.close();
+  });
+});
