@@ -607,6 +607,33 @@ export type Database = {
           },
         ]
       }
+      crm_follow_up_clock_runs: {
+        Row: {
+          finished_at: string | null
+          id: number
+          owner_user_id: string
+          result: Json
+          started_at: string
+          status: string
+        }
+        Insert: {
+          finished_at?: string | null
+          id?: never
+          owner_user_id: string
+          result?: Json
+          started_at?: string
+          status: string
+        }
+        Update: {
+          finished_at?: string | null
+          id?: never
+          owner_user_id?: string
+          result?: Json
+          started_at?: string
+          status?: string
+        }
+        Relationships: []
+      }
       crm_follow_up_events: {
         Row: {
           created_at: string
@@ -3450,6 +3477,10 @@ export type Database = {
           r: Database["public"]["Tables"]["crm_follow_up_rules"]["Row"]
         }
         Returns: boolean
+      }
+      crm_follow_up_simulation_clock: {
+        Args: { p_owner: string }
+        Returns: Json
       }
       crm_follow_up_stop_reason: { Args: { p_queue: string }; Returns: string }
       crm_follow_up_tick: {

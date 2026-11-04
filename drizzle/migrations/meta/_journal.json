@@ -71,6 +71,13 @@
       "when": 1793797061975,
       "tag": "0009_crm_follow_up_real_send",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1793834687679,
+      "tag": "0010_crm_follow_up_simulation_clock",
+      "breakpoints": true
     }
   ]
 }
