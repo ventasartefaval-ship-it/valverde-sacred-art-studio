@@ -25,9 +25,9 @@
 - [x] Foto del medallón subida; Meta confirmó A1/A2/B1/B2 APPROVED el 4 de noviembre de 2026
 - [x] Emisor real preparado y probado: migración 0042 + src/lib/crm/follow-up-send.server.ts + 12 pruebas
 - [x] Aplicar 0042 en producción — aplicada con permiso de la propietaria
-- [ ] Vincular los nombres aprobados a los textos e imagen guardados y verificar el panel privado
-- [ ] Instalar y verificar reloj automático de simulación, sin publicar ni enviar mensajes
-- [ ] Envío automático real con app cerrada — bloqueado hasta revisión del emisor, callbacks y autorización final
+- [x] Vincular los nombres aprobados a los textos e imagen guardados y verificar el panel privado en computadora/celular
+- [x] Instalar reloj SQL automático cada hora; primera revisión registrada, dry_run=true y cero envíos; 40 pruebas pasan
+- [ ] Envío automático real con app cerrada — espera revisión separada y autorización final: imagen A1, revalidación al reclamar, emisor sin sesión y confirmaciones de entrega; no habilitado en esta etapa
 - [ ] Prueba controlada — espera número de destino y autorización expresa de la propietaria
 - [ ] Migración 0043 para apagar la simulación + autorización final de envío real
 - [x] Aprobación Meta de A1/A2/B1/B2 comprobada mediante consulta de solo lectura
