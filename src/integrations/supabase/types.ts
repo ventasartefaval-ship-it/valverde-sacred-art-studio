@@ -655,8 +655,10 @@ export type Database = {
           image_path: string
           opportunity_id: string
           owner_user_id: string
+          provider_message_id: string
           reason: string
           send_mode: string
+          sent_at: string | null
           status: string
           template_name: string
           tries: number
@@ -674,8 +676,10 @@ export type Database = {
           image_path?: string
           opportunity_id: string
           owner_user_id: string
+          provider_message_id?: string
           reason?: string
           send_mode?: string
+          sent_at?: string | null
           status?: string
           template_name?: string
           tries?: number
@@ -693,8 +697,10 @@ export type Database = {
           image_path?: string
           opportunity_id?: string
           owner_user_id?: string
+          provider_message_id?: string
           reason?: string
           send_mode?: string
+          sent_at?: string | null
           status?: string
           template_name?: string
           tries?: number
@@ -3407,6 +3413,27 @@ export type Database = {
         Returns: string
       }
       crm_follow_up_cancel: { Args: { p_id: string }; Returns: undefined }
+      crm_follow_up_claim_send: {
+        Args: { p_id: string }
+        Returns: {
+          attempt: number
+          follow_up_type: string
+          id: string
+          image_path: string
+          recipient: string
+          template_name: string
+        }[]
+      }
+      crm_follow_up_finish_send: {
+        Args: {
+          p_id: string
+          p_provider_id: string
+          p_reason: string
+          p_status: string
+        }
+        Returns: undefined
+      }
+      crm_follow_up_pending_send: { Args: never; Returns: string[] }
       crm_follow_up_pick: {
         Args: {
           p_attempt: number
