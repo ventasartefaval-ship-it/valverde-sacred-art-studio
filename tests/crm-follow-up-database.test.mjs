@@ -17,7 +17,23 @@ async function setup() {
       interest text NOT NULL DEFAULT '', stage text NOT NULL DEFAULT 'Nuevo contacto', notes text NOT NULL DEFAULT '',
       created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(owner_user_id, code));`);
   await db.query("INSERT INTO auth.users VALUES ($1),($2)", [owner, other]);
-  for (const f of ["0038_crm_sales", "0039_crm_whatsapp_inbox", "0040_crm_unknown_referral", "0041_crm_client_link_followups"])
+  // Stubs del almacenamiento privado que usan las políticas de las migraciones.
+  await db.exec(`CREATE SCHEMA storage;
+    CREATE FUNCTION storage.foldername(name text) RETURNS text[] LANGUAGE sql IMMUTABLE
+      AS $$ SELECT string_to_array(name, '/') $$;
+    CREATE TABLE storage.buckets(id text PRIMARY KEY, name text);
+    CREATE TABLE storage.objects(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      bucket_id text NOT NULL, name text NOT NULL, owner uuid);
+    ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+    GRANT USAGE ON SCHEMA storage TO authenticated, anon;
+    GRANT SELECT, INSERT, DELETE ON storage.objects TO authenticated;`);
+  for (const f of [
+    "0038_crm_sales",
+    "0039_crm_whatsapp_inbox",
+    "0040_crm_unknown_referral",
+    "0041_crm_client_link_followups",
+    "0042_crm_follow_up_real_send",
+  ])
     await db.exec(readFileSync(`docs/pending-migrations/${f}.sql`, "utf8"));
   return db;
 }
