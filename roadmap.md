@@ -22,10 +22,13 @@
 ## CRM: seguimiento automático (en curso)
 - [x] 0041 aplicada: 28 oportunidades vinculadas por teléfono, reglas y cola creadas, simulación obligatoria
 - [x] Panel Seguimientos: cola, etiquetas, pausas, conversaciones anteriores con filtro «una vez / varias veces»
-- [x] Foto del medallón subida; 4 plantillas enviadas a Meta (todas «En revisión»)
-- [x] Emisor real preparado y probado: migración 0042 (sin aplicar) + src/lib/crm/follow-up-send.server.ts + 12 pruebas
-- [ ] Aplicar 0042 en producción — espera permiso de la propietaria
-- [ ] Reloj automático (pg_cron + pg_net disponibles, sin instalar) — espera permiso de la propietaria
+- [x] Foto del medallón subida; Meta confirmó A1/A2/B1/B2 APPROVED el 4 de noviembre de 2026
+- [x] Emisor real preparado y probado: migración 0042 + src/lib/crm/follow-up-send.server.ts + 12 pruebas
+- [x] Aplicar 0042 en producción — aplicada con permiso de la propietaria
+- [x] Vincular los nombres aprobados a los textos e imagen guardados y verificar el panel privado en computadora/celular
+- [x] Instalar reloj SQL automático cada hora; primera revisión registrada, dry_run=true y cero envíos; 40 pruebas pasan
+- [ ] Envío automático real con app cerrada — espera revisión separada y autorización final: imagen A1, revalidación al reclamar, emisor sin sesión y confirmaciones de entrega; no habilitado en esta etapa
+- [ ] Prueba controlada — espera número de destino y autorización expresa de la propietaria
 - [ ] Migración 0043 para apagar la simulación + autorización final de envío real
-- [ ] Pendiente de Meta: aprobación de A1/A2/B1/B2
+- [x] Aprobación Meta de A1/A2/B1/B2 comprobada mediante consulta de solo lectura
 - [ ] Falla antigua sin tocar: tests/voice-commands.test.mjs (9) solo carga drizzle/migrations y no encuentra las tablas del CRM; tests/crm-whatsapp-send.test.mjs (1) espera «failed» donde el código devuelve «uncertain» a propósito

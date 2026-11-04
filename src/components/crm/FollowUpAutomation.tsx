@@ -19,6 +19,8 @@ import {
   followUpImageUrl,
   uploadFollowUpImage,
   loadFollowUps,
+  loadFollowUpClock,
+  type FollowUpClockRun,
   runNow,
   saveRules,
   setSelected,
@@ -78,6 +80,8 @@ export function FollowUpAutomation() {
   const [open, setOpen] = useState<string | null>(null);
   const [meta, setMeta] = useState<MetaTemplateState[] | null>(null);
   const [metaNote, setMetaNote] = useState("");
+  const [clock, setClock] = useState<FollowUpClockRun | null>(null);
+  const [clockError, setClockError] = useState("");
   const fetchTemplates = useServerFn(getFollowUpTemplates);
   const sendTemplate = useServerFn(submitFollowUpTemplate);
 
@@ -89,6 +93,12 @@ export function FollowUpAutomation() {
       setQueue(d.queue);
       setEvents(d.events);
       setSel(d.selected);
+      try {
+        setClock(await loadFollowUpClock());
+        setClockError("");
+      } catch (e) {
+        setClockError(e instanceof Error ? e.message : "No se pudo consultar el reloj automático.");
+      }
       setCounts(await inboundMessageCounts().catch(() => ({})));
       setState("ready");
     } catch (e) {
@@ -218,6 +228,11 @@ export function FollowUpAutomation() {
       )}
 
       <div className="rounded-md border border-border p-3 text-sm">
+        <p className="mb-2 text-muted-foreground">
+          {clockError || (clock
+            ? `Última revisión automática: ${when(clock.started_at)} · ${({ running: "En curso", ok: "Terminada en simulación", paused: "Pausado", blocked: "Bloqueado", error: "Error: requiere revisión" } as const)[clock.status]}`
+            : "Revisión automática: aún no se registra una ejecución.")}
+        </p>
         <p className="font-medium">Envío real: bloqueado hasta cumplir todo esto</p>
         <ul className="mt-1 space-y-0.5">
           <li>
