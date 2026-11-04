@@ -76,6 +76,17 @@ export const DEFAULT_RULES: FollowUpRules = {
 };
 export class FollowUpsNotActivated extends Error {}
 const db = supabase as any;
+export type FollowUpClockRun = {
+  started_at: string;
+  finished_at: string | null;
+  status: "running" | "ok" | "paused" | "blocked" | "error";
+};
+export async function loadFollowUpClock(): Promise<FollowUpClockRun | null> {
+  const { data, error } = await db.from("crm_follow_up_clock_runs")
+    .select("started_at,finished_at,status").order("started_at", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw new Error("No se pudo consultar la última revisión automática.");
+  return data as FollowUpClockRun | null;
+}
 const missing = (e: { code?: string } | null) =>
   ["42P01", "42883", "PGRST202", "PGRST205"].includes(e?.code ?? "");
 const notActivated = () =>

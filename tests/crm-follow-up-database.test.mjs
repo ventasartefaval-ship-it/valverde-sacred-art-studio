@@ -33,6 +33,7 @@ async function setup() {
     "0040_crm_unknown_referral",
     "0041_crm_client_link_followups",
     "0042_crm_follow_up_real_send",
+    "0042b_crm_follow_up_clock",
   ])
     await db.exec(readFileSync(`docs/pending-migrations/${f}.sql`, "utf8"));
   return db;
@@ -266,6 +267,39 @@ test("Seguimiento automático en simulación", { timeout: 90000 }, async (t) => 
 });
 
 const asOwner = async (db, id = owner) => db.exec(`SET test.owner_id = '${id}'`);
+
+test("Reloj automático: solo simulación y resultados privados", { timeout: 90000 }, async (t) => {
+  await t.test("Registra revisión pausada sin programar ni enviar", async () => {
+    const db = await setup();
+    await db.query("INSERT INTO crm_follow_up_rules(owner_user_id,enabled) VALUES ($1,false)", [owner]);
+    const r = await db.query("SELECT public.crm_follow_up_simulation_clock($1) AS r", [owner]);
+    assert.equal(r.rows[0].r.status, "paused");
+    assert.equal((await queue(db)).length, 0);
+    assert.equal((await db.query("SELECT status FROM crm_follow_up_clock_runs")).rows[0].status, "paused");
+    await db.close();
+  });
+  await t.test("Nunca procesa reglas de envío real, ni tras retirar el bloqueo en una base aislada", async () => {
+    const db = await setup();
+    await rules(db);
+    await db.exec("ALTER TABLE crm_follow_up_rules DROP CONSTRAINT crm_follow_up_rules_dry_run_check");
+    await db.query("UPDATE crm_follow_up_rules SET dry_run=false");
+    const r = await db.query("SELECT public.crm_follow_up_simulation_clock($1) AS r", [owner]);
+    assert.equal(r.rows[0].r.reason, "simulation_required");
+    assert.equal((await queue(db)).length, 0);
+    assert.equal((await db.query("SELECT status FROM crm_follow_up_clock_runs")).rows[0].status, "blocked");
+    await db.close();
+  });
+  await t.test("Otra cuenta no ve resultados ni ejecuta el reloj", async () => {
+    const db = await setup();
+    await rules(db);
+    await db.query("SELECT public.crm_follow_up_simulation_clock($1)", [owner]);
+    await asOwner(db, other);
+    await db.exec("SET ROLE authenticated");
+    assert.equal((await db.query("SELECT count(*)::int n FROM crm_follow_up_clock_runs")).rows[0].n, 0);
+    await assert.rejects(db.query("SELECT public.crm_follow_up_simulation_clock($1)", [owner]), /permission denied/);
+    await db.close();
+  });
+});
 
 test("Emisor real de plantillas aprobadas (0042)", { timeout: 120000 }, async (t) => {
   await t.test("Con la simulación obligatoria nada pasa a la cola de envío real", async () => {
