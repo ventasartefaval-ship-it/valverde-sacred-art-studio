@@ -32,3 +32,6 @@
 - [ ] Migración 0043 para apagar la simulación + autorización final de envío real
 - [x] Aprobación Meta de A1/A2/B1/B2 comprobada mediante consulta de solo lectura
 - [ ] Falla antigua sin tocar: tests/voice-commands.test.mjs (9) solo carga drizzle/migrations y no encuentra las tablas del CRM; tests/crm-whatsapp-send.test.mjs (1) espera «failed» donde el código devuelve «uncertain» a propósito
+
+## Entrega en celular
+- [x] Publicar la versión actual y entregar el enlace para abrirlo desde el celular
