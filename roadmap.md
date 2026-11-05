@@ -28,7 +28,7 @@
 - [x] Vincular los nombres aprobados a los textos e imagen guardados y verificar el panel privado en computadora/celular
 - [x] Instalar reloj SQL automático cada hora; primera revisión registrada, dry_run=true y cero envíos; 40 pruebas pasan
 - [ ] Envío automático real con app cerrada — espera revisión separada y autorización final: imagen A1, revalidación al reclamar, emisor sin sesión y confirmaciones de entrega; no habilitado en esta etapa
-- [ ] Prueba controlada — espera número de destino y autorización expresa de la propietaria
+- [ ] Prueba controlada — la propietaria dará mañana su número personal; enviar solo a ese número, no a los 23 programados
 - [ ] Migración 0043 para apagar la simulación + autorización final de envío real
 - [x] Aprobación Meta de A1/A2/B1/B2 comprobada mediante consulta de solo lectura
 - [ ] Falla antigua sin tocar: tests/voice-commands.test.mjs (9) solo carga drizzle/migrations y no encuentra las tablas del CRM; tests/crm-whatsapp-send.test.mjs (1) espera «failed» donde el código devuelve «uncertain» a propósito
