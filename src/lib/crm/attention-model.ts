@@ -18,7 +18,7 @@ export const initialAttentionState = (): AttentionState => ({
 const folded = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 export const ATTENTION_POLICY_VERSION = "medallion-2026-11-01-15nov";
 const facts =
-  "El medallón de la Sagrada Familia en tono beige tiene un valor de $285 y mide 60 cm de diámetro. Está elaborado en resina y fibra de vidrio, materiales que lo hacen resistente. La entrega aproximada es para el 15 de noviembre. Para ordenar la obra, solicitamos un anticipo del 50 %: $142,50.";
+  "El medallón de la Sagrada Familia en tono beige tiene un valor de $285 y mide 60 cm de diámetro. Está elaborado en resina y fibra de vidrio, materiales que lo hacen resistente y duradero.";
 
 /** The caller must first verify the official number, approved ad and stored session.
  * A handoff acknowledgement can only be sent after durable CRM storage succeeds.
@@ -34,8 +34,7 @@ export function planAttention(input: {
 }): AttentionPlan {
   const state = { ...input.state };
   const stay = (replyDraft: string | null): AttentionPlan => ({ state, replyDraft, handoff: null });
-  if (!input.enabled || !input.eligibleConversation || state.mode !== "automatic")
-    return stay(null);
+  if (!input.enabled || !input.eligibleConversation || state.mode !== "automatic") return stay(null);
   const original = input.text.trim();
   if (!original || original.length > 4000) return stay(null);
   const t = folded(original);
@@ -56,18 +55,13 @@ export function planAttention(input: {
       replyDraft: "De acuerdo, detendremos las respuestas automáticas de esta conversación.",
       handoff: null,
     };
-  if (
-    /\b(persona|humano|duen[oa]|propietari[oa]|fabricio|asesor|reclamo|reembolso|devolucion|defecto|queja)\b/.test(
-      t,
-    )
-  )
+  if (/\b(persona|humano|duen[oa]|propietari[oa]|fabricio|asesor|reclamo|reembolso|devolucion|defecto|queja)\b/.test(t))
     return pass("Atención personal solicitada");
 
   // Negated product requests remain ambiguous: a person resolves them without a false sale.
-  const anotherPiece =
-    /\b(crucifijo|cruz|retrato|paisaje|virgen|escultura|mural|retablo|busto|cuadro|relieve)\b/.exec(
-      t,
-    );
+  const anotherPiece = /\b(crucifijo|cruz|retrato|paisaje|virgen|escultura|mural|retablo|busto|cuadro|relieve)\b/.exec(
+    t,
+  );
   if (
     anotherPiece &&
     /\b(no|sin)\b.{0,25}\b(crucifijo|cruz|retrato|paisaje|virgen|escultura|mural|retablo|busto|cuadro|relieve)\b/.test(
@@ -78,9 +72,7 @@ export function planAttention(input: {
   if (anotherPiece) return pass("Otra pieza solicitada", anotherPiece[1]);
   if (state.awaitingPiece) return pass("Tipo de pieza indicado", original);
   if (
-    /\b(otra[s]? (cosa[s]?|pieza[s]?|obra[s]?|opcion(?:es)?)|hacen (mas|algo)|que (mas|otras) (hacen|tienen))\b/.test(
-      t,
-    )
+    /\b(otra[s]? (cosa[s]?|pieza[s]?|obra[s]?|opcion(?:es)?)|hacen (mas|algo)|que (mas|otras) (hacen|tienen))\b/.test(t)
   ) {
     state.awaitingPiece = true;
     return stay("¿Qué tipo de pieza buscas?");
@@ -105,9 +97,7 @@ export function planAttention(input: {
       t,
     )
   ) {
-    const today =
-      input.today ??
-      new Intl.DateTimeFormat("en-CA", { timeZone: "America/Guayaquil" }).format(new Date());
+    const today = input.today ?? new Intl.DateTimeFormat("en-CA", { timeZone: "America/Guayaquil" }).format(new Date());
     if (today > "2026-11-15") return pass("Fecha de entrega por confirmar");
     // Ya explicado: responde solo lo que se pregunta, sin repetir el párrafo completo.
     if (state.medallionExplained) {
