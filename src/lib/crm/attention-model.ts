@@ -107,6 +107,9 @@ export function planAttention(input: {
         [/\b(material|resina|fibra|rompe)\b/, "Está elaborado en resina y fibra de vidrio, materiales resistentes."],
         [/\b(entrega(?:n|s|mos|r)?|plazo|dias)\b/, "La entrega aproximada es para el 15 de noviembre."],
         [/\b(anticipo|abono)\b/, "Para ordenar la obra solicitamos un anticipo del 50 %: $142,50."],
+        [/\b(exterior|interior|afuera|intemperie|sol|lluvia)\b/, "Es apto tanto para exterior como para interior."],
+        [/\b(pesa|peso|pesado|libras|kilos?)\b/, "Pesa 6 libras."],
+        [/\b(colgar|cuelga|colgarlo|pared|instala(?:r|cion)?)\b/, "Es para colgar."],
       ] as const;
       const answer = parts.filter(([re]) => re.test(t)).map(([, text]) => text);
       if (answer.length) return stay(answer.join(" "));
