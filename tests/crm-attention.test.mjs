@@ -117,3 +117,9 @@ test("un segundo mensaje sobre el medallón no repite el párrafo de precio", ()
   const second = run("Me interesa el medallón de la Sagrada Familia", first.state, { today: "2026-11-06" });
   assert.doesNotMatch(second.replyDraft, /\$285/);
 });
+
+test("Responde exterior, peso y colgar con los datos de la dueña", () => {
+  assert.equal(run("¿Es para exterior?").replyDraft, "Es apto tanto para exterior como para interior.");
+  assert.equal(run("¿Cuánto pesa?").replyDraft, "Pesa 6 libras.");
+  assert.equal(run("¿Es para colgar?").replyDraft, "Es para colgar.");
+});

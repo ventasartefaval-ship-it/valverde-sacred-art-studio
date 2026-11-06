@@ -92,6 +92,18 @@ export function planAttention(input: {
     )
   )
     return pass("Intención de compra o abono; requiere confirmación humana");
+  // Preguntas frecuentes aprobadas por la dueña (6 nov 2026): uso, peso y montaje.
+  const faq = (
+    [
+      [/\b(exterior|interior|afuera|intemperie|sol|lluvia)\b/, "Es apto tanto para exterior como para interior."],
+      [/\b(pesa|peso|pesado|libras|kilos?)\b/, "Pesa 6 libras."],
+      [/\b(colgar|cuelga|colgarlo|pared|instala(?:r|cion)?)\b/, "Es para colgar."],
+    ] as const
+  )
+    .filter(([re]) => re.test(t))
+    .map(([, text]) => text);
+  if (faq.length && !/\b(precio|cuesta|cuanto vale|valor|medid[ae]s?|tamano|diametro|entrega|plazo|anticipo|abono)\b/.test(t))
+    return stay(faq.join(" "));
   if (
     /\b(medallon|sagrada familia|precio|cuesta|cuanto|valor|medid[ae]s?|tamano|diametro|material|resina|fibra|rompe|entrega(?:n|s|mos|r)?|plazo|dias|anticipo|abono)\b/.test(
       t,
