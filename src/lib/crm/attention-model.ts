@@ -110,6 +110,8 @@ export function planAttention(input: {
       ] as const;
       const answer = parts.filter(([re]) => re.test(t)).map(([, text]) => text);
       if (answer.length) return stay(answer.join(" "));
+      // Ya se explicó y no preguntó nada nuevo: nunca repetir el párrafo completo.
+      return stay("¿Qué más te gustaría saber del medallón? Con gusto te ayudo.");
     }
     state.medallionExplained = true;
     return stay(facts + (state.city ? "" : " ¿De qué ciudad nos escribes?"));
