@@ -111,10 +111,9 @@ test("La fecha aprobada es aproximada para el 15 de noviembre y no se promete de
   assert.equal(late.state.mode, "human");
 });
 
-test("un segundo mensaje sobre el medallón no repite el párrafo de precio", async () => {
-  const { planAttention, initialAttentionState } = await import("../src/lib/crm/attention-model.ts");
-  const first = planAttention({ state: initialAttentionState(), text: "Info del medallón", enabled: true, eligibleConversation: true, today: "2026-11-06" });
+test("un segundo mensaje sobre el medallón no repite el párrafo de precio", () => {
+  const first = run("Info del medallón", initialAttentionState(), { today: "2026-11-06" });
   assert.match(first.replyDraft, /\$285/);
-  const second = planAttention({ state: first.state, text: "Me interesa el medallón de la Sagrada Familia", enabled: true, eligibleConversation: true, today: "2026-11-06" });
+  const second = run("Me interesa el medallón de la Sagrada Familia", first.state, { today: "2026-11-06" });
   assert.doesNotMatch(second.replyDraft, /\$285/);
 });
