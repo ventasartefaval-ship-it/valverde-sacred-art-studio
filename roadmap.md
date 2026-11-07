@@ -1,5 +1,10 @@
 # Roadmap
 
+## CRM: atribución de anuncios (borrador)
+- [ ] Capturar referral firmado y conservar primera atribución sin cambiar respuestas ni seguimientos
+- [ ] Mapeo privado administrable de IDs conocidos y origen visible en conversación/oportunidad
+- [ ] Probar deduplicación, sin referral, asociación y RLS en base aislada; documentar revisión sin migrar/publicar/enviar
+
 - [x] Incorporar el parche de notas, adjuntos privados y papelera preservando el trabajo actual
 - [ ] Aplicar 0033/0034: bloqueado por historial antiguo que intenta recrear valverde_knowledge; resolver sin modificar módulos ajenos
 - [x] Ejecutar 29 pruebas aisladas y comprobar la interfaz en escritorio y celular sin escribir datos reales
