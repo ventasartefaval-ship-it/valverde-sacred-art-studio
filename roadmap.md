@@ -40,3 +40,5 @@
 
 ## Entrega en celular
 - [x] Publicar la versión actual y entregar el enlace para abrirlo desde el celular
+
+- [ ] Reconocer el anuncio nuevo del medallón en WhatsApp (respuestas automáticas y CRM). Pendiente: la usuaria envía los números de los dos anuncios.
