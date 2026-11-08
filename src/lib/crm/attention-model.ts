@@ -111,14 +111,14 @@ export function planAttention(input: {
       t,
     )
   ) {
-    const asksDelivery = /\b(entrega(?:n|s|mos|r)?|plazo|dias|demora|listo|lista)\b/.test(t);
+    const asksDelivery = /\b(entrega(?:n|s|mos|r)?|plazo|dias|demora)\b/.test(t);
     // Ya explicado: responde solo lo que se pregunta, sin repetir el párrafo completo.
     if (state.medallionExplained) {
       const parts = [
         [/\b(precio|cuesta|cuanto|valor)\b/, "El medallón tiene un valor de $285."],
         [/\b(medid[ae]s?|tamano|diametro)\b/, "Mide 60 cm de diámetro."],
         [/\b(material|resina|fibra|rompe)\b/, "Está elaborado en resina y fibra de vidrio, materiales resistentes."],
-        [/\b(entrega(?:n|s|mos|r)?|plazo|dias|demora|listo|lista)\b/, DELIVERY],
+        [/\b(entrega(?:n|s|mos|r)?|plazo|dias|demora)\b/, DELIVERY],
         [/\b(anticipo|abono)\b/, "Para ordenar la obra solicitamos un anticipo del 50 %: $142,50."],
         [/\b(exterior|interior|afuera|intemperie|sol|lluvia)\b/, "Es apto tanto para exterior como para interior."],
         [/\b(pesa|peso|pesado|libras|kilos?)\b/, "Pesa 6 libras."],
