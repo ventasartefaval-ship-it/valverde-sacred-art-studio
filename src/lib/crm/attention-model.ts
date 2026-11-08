@@ -19,6 +19,8 @@ const folded = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerC
 export const ATTENTION_POLICY_VERSION = "medallion-2026-11-01-15nov";
 const facts =
   "El medallón de la Sagrada Familia en tono beige tiene un valor de $285 y mide 60 cm de diámetro. Está elaborado en resina y fibra de vidrio, materiales que lo hacen resistente y duradero.";
+/** Plazo aprobado por la dueña (7 nov 2026): 10 días desde que se confirma el pedido, sin fecha fija. */
+export const DELIVERY = "El medallón está listo en 10 días a partir de la confirmación de tu pedido.";
 
 /** The caller must first verify the official number, approved ad and stored session.
  * A handoff acknowledgement can only be sent after durable CRM storage succeeds.
@@ -109,15 +111,14 @@ export function planAttention(input: {
       t,
     )
   ) {
-    const today = input.today ?? new Intl.DateTimeFormat("en-CA", { timeZone: "America/Guayaquil" }).format(new Date());
-    if (today > "2026-11-15") return pass("Fecha de entrega por confirmar");
+    const asksDelivery = /\b(entrega(?:n|s|mos|r)?|plazo|dias|demora|listo|lista)\b/.test(t);
     // Ya explicado: responde solo lo que se pregunta, sin repetir el párrafo completo.
     if (state.medallionExplained) {
       const parts = [
         [/\b(precio|cuesta|cuanto|valor)\b/, "El medallón tiene un valor de $285."],
         [/\b(medid[ae]s?|tamano|diametro)\b/, "Mide 60 cm de diámetro."],
         [/\b(material|resina|fibra|rompe)\b/, "Está elaborado en resina y fibra de vidrio, materiales resistentes."],
-        [/\b(entrega(?:n|s|mos|r)?|plazo|dias)\b/, "La entrega aproximada es para el 15 de noviembre."],
+        [/\b(entrega(?:n|s|mos|r)?|plazo|dias|demora|listo|lista)\b/, DELIVERY],
         [/\b(anticipo|abono)\b/, "Para ordenar la obra solicitamos un anticipo del 50 %: $142,50."],
         [/\b(exterior|interior|afuera|intemperie|sol|lluvia)\b/, "Es apto tanto para exterior como para interior."],
         [/\b(pesa|peso|pesado|libras|kilos?)\b/, "Pesa 6 libras."],
@@ -129,7 +130,7 @@ export function planAttention(input: {
       return stay("¿Qué más te gustaría saber del medallón? Con gusto te ayudo.");
     }
     state.medallionExplained = true;
-    return stay(facts + (state.city ? "" : " ¿De qué ciudad nos escribes?"));
+    return stay(facts + (asksDelivery ? ` ${DELIVERY}` : "") + (state.city ? "" : " ¿De qué ciudad nos escribes?"));
   }
   if (state.medallionExplained && !state.city) {
     const declared =

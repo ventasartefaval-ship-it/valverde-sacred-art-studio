@@ -6,9 +6,9 @@ Implementación del 1 de noviembre de 2026. Estado: código y pruebas locales ap
 
 El anuncio de Sagrada Familia se muestra en Instagram y dirige al WhatsApp Business del taller. La primera versión automatiza únicamente las conversaciones atribuidas por Meta al anuncio aprobado; conserva la conversación al continuar sin referencia publicitaria. Otros remitentes no reciben respuestas automáticas de esta versión.
 
-Guion aprobado: «El medallón de la Sagrada Familia en tono beige tiene un valor de $285 y mide 60 cm de diámetro. Está elaborado en resina y fibra de vidrio, materiales que lo hacen resistente. La entrega aproximada es para el 15 de noviembre. Para ordenar la obra, solicitamos un anticipo del 50 %: $142,50».
+Guion aprobado: «El medallón de la Sagrada Familia en tono beige tiene un valor de $285 y mide 60 cm de diámetro. Está elaborado en resina y fibra de vidrio, materiales que lo hacen resistente. Para ordenar la obra, solicitamos un anticipo del 50 %: $142,50».
 
-La fecha corresponde a noviembre de 2026. Después del 15 de noviembre el agente pasa la consulta a atención personal para confirmar la entrega. No promete material irrompible, disponibilidad, envío ni precios no aprobados. Pintura y peticiones especiales requieren atención personal.
+Plazo de entrega (cambio del 7 nov 2026): «El medallón está listo en 10 días a partir de la confirmación de tu pedido». No se usa fecha fija. No promete material irrompible, disponibilidad, envío ni precios no aprobados. Pintura y peticiones especiales requieren atención personal.
 
 Si el cliente ya nombra otra pieza, el agente responde «Claro, con gusto realizamos obras sobre pedido. Te paso con la persona del taller para que revise contigo los detalles». Conserva el contacto, la conversación y el anuncio original; crea una oportunidad separada sin arrastrar el precio del medallón y deja de contestar. Si solo pregunta si se hacen otras obras, pregunta una vez «¿Qué tipo de pieza buscas?» y deriva al responder. No pregunta de nuevo por una pieza ya nombrada.
 

@@ -102,5 +102,5 @@ test("Tras explicar el medallón, una pregunta de precio no repite el párrafo y
   const again = att.planAttention({ ...base, state: { ...first.state, city: "Quito" }, text: "¿Y cuál es el precio?" });
   assert.equal(again.replyDraft, "El medallón tiene un valor de $285.");
   const delivery = att.planAttention({ ...base, state: { ...first.state, city: "Quito" }, text: "¿Cuándo es la entrega?" });
-  assert.equal(delivery.replyDraft, "La entrega aproximada es para el 15 de noviembre.");
+  assert.equal(delivery.replyDraft, "El medallón está listo en 10 días a partir de la confirmación de tu pedido.");
 });
