@@ -101,14 +101,13 @@ test("Rechazar una compra no crea una derivación de comprador interesado", () =
   assert.ok(run("No quiero comprar el medallón, quiero un paisaje").handoff);
 });
 
-test("La fecha aprobada es aproximada para el 15 de noviembre y no se promete después de esa fecha", () => {
-  const p = run("¿Cuándo entregan?", undefined, { today: "2026-11-01" });
-  assert.match(p.replyDraft, /aproximada.*15 de noviembre/);
-  assert.match(p.replyDraft, /Para ordenar la obra, solicitamos un anticipo del 50 %/);
-  assert.doesNotMatch(p.replyDraft, /15 días/);
-  const late = run("¿Cuándo entregan?", undefined, { today: "2026-11-16" });
-  assert.equal(late.replyDraft.includes("15 de noviembre"), false);
-  assert.equal(late.state.mode, "human");
+test("La entrega se promete en 10 días desde la confirmación, sin fecha fija y también después del 15 de noviembre", () => {
+  for (const today of ["2026-11-01", "2026-11-20", "2027-02-10"]) {
+    const p = run("¿Cuándo entregan?", undefined, { today });
+    assert.match(p.replyDraft, /listo en 10 días a partir de la confirmación de tu pedido/);
+    assert.doesNotMatch(p.replyDraft, /15 de noviembre/);
+    assert.equal(p.state.mode, "automatic");
+  }
 });
 
 test("un segundo mensaje sobre el medallón no repite el párrafo de precio", () => {
