@@ -173,7 +173,7 @@ export function planAttention(input: {
     // Ya explicado: responde solo lo que se pregunta, sin repetir el párrafo completo.
     if (state.medallionExplained) {
       const parts = [
-        [/\b(precio|cuesta|cuanto|valor)\b/, "El relieve tiene un valor de $245."],
+        [/\b(precio|cuesta|cuanto vale|valor)\b/, "El relieve tiene un valor de $245."],
         [/\b(medid[ae]s?|tamano|diametro)\b/, SIZE_ANSWER],
         [/\b(material|resina|fibra|rompe)\b/, "Está elaborado en fibra de vidrio, un material resistente."],
         [/\b(entrega(?:n|s|mos|r)?|plazo|dias|demora)\b/, DELIVERY],
