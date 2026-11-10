@@ -139,8 +139,16 @@ test("un segundo mensaje sobre el medallón no repite el párrafo de precio", ()
 
 test("Responde exterior, peso y colgar con los datos de la dueña", () => {
   assert.equal(run("¿Es para exterior?").replyDraft, "Es apto tanto para exterior como para interior.");
-  assert.equal(run("¿Cuánto pesa?").replyDraft, "Pesa 6 libras.");
+  assert.equal(run("¿Cuánto pesa?").replyDraft, "Pesa 6 libras y mide 60 cm de diámetro.");
   assert.equal(run("¿Es para colgar?").replyDraft, "Es para colgar.");
+});
+test("Al preguntar el peso también se da la medida, sin repetirla dos veces", () => {
+  assert.equal(run("¿Cuánto pesa?").replyDraft, "Pesa 6 libras y mide 60 cm de diámetro.");
+  const explained = { ...initialAttentionState(), medallionExplained: true };
+  assert.equal(run("¿Qué medida tiene?", explained).replyDraft, "Mide 60 cm de diámetro.");
+  const both = run("¿Cuánto pesa y qué medida tiene?", explained);
+  assert.equal(both.replyDraft, "Pesa 6 libras y mide 60 cm de diámetro.");
+  assert.equal(both.replyDraft.match(/60 cm/g).length, 1);
 });
 test("La información del relieve cierra ofreciendo los datos de transferencia y la factura", () => {
   const first = run("Hola");
