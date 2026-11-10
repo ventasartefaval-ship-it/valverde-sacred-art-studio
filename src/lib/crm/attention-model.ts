@@ -29,6 +29,12 @@ export const INTRO_QUESTION = "¿Te gustaría que te dé más información sobre
 export const DELIVERY = "El relieve está listo en 10 días a partir de la confirmación de tu pedido.";
 /** Anticipo aprobado por la dueña (10 nov 2026): 40 % de $245. */
 export const DEPOSIT = "Para separarlo solicitamos un anticipo del 40 %: $98.";
+/** Medida y peso aprobados por la dueña (10 nov 2026): al preguntar el peso se da también la medida. */
+export const SIZE_ANSWER = "Mide 60 cm de diámetro.";
+export const WEIGHT_ANSWER = "Pesa 6 libras y mide 60 cm de diámetro.";
+/** Evita repetir la medida cuando la respuesta del peso ya la trae incluida. */
+const uniqueAnswers = (texts: string[]) =>
+  texts.filter((text) => !(text === SIZE_ANSWER && texts.includes(WEIGHT_ANSWER)));
 /** Sin resina (10 nov 2026): solo fibra de vidrio. */
 export const DETAILS = `Mide 60 cm de diámetro y está elaborado en fibra de vidrio. Es apto para interior y exterior, es para colgar y pesa 6 libras. ${DELIVERY} ${DEPOSIT}`;
 /** Cierre de venta aprobado por la dueña (10 nov 2026): ofrece sus datos de transferencia. */
@@ -150,14 +156,14 @@ export function planAttention(input: {
   const faq = (
     [
       [/\b(exterior|interior|afuera|intemperie|sol|lluvia)\b/, "Es apto tanto para exterior como para interior."],
-      [/\b(pesa|peso|pesado|libras|kilos?)\b/, "Pesa 6 libras."],
+      [/\b(pesa|peso|pesado|libras|kilos?)\b/, WEIGHT_ANSWER],
       [/\b(colgar|cuelga|colgarlo|pared|instala(?:r|cion)?)\b/, "Es para colgar."],
     ] as const
   )
     .filter(([re]) => re.test(t))
     .map(([, text]) => text);
   if (faq.length && !/\b(precio|cuesta|cuanto vale|valor|medid[ae]s?|tamano|diametro|entrega|plazo|anticipo|abono)\b/.test(t))
-    return stay(faq.join(" "));
+    return stay(uniqueAnswers(faq).join(" "));
   if (
     /\b(medallon|relieve|sagrada familia|precio|cuesta|cuanto|valor|info|informacion|medid[ae]s?|tamano|diametro|material|resina|fibra|rompe|entrega(?:n|s|mos|r)?|plazo|dias|anticipo|abono)\b/.test(
       t,
@@ -168,15 +174,15 @@ export function planAttention(input: {
     if (state.medallionExplained) {
       const parts = [
         [/\b(precio|cuesta|cuanto|valor)\b/, "El relieve tiene un valor de $245."],
-        [/\b(medid[ae]s?|tamano|diametro)\b/, "Mide 60 cm de diámetro."],
+        [/\b(medid[ae]s?|tamano|diametro)\b/, SIZE_ANSWER],
         [/\b(material|resina|fibra|rompe)\b/, "Está elaborado en fibra de vidrio, un material resistente."],
         [/\b(entrega(?:n|s|mos|r)?|plazo|dias|demora)\b/, DELIVERY],
         [/\b(anticipo|abono)\b/, DEPOSIT],
         [/\b(exterior|interior|afuera|intemperie|sol|lluvia)\b/, "Es apto tanto para exterior como para interior."],
-        [/\b(pesa|peso|pesado|libras|kilos?)\b/, "Pesa 6 libras."],
+        [/\b(pesa|peso|pesado|libras|kilos?)\b/, WEIGHT_ANSWER],
         [/\b(colgar|cuelga|colgarlo|pared|instala(?:r|cion)?)\b/, "Es para colgar."],
       ] as const;
-      const answer = parts.filter(([re]) => re.test(t)).map(([, text]) => text);
+      const answer = uniqueAnswers(parts.filter(([re]) => re.test(t)).map(([, text]) => text));
       if (answer.length) return stay(answer.join(" "));
       // Ya se explicó y no preguntó nada nuevo: nunca repetir el párrafo completo.
       return stay("¿Qué más te gustaría saber del relieve? Con gusto te ayudo.");
