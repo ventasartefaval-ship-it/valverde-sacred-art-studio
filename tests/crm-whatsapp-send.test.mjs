@@ -28,7 +28,7 @@ function load(name) {
   return module.exports;
 }
 const { dispatchWhatsAppReply } = load("whatsapp-send.server");
-const { ATTENTION_POLICY_VERSION } = load("attention-model");
+const { ATTENTION_POLICY_VERSION, INTRO, INTRO_QUESTION } = load("attention-model");
 const now = Date.parse("2026-11-01T18:00:00Z");
 const env = {
   WHATSAPP_SEND_ENABLED: "true",
