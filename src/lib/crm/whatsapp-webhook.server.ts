@@ -2,6 +2,8 @@ import {
   initialAttentionState,
   planAttention,
   ATTENTION_POLICY_VERSION,
+  INTRO_QUESTION,
+  PAYMENT_QUESTION,
   type AttentionPlan,
   type AttentionState,
 } from "./attention-model";
@@ -11,7 +13,13 @@ import {
   type WhatsAppInbound,
 } from "./whatsapp-inbound";
 export const WHATSAPP_WEBHOOK = "/api/crm/whatsapp/webhook";
-export type InboundSnapshot = { version: number; state: AttentionState; latestAt: string } | null;
+export type InboundSnapshot = {
+  version: number;
+  state: AttentionState;
+  latestAt: string;
+  /** Último mensaje que el asistente dejó efectivamente enviado: determina qué se ofreció. */
+  lastReply?: string | null;
+} | null;
 export interface WhatsAppInboxStore {
   snapshot(customerId: string): Promise<InboundSnapshot>;
   save(
@@ -144,6 +152,11 @@ export function createWhatsAppWebhook(deps: {
         )
           continue;
         const state = prior?.state ?? initialAttentionState();
+        // Qué se ofreció se deduce de lo que realmente se envió, no de un estado guardado.
+        if (prior?.lastReply) {
+          state.infoOffered = prior.lastReply.includes(INTRO_QUESTION);
+          state.paymentOffered = prior.lastReply.includes(PAYMENT_QUESTION);
+        }
         const stale = !!prior && event.occurredAt < prior.latestAt;
         const plan = stale
           ? { state, replyDraft: null, handoff: null }

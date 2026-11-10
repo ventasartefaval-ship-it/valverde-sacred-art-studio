@@ -142,3 +142,35 @@ test("Responde exterior, peso y colgar con los datos de la dueña", () => {
   assert.equal(run("¿Cuánto pesa?").replyDraft, "Pesa 6 libras.");
   assert.equal(run("¿Es para colgar?").replyDraft, "Es para colgar.");
 });
+test("La información del relieve cierra ofreciendo los datos de transferencia y la factura", () => {
+  const first = run("Hola");
+  const p = run("Sí", first.state);
+  assert.match(p.replyDraft, /60 cm/);
+  assert.match(p.replyDraft, /10 días/);
+  assert.match(p.replyDraft, /anticipo del 40 %: \$98\./);
+  assert.match(p.replyDraft, /¿Deseas que te envíe mis datos para la transferencia y me pasas tus datos para la factura\?$/);
+  assert.equal(p.state.paymentOffered, true);
+  assert.equal(p.state.infoOffered, false);
+});
+test("Aceptar los datos de transferencia pasa a una persona sin inventar cuentas ni cifras", () => {
+  const first = run("Hola");
+  const info = run("Sí", first.state);
+  const p = run("Sí", info.state);
+  assert.equal(p.state.mode, "human");
+  assert.match(p.replyDraft, /Te paso con la persona del taller para coordinar la transferencia y la factura\./);
+  assert.equal(p.handoff.reason, "Datos de transferencia y factura solicitados");
+  assert.doesNotMatch(p.replyDraft, /\d{6,}|cuenta|clabe|BCI|Pichincha/i);
+});
+test("Rechazar los datos de transferencia no insiste ni vuelve a ofrecerlos", () => {
+  const first = run("Hola");
+  const info = run("Sí", first.state);
+  const p = run("No, gracias", info.state);
+  assert.equal(p.replyDraft, null);
+  assert.equal(p.state.mode, "automatic");
+});
+test("Quien solo pregunta por la entrega recibe esa frase, sin repetir el párrafo ni volver a ofrecer el cierre", () => {
+  const first = run("¿Cuánto cuesta?");
+  const p = run("¿Cuándo lo entregan?", { ...first.state, infoOffered: false });
+  assert.equal(p.replyDraft, "El relieve está listo en 10 días a partir de la confirmación de tu pedido.");
+  assert.equal(p.state.paymentOffered, undefined);
+});

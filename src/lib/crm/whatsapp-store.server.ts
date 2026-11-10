@@ -67,7 +67,7 @@ export function createWhatsAppStore(
       if (!/^\d{8,15}$/.test(customerId)) throw new Error("Invalid customer");
       const params = new URLSearchParams({
         select:
-          "version,mode,awaiting_piece,medallion_explained,latest_at,opportunity:crm_opportunities(city)",
+          "id,version,mode,awaiting_piece,medallion_explained,latest_at,opportunity:crm_opportunities(city)",
         owner_user_id: "eq." + owner,
         phone_number_id: "eq." + phone,
         customer_id: "eq." + customerId,
@@ -85,6 +85,22 @@ export function createWhatsAppStore(
         !Number.isFinite(Date.parse(row.latest_at))
       )
         throw new Error("Invalid snapshot");
+      // Lo que el asistente dejó efectivamente enviado determina qué se ofreció en la conversación.
+      let lastReply: string | null = null;
+      try {
+        const sent = new URLSearchParams({
+          select: "body",
+          conversation_id: "eq." + row.id,
+          owner_user_id: "eq." + owner,
+          status: "in.(accepted,sending,uncertain)",
+          order: "created_at.desc",
+          limit: "1",
+        });
+        const replies = await call("crm_whatsapp_outbox?" + sent);
+        if (Array.isArray(replies) && typeof replies[0]?.body === "string") lastReply = replies[0].body;
+      } catch {
+        /* Sin este dato no se ofrece nada nuevo: una persona del taller continúa. */
+      }
       return {
         version: row.version,
         state: {
@@ -94,6 +110,7 @@ export function createWhatsAppStore(
           city: typeof row.opportunity?.city === "string" ? row.opportunity.city : "",
         },
         latestAt: row.latest_at,
+        lastReply,
       };
     },
     async save(event, prior, plan) {

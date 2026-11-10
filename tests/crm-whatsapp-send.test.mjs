@@ -28,7 +28,7 @@ function load(name) {
   return module.exports;
 }
 const { dispatchWhatsAppReply } = load("whatsapp-send.server");
-const { ATTENTION_POLICY_VERSION } = load("attention-model");
+const { ATTENTION_POLICY_VERSION, INTRO, INTRO_QUESTION } = load("attention-model");
 const now = Date.parse("2026-11-01T18:00:00Z");
 const env = {
   WHATSAPP_SEND_ENABLED: "true",
@@ -176,4 +176,54 @@ test("Los rechazos solo registran códigos numéricos sin mensajes ni claves del
     JSON.stringify(diagnostic),
     /private-provider-message|private-token|recipient|Authorization/,
   );
+});
+const PHOTO_ORIGIN = "https://valverde.test";
+const PHOTO_URL =
+  PHOTO_ORIGIN + "/__l5e/assets-v1/7e4861f8-cb80-4691-95d7-91269f21c9a9/fabricio-valverde.jpg";
+const introBody = `${INTRO} ${INTRO_QUESTION}`;
+test("La presentación de Fabricio sale con su foto y el mismo texto como descripción", async () => {
+  const h = setup({ body: introBody });
+  h.deps.env = { ...env, WHATSAPP_PUBLIC_ORIGIN: PHOTO_ORIGIN };
+  await h.send();
+  assert.equal(h.calls.length, 1);
+  const payload = JSON.parse(h.calls[0][1].body);
+  assert.equal(payload.type, "image");
+  assert.equal(payload.image.link, PHOTO_URL);
+  assert.equal(payload.image.caption, introBody);
+  assert.equal(payload.to, "593991234567");
+  assert.deepEqual(h.finished, [["reply-1", "accepted", "wamid.synthetic.reply"]]);
+});
+test("Una respuesta que no es la presentación se envía solo como texto", async () => {
+  const h = setup({ body: "Mide 60 cm de diámetro." });
+  h.deps.env = { ...env, WHATSAPP_PUBLIC_ORIGIN: PHOTO_ORIGIN };
+  await h.send();
+  assert.equal(h.calls.length, 1);
+  assert.equal(JSON.parse(h.calls[0][1].body).type, "text");
+});
+test("Sin origen público configurado, la presentación se envía solo como texto", async () => {
+  const h = setup({ body: introBody });
+  await h.send();
+  assert.equal(h.calls.length, 1);
+  assert.equal(JSON.parse(h.calls[0][1].body).type, "text");
+});
+test("Si Meta rechaza la foto, el texto se envía igual; un resultado dudoso no se repite", async () => {
+  let n = 0;
+  const rejected = setup({ body: introBody }, () =>
+    ++n === 1
+      ? Response.json({ error: { code: 131026 } }, { status: 400 })
+      : Response.json({ messages: [{ id: "wamid.text.reply" }] }),
+  );
+  rejected.deps.env = { ...env, WHATSAPP_PUBLIC_ORIGIN: PHOTO_ORIGIN };
+  await rejected.send();
+  assert.equal(rejected.calls.length, 2);
+  assert.equal(JSON.parse(rejected.calls[0][1].body).type, "image");
+  assert.equal(JSON.parse(rejected.calls[1][1].body).type, "text");
+  assert.deepEqual(rejected.finished, [["reply-1", "accepted", "wamid.text.reply"]]);
+  const doubtful = setup({ body: introBody }, () => {
+    throw new Error("timeout");
+  });
+  doubtful.deps.env = { ...env, WHATSAPP_PUBLIC_ORIGIN: PHOTO_ORIGIN };
+  await doubtful.send();
+  assert.equal(doubtful.calls.length, 1);
+  assert.equal(doubtful.finished[0][1], "uncertain");
 });
