@@ -168,9 +168,9 @@ test("Rechazar los datos de transferencia no insiste ni vuelve a ofrecerlos", ()
   assert.equal(p.replyDraft, null);
   assert.equal(p.state.mode, "automatic");
 });
-test("Quien pregunta por la entrega después de la presentación recibe también el cierre de pago", () => {
+test("Quien solo pregunta por la entrega recibe esa frase, sin repetir el párrafo ni volver a ofrecer el cierre", () => {
   const first = run("¿Cuánto cuesta?");
   const p = run("¿Cuándo lo entregan?", { ...first.state, infoOffered: false });
-  assert.match(p.replyDraft, /10 días/);
-  assert.equal(p.state.paymentOffered, true);
+  assert.equal(p.replyDraft, "El relieve está listo en 10 días a partir de la confirmación de tu pedido.");
+  assert.equal(p.state.paymentOffered, undefined);
 });
