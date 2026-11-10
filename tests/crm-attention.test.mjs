@@ -16,16 +16,36 @@ const run = (text, state = initialAttentionState(), options = {}) =>
 test("Pedir una foto del medallón deriva a la propietaria mientras no hay una imagen aprobada", () => {
   assert.equal(run("¿Me mandas una foto del medallón?").state.mode, "human");
 });
-test("Pregunta la ciudad y conserva la respuesta sin bloquear el pase por otra obra", () => {
-  const first = run("¿Cuánto cuesta?");
-  assert.match(first.replyDraft, /¿De qué ciudad nos escribes\?/);
-  const second = run("Soy de Cuenca", first.state);
-  assert.equal(second.state.city, "Cuenca");
-  assert.equal(second.handoff, null);
-  assert.doesNotMatch(run("¿Cuánto cuesta?", second.state).replyDraft, /qué ciudad/);
-  assert.equal(run("Guayaquil", first.state).state.city, "Guayaquil");
-  assert.equal(run("Quiero un retrato", first.state).state.mode, "human");
+test("La primera respuesta presenta a Fabricio, el relieve a $245 y ofrece más información sin preguntar la ciudad", () => {
+  for (const text of ["Hola", "¿Cuánto cuesta?", "Hola, quisiera más información"]) {
+    const first = run(text);
+    assert.match(first.replyDraft, /^Hola, soy Fabricio Valverde, autor del Sagrado Corazón de Jesús que se encuentra en la Catedral de Guayaquil/);
+    assert.match(first.replyDraft, /relieve de la Sagrada Familia, hecho 100 % a mano/);
+    assert.match(first.replyDraft, /\$245/);
+    assert.match(first.replyDraft, /¿Te gustaría que te dé más información sobre cómo adquirirlo\?$/);
+    assert.doesNotMatch(first.replyDraft, /ciudad|\$285/);
+    assert.equal(first.state.infoOffered, true);
+  }
+});
+test("Al aceptar más información responde 60 cm, fibra de vidrio sin resina, 10 días y anticipo del 40 % de $98", () => {
+  const first = run("Hola");
+  for (const yes of ["Sí", "Si por favor", "Claro", "ok"]) {
+    const p = run(yes, first.state);
+    assert.match(p.replyDraft, /60 cm/);
+    assert.match(p.replyDraft, /fibra de vidrio/);
+    assert.doesNotMatch(p.replyDraft, /resina/);
+    assert.match(p.replyDraft, /10 días/);
+    assert.match(p.replyDraft, /anticipo del 40 %: \$98\./);
+    assert.equal(p.state.mode, "automatic");
+  }
+  assert.equal(run("No, gracias", first.state).replyDraft, null);
   assert.equal(run("Quiero reservar", first.state).state.mode, "human");
+  assert.equal(run("Quiero un retrato", first.state).state.mode, "human");
+});
+test("Hablar del relieve no deriva como si fuera otra pieza", () => {
+  const p = run("¿Cuánto cuesta el relieve?");
+  assert.equal(p.handoff, null);
+  assert.match(p.replyDraft, /\$245/);
 });
 test("El flujo permanece apagado si no está aprobado o la conversación no pertenece al anuncio autorizado", () => {
   assert.equal(run("cuánto cuesta", undefined, { enabled: false }).replyDraft, null);
@@ -33,8 +53,8 @@ test("El flujo permanece apagado si no está aprobado o la conversación no pert
 });
 test("Informar el medallón no inventa una venta ni un abono y conserva los importes aprobados", () => {
   const p = run("¿Cuánto cuesta el medallón?");
-  assert.match(p.replyDraft, /\$285/);
-  assert.match(p.replyDraft, /\$142,50/);
+  assert.match(p.replyDraft, /\$245/);
+  assert.doesNotMatch(p.replyDraft, /\$285|\$142,50/);
   assert.equal(p.handoff, null);
   assert.equal(p.state.mode, "automatic");
   assert.equal(p.state.medallionExplained, true);
@@ -112,9 +132,9 @@ test("La entrega se promete en 10 días desde la confirmación, sin fecha fija y
 
 test("un segundo mensaje sobre el medallón no repite el párrafo de precio", () => {
   const first = run("Info del medallón", initialAttentionState(), { today: "2026-11-06" });
-  assert.match(first.replyDraft, /\$285/);
-  const second = run("Me interesa el medallón de la Sagrada Familia", first.state, { today: "2026-11-06" });
-  assert.doesNotMatch(second.replyDraft, /\$285/);
+  assert.match(first.replyDraft, /\$245/);
+  const second = run("Me interesa el medallón de la Sagrada Familia", { ...first.state, infoOffered: false }, { today: "2026-11-06" });
+  assert.doesNotMatch(second.replyDraft, /\$245/);
 });
 
 test("Responde exterior, peso y colgar con los datos de la dueña", () => {

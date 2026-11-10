@@ -95,12 +95,12 @@ test("Las plantillas sugeridas no inventan urgencias ni prometen disponibilidad"
 });
 
 const att = load("src/lib/crm/attention-model.ts");
-test("Tras explicar el medallón, una pregunta de precio no repite el párrafo y conserva $285", () => {
+test("Tras explicar el medallón, una pregunta de precio no repite el párrafo y conserva $245", () => {
   const base = { enabled: true, eligibleConversation: true, today: "2026-11-03" };
   const first = att.planAttention({ ...base, state: att.initialAttentionState(), text: "¿Cuánto cuesta?" });
-  assert.match(first.replyDraft, /\$285 y mide 60 cm/);
+  assert.match(first.replyDraft, /Tiene un valor de \$245/);
   const again = att.planAttention({ ...base, state: { ...first.state, city: "Quito" }, text: "¿Y cuál es el precio?" });
-  assert.equal(again.replyDraft, "El medallón tiene un valor de $285.");
+  assert.equal(again.replyDraft, "El relieve tiene un valor de $245.");
   const delivery = att.planAttention({ ...base, state: { ...first.state, city: "Quito" }, text: "¿Cuándo es la entrega?" });
-  assert.equal(delivery.replyDraft, "El medallón está listo en 10 días a partir de la confirmación de tu pedido.");
+  assert.equal(delivery.replyDraft, "El relieve está listo en 10 días a partir de la confirmación de tu pedido.");
 });
