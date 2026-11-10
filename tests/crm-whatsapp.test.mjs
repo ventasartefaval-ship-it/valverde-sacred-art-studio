@@ -158,7 +158,7 @@ test("Se conserva origen, identidad y mensaje antes de reconocer la recepción",
   assert.equal(r.status, 200);
   assert.equal(h.events[0].adId, "789");
   assert.equal(h.events[0].name, "Contacto ficticio");
-  assert.match(h.plans[0].replyDraft, /\$285/);
+  assert.match(h.plans[0].replyDraft, /\$245/);
 });
 test("Una conversación ajena al anuncio aprobado no dispara respuestas ni captura automática", async () => {
   const h = setup();
@@ -177,7 +177,7 @@ test("Solo el teléfono de prueba autorizado y dentro de 30 minutos crea una rev
   assert.equal(h.plans[0].state.mode, "human");
   assert.equal(h.plans[0].state.medallionExplained, false);
   assert.match(h.plans[0].handoff.requestedPiece, /PRUEBA/);
-  assert.match(h.plans[0].replyDraft, /285/);
+  assert.match(h.plans[0].replyDraft, /245/);
 });
 test("Una consulta por medallón escultórico entra sin referencia conservando anuncio nulo", async () => {
   const h = setup({ ...env, WHATSAPP_APPROVED_POLICY: "medallion-2026-11-01-15nov" });
@@ -191,7 +191,7 @@ test("Una consulta por medallón escultórico entra sin referencia conservando a
   );
   assert.equal(h.events.length, 1);
   assert.equal(h.events[0].adId, null);
-  assert.match(h.plans[0].replyDraft, /\$285/);
+  assert.match(h.plans[0].replyDraft, /\$245/);
 });
 test("La excepción no captura saludos u otras obras; las consultas mixtas derivan y siguen necesitando política aprobada", async () => {
   for (const body of ["Hola", "Quiero un retrato"]) {
