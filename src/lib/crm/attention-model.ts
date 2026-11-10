@@ -5,6 +5,8 @@ export type AttentionState = {
   medallionExplained: boolean;
   /** Se ofreció «más información sobre cómo adquirirlo» y se espera la respuesta. */
   infoOffered?: boolean;
+  /** Se ofreció enviar los datos de transferencia y se espera la respuesta. */
+  paymentOffered?: boolean;
   city?: string;
 };
 export type AttentionPlan = {
@@ -29,6 +31,11 @@ export const DELIVERY = "El relieve está listo en 10 días a partir de la confi
 export const DEPOSIT = "Para separarlo solicitamos un anticipo del 40 %: $98.";
 /** Sin resina (10 nov 2026): solo fibra de vidrio. */
 export const DETAILS = `Mide 60 cm de diámetro y está elaborado en fibra de vidrio. Es apto para interior y exterior, es para colgar y pesa 6 libras. ${DELIVERY} ${DEPOSIT}`;
+/** Cierre de venta aprobado por la dueña (10 nov 2026): ofrece sus datos de transferencia. */
+export const PAYMENT_QUESTION =
+  "¿Deseas que te envíe mis datos para la transferencia y me pasas tus datos para la factura?";
+/** La información del relieve va siempre acompañada de la oferta de cierre. */
+export const INFO_AND_PAYMENT = `${DETAILS} ${PAYMENT_QUESTION}`;
 
 /** The caller must first verify the official number, approved ad and stored session.
  * A handoff acknowledgement can only be sent after durable CRM storage succeeds.
