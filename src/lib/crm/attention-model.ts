@@ -3,6 +3,8 @@ export type AttentionState = {
   mode: "automatic" | "human" | "stopped";
   awaitingPiece: boolean;
   medallionExplained: boolean;
+  /** Se ofreció «más información sobre cómo adquirirlo» y se espera la respuesta. */
+  infoOffered?: boolean;
   city?: string;
 };
 export type AttentionPlan = {
@@ -17,10 +19,16 @@ export const initialAttentionState = (): AttentionState => ({
 });
 const folded = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 export const ATTENTION_POLICY_VERSION = "medallion-2026-11-01-15nov";
-const facts =
-  "El medallón de la Sagrada Familia en tono beige tiene un valor de $285 y mide 60 cm de diámetro. Está elaborado en resina y fibra de vidrio, materiales que lo hacen resistente y duradero.";
+/** Presentación aprobada por la dueña (10 nov 2026): habla Fabricio Valverde, $245, hecho a mano. */
+export const INTRO =
+  "Hola, soy Fabricio Valverde, autor del Sagrado Corazón de Jesús que se encuentra en la Catedral de Guayaquil. Hoy te presento mi nuevo proyecto: un relieve de la Sagrada Familia, hecho 100 % a mano en un proceso artesanal. Tiene un valor de $245.";
+export const INTRO_QUESTION = "¿Te gustaría que te dé más información sobre cómo adquirirlo?";
 /** Plazo aprobado por la dueña (7 nov 2026): 10 días desde que se confirma el pedido, sin fecha fija. */
-export const DELIVERY = "El medallón está listo en 10 días a partir de la confirmación de tu pedido.";
+export const DELIVERY = "El relieve está listo en 10 días a partir de la confirmación de tu pedido.";
+/** Anticipo aprobado por la dueña (10 nov 2026): 40 % de $245. */
+export const DEPOSIT = "Para separarlo solicitamos un anticipo del 40 %: $98.";
+/** Sin resina (10 nov 2026): solo fibra de vidrio. */
+export const DETAILS = `Mide 60 cm de diámetro y está elaborado en fibra de vidrio. Es apto para interior y exterior, es para colgar y pesa 6 libras. ${DELIVERY} ${DEPOSIT}`;
 
 /** The caller must first verify the official number, approved ad and stored session.
  * A handoff acknowledgement can only be sent after durable CRM storage succeeds.
@@ -61,12 +69,12 @@ export function planAttention(input: {
     return pass("Atención personal solicitada");
 
   // Negated product requests remain ambiguous: a person resolves them without a false sale.
-  const anotherPiece = /\b(crucifijo|cruz|retrato|paisaje|virgen|escultura|mural|retablo|busto|cuadro|relieve)\b/.exec(
+  const anotherPiece = /\b(crucifijo|cruz|retrato|paisaje|virgen|escultura|mural|retablo|busto|cuadro)\b/.exec(
     t,
   );
   if (
     anotherPiece &&
-    /\b(no|sin)\b.{0,25}\b(crucifijo|cruz|retrato|paisaje|virgen|escultura|mural|retablo|busto|cuadro|relieve)\b/.test(
+    /\b(no|sin)\b.{0,25}\b(crucifijo|cruz|retrato|paisaje|virgen|escultura|mural|retablo|busto|cuadro)\b/.test(
       t,
     )
   )
@@ -94,6 +102,18 @@ export function planAttention(input: {
     )
   )
     return pass("Intención de compra o abono; requiere confirmación humana");
+  // Respuesta a «¿Te gustaría que te dé más información sobre cómo adquirirlo?».
+  if (state.infoOffered) {
+    state.infoOffered = false;
+    if (/^(no|no gracias|no por ahora|por ahora no|todavia no|aun no)[!.,\s]*(gracias)?[!.\s]*$/.test(t)) return stay(null);
+    if (
+      /^(si|sii+|claro|dale|ok|okay|bueno|por favor|me interesa|me gustaria|de una|porfa|porfavor)\b/.test(t) ||
+      /\b(si por favor|mas info(?:rmacion)?|como (lo )?(adquiero|adquirirlo|compro|comprarlo))\b/.test(t)
+    )
+      return stay(DETAILS);
+  }
+  if (state.medallionExplained && /\b(mas info(?:rmacion)?|detalles|como (lo )?(adquiero|adquirirlo|compro|comprarlo))\b/.test(t))
+    return stay(DETAILS);
   // Preguntas frecuentes aprobadas por la dueña (6 nov 2026): uso, peso y montaje.
   const faq = (
     [
@@ -107,7 +127,7 @@ export function planAttention(input: {
   if (faq.length && !/\b(precio|cuesta|cuanto vale|valor|medid[ae]s?|tamano|diametro|entrega|plazo|anticipo|abono)\b/.test(t))
     return stay(faq.join(" "));
   if (
-    /\b(medallon|sagrada familia|precio|cuesta|cuanto|valor|medid[ae]s?|tamano|diametro|material|resina|fibra|rompe|entrega(?:n|s|mos|r)?|plazo|dias|anticipo|abono)\b/.test(
+    /\b(medallon|relieve|sagrada familia|precio|cuesta|cuanto|valor|info|informacion|medid[ae]s?|tamano|diametro|material|resina|fibra|rompe|entrega(?:n|s|mos|r)?|plazo|dias|anticipo|abono)\b/.test(
       t,
     )
   ) {
@@ -115,11 +135,11 @@ export function planAttention(input: {
     // Ya explicado: responde solo lo que se pregunta, sin repetir el párrafo completo.
     if (state.medallionExplained) {
       const parts = [
-        [/\b(precio|cuesta|cuanto|valor)\b/, "El medallón tiene un valor de $285."],
+        [/\b(precio|cuesta|cuanto|valor)\b/, "El relieve tiene un valor de $245."],
         [/\b(medid[ae]s?|tamano|diametro)\b/, "Mide 60 cm de diámetro."],
-        [/\b(material|resina|fibra|rompe)\b/, "Está elaborado en resina y fibra de vidrio, materiales resistentes."],
+        [/\b(material|resina|fibra|rompe)\b/, "Está elaborado en fibra de vidrio, un material resistente."],
         [/\b(entrega(?:n|s|mos|r)?|plazo|dias|demora)\b/, DELIVERY],
-        [/\b(anticipo|abono)\b/, "Para ordenar la obra solicitamos un anticipo del 50 %: $142,50."],
+        [/\b(anticipo|abono)\b/, DEPOSIT],
         [/\b(exterior|interior|afuera|intemperie|sol|lluvia)\b/, "Es apto tanto para exterior como para interior."],
         [/\b(pesa|peso|pesado|libras|kilos?)\b/, "Pesa 6 libras."],
         [/\b(colgar|cuelga|colgarlo|pared|instala(?:r|cion)?)\b/, "Es para colgar."],
@@ -127,10 +147,11 @@ export function planAttention(input: {
       const answer = parts.filter(([re]) => re.test(t)).map(([, text]) => text);
       if (answer.length) return stay(answer.join(" "));
       // Ya se explicó y no preguntó nada nuevo: nunca repetir el párrafo completo.
-      return stay("¿Qué más te gustaría saber del medallón? Con gusto te ayudo.");
+      return stay("¿Qué más te gustaría saber del relieve? Con gusto te ayudo.");
     }
     state.medallionExplained = true;
-    return stay(facts + (asksDelivery ? ` ${DELIVERY}` : "") + (state.city ? "" : " ¿De qué ciudad nos escribes?"));
+    state.infoOffered = true;
+    return stay(`${INTRO}${asksDelivery ? ` ${DELIVERY}` : ""} ${INTRO_QUESTION}`);
   }
   if (state.medallionExplained && !state.city) {
     const declared =
@@ -144,13 +165,15 @@ export function planAttention(input: {
       (commonCities.test(t) ? original.replace(/[.!]+$/, "").trim() : "");
     if (city) {
       state.city = city;
-      return stay("Gracias. ¿Qué más te gustaría saber del medallón?");
+      return stay("Gracias. ¿Qué más te gustaría saber del relieve?");
     }
   }
-  if (/^(hola|buen(?:os dias|as tardes|as noches)|saludos|buen dia)[!.\s]*$/.test(t))
-    return stay(
-      "Hola, soy el asistente virtual de Valverde Sacrum. ¿Qué te gustaría saber del medallón de la Sagrada Familia?",
-    );
+  if (/^(hola|buen(?:os dias|as tardes|as noches)|saludos|buen dia)[!.\s]*$/.test(t)) {
+    if (state.medallionExplained) return stay("Hola, ¿qué más te gustaría saber del relieve?");
+    state.medallionExplained = true;
+    state.infoOffered = true;
+    return stay(`${INTRO} ${INTRO_QUESTION}`);
+  }
   if (/^(gracias|muchas gracias|ok|okay|listo|de acuerdo)[!.\s]*$/.test(t)) return stay(null);
   return pass("Consulta fuera de las respuestas aprobadas");
 }
