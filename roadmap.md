@@ -50,5 +50,5 @@
 ## Cierre de venta con datos de pago (10 nov 2026)
 - [x] Foto de Fabricio en el primer mensaje (asset publicado; se envía con la presentación en ambos anuncios; si Meta la rechaza, sale solo el texto)
 - [x] Pregunta final tras la información: «¿Deseas que te envíe mis datos para la transferencia y me pasas tus datos para la factura?»
-- [ ] Si responden que sí: enviar los datos de transferencia. Por ahora pasa a una persona del taller. Bloqueado: la propietaria debe dar sus datos (o la foto con los datos) para poder enviarlos.
+- [x] Si responden que sí: «Te paso con la persona del taller para coordinar la transferencia y la factura» — aprobado por la propietaria el 10 nov 2026. Opcional y sin fecha: datos de transferencia para que el asistente los envíe solo.
 - [x] Corrección: «qué se ofreció» se deduce del último mensaje realmente enviado; antes se perdía y un «Sí» pasaba a una persona
