@@ -46,3 +46,8 @@
 ## Nueva presentación del artista (10 nov 2026)
 - [x] Textos nuevos (Fabricio, $245, 40 % = $98, sin resina, sin ciudad) listos y probados; falta publicar con permiso.
 - [ ] Foto de Fabricio en el primer mensaje: esperando que la usuaria adjunte la foto. Respuesta inicial con foto de Fabricio Valverde + presentación como autor del Sagrado Corazón de Jesús (Catedral de Guayaquil), "relieve de la Sagrada Familia", $245, 100 % hecho a mano — para ambos anuncios (…320196 y …630196). Bloqueado: esperando confirmación de textos, precio ($245 reemplaza $285) y la foto del artista. Cerrar con «¿Te gustaría que te dé más información de cómo adquirirlo?» en vez de preguntar la ciudad.
+
+## Cierre de venta con datos de pago (10 nov 2026)
+- [x] Foto de Fabricio en el primer mensaje (asset publicado; se envía con la presentación en ambos anuncios)
+- [ ] Pregunta final tras la información: «¿Deseas que te envíe mis datos para la transferencia y me pasas tus datos para la factura?»
+- [ ] Si responden que sí: enviar los datos de transferencia. Bloqueado: la propietaria debe dar sus datos (o la foto con los datos) para poder enviarlos.
