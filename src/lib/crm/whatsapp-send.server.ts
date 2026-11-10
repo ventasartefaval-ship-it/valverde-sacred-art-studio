@@ -1,5 +1,12 @@
-import { ATTENTION_POLICY_VERSION } from "./attention-model";
+import { ATTENTION_POLICY_VERSION, INTRO } from "./attention-model";
 import type { WhatsAppEnv } from "./whatsapp-webhook.server";
+/**
+ * Foto de presentación del artista (asset pointer: src/assets/fabricio-valverde.jpg.asset.json).
+ * La sirve la infraestructura de assets de Lovable en el propio origen de la app.
+ */
+const ARTIST_PHOTO_PATH = "/__l5e/assets-v1/7e4861f8-cb80-4691-95d7-91269f21c9a9/fabricio-valverde.jpg";
+/** WhatsApp admite como máximo 1024 caracteres de descripción junto a una imagen. */
+const MAX_CAPTION = 1024;
 type ReplyClaim = {
   id: string;
   body: string;
@@ -20,6 +27,13 @@ export type WhatsAppReplyStore = {
     providerId: string | null,
   ): Promise<void>;
 };
+type Outcome = { status: "accepted" | "uncertain" | "failed"; providerId: string | null };
+/** Enlace público de la foto, o cadena vacía si el origen de la app no está bien configurado. */
+function artistPhoto(env: WhatsAppEnv) {
+  const origin = (env["WHATSAPP_PUBLIC_ORIGIN"] ?? "").trim().replace(/\/+$/, "");
+  if (!/^https:\/\/[^\s]+$/.test(origin)) return "";
+  return origin + ARTIST_PHOTO_PATH;
+}
 /** One transport attempt only. An uncertain result always needs a person, never an automatic retry. */
 export async function dispatchWhatsAppReply(
   deps: { env: WhatsAppEnv; store: WhatsAppReplyStore; http?: typeof fetch; now?: () => number },
@@ -68,49 +82,72 @@ export async function dispatchWhatsAppReply(
     }
     return;
   }
-  let result: "accepted" | "uncertain" | "failed" = "uncertain",
-    providerId: string | null = null;
-  try {
-    const response = await (deps.http ?? fetch)(
-      `https://graph.facebook.com/${version}/${phone}/messages`,
-      {
+  const url = `https://graph.facebook.com/${version}/${phone}/messages`;
+  const http = deps.http ?? fetch;
+  /** Un solo intento de transporte. Lo que no se confirma, se informa; nunca se repite. */
+  const post = async (payload: object): Promise<Outcome> => {
+    try {
+      const response = await http(url, {
         method: "POST",
         headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          messaging_product: "whatsapp",
-          recipient_type: "individual",
-          to: claim.recipient,
-          type: "text",
-          text: { body: claim.body, preview_url: false },
-        }),
+        body: JSON.stringify(payload),
         redirect: "manual",
         signal: AbortSignal.timeout(8000),
-      },
-    );
-    if (response.ok) {
-      const payload = await response.json();
-      const value = payload?.messages?.[0]?.id;
-      if (typeof value === "string" && value.length > 0 && value.length <= 256) {
-        result = "accepted";
-        providerId = value;
+      });
+      if (response.ok) {
+        const sent = await response.json().catch(() => null);
+        const value = (sent as { messages?: { id?: unknown }[] } | null)?.messages?.[0]?.id;
+        if (typeof value === "string" && value.length > 0 && value.length <= 256)
+          return { status: "accepted", providerId: value };
+        return { status: "uncertain", providerId: null };
       }
-    } else if (response.status >= 400 && response.status < 500) {
-      result = "failed";
-      const payload = await response.json().catch(() => null);
-      const code = payload?.error?.code,
-        subcode = payload?.error?.error_subcode;
+      const rejected = await response.json().catch(() => null);
+      const code = (rejected as { error?: { code?: unknown } } | null)?.error?.code;
+      const subcode = (rejected as { error?: { error_subcode?: unknown } } | null)?.error?.error_subcode;
       // Diagnostic metadata only. Never log the body, message, recipient or credentials.
       console.warn("valverde_whatsapp_send_rejected", {
         status: response.status,
         code: Number.isSafeInteger(code) ? code : null,
         subcode: Number.isSafeInteger(subcode) ? subcode : null,
       });
+      // 3xx y 4xx: el proveedor respondió y no entregó nada. 5xx: no se sabe si llegó.
+      return { status: response.status < 500 ? "failed" : "uncertain", providerId: null };
+    } catch {
+      /* Timeout o respuesta ilegible: no se sabe si llegó. Nunca se repite. */
+      return { status: "uncertain", providerId: null };
     }
-  } catch {
-    /* No second request after a timeout or unknown provider response. */
+  };
+  const photo = artistPhoto(env);
+  const showPhoto =
+    claim.kind === "answer" && !!photo && claim.body.startsWith(INTRO) && claim.body.length <= MAX_CAPTION;
+  let result: Outcome = { status: "uncertain", providerId: null };
+  if (showPhoto) {
+    result = await post({
+      messaging_product: "whatsapp",
+      recipient_type: "individual",
+      to: claim.recipient,
+      type: "image",
+      image: { link: photo, caption: claim.body },
+    });
+    // Aceptada o no confirmada: aquí termina. Solo un rechazo confirmado permite intentar el texto.
+    if (result.status !== "failed") {
+      try {
+        await deps.store.finish(id, result.status, result.providerId);
+      } catch {
+        /* Never resend an unconfirmed accepted request. */
+      }
+      return;
+    }
   }
+  result = await post({
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to: claim.recipient,
+    type: "text",
+    text: { body: claim.body, preview_url: false },
+  });
   try {
-    await deps.store.finish(id, result, providerId);
+    await deps.store.finish(id, result.status, result.providerId);
   } catch {
     /* Never resend an unconfirmed accepted request. */
   }
