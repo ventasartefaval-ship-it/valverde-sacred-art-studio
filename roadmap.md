@@ -44,4 +44,4 @@
 - [x] Reconocer el anuncio nuevo del medallón en WhatsApp: ambos anuncios guardados (falta publicar junto con el plazo de 10 días, con permiso de la usuaria)
 
 ## Nueva presentación del artista (10 nov 2026)
-- [ ] Respuesta inicial con foto de Fabricio Valverde + presentación como autor del Sagrado Corazón de Jesús (Catedral de Guayaquil), "relieve de la Sagrada Familia", $245, 100 % hecho a mano — para ambos anuncios (…320196 y …630196). Bloqueado: esperando confirmación de textos, precio ($245 reemplaza $285) y la foto del artista.
+- [ ] Respuesta inicial con foto de Fabricio Valverde + presentación como autor del Sagrado Corazón de Jesús (Catedral de Guayaquil), "relieve de la Sagrada Familia", $245, 100 % hecho a mano — para ambos anuncios (…320196 y …630196). Bloqueado: esperando confirmación de textos, precio ($245 reemplaza $285) y la foto del artista. Cerrar con «¿Te gustaría que te dé más información de cómo adquirirlo?» en vez de preguntar la ciudad.
