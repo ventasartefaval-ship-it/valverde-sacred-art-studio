@@ -116,11 +116,36 @@ export function planAttention(input: {
     if (
       /^(si|sii+|claro|dale|ok|okay|bueno|por favor|me interesa|me gustaria|de una|porfa|porfavor)\b/.test(t) ||
       /\b(si por favor|mas info(?:rmacion)?|como (lo )?(adquiero|adquirirlo|compro|comprarlo))\b/.test(t)
-    )
-      return stay(DETAILS);
+    ) {
+      state.paymentOffered = true;
+      return stay(INFO_AND_PAYMENT);
+    }
   }
-  if (state.medallionExplained && /\b(mas info(?:rmacion)?|detalles|como (lo )?(adquiero|adquirirlo|compro|comprarlo))\b/.test(t))
-    return stay(DETAILS);
+  // Respuesta a «¿Deseas que te envíe mis datos para la transferencia...?».
+  if (state.paymentOffered) {
+    state.paymentOffered = false;
+    if (/^(no|no gracias|no por ahora|por ahora no|todavia no|aun no)[!.,\s]*(gracias)?[!.\s]*$/.test(t)) return stay(null);
+    if (
+      /^(si|sii+|claro|dale|ok|okay|bueno|por favor|me interesa|me gustaria|de una|porfa|porfavor)\b/.test(t) ||
+      /\b(datos|transferencia|cuenta|factura)\b/.test(t)
+    ) {
+      // Sin datos de transferencia guardados, una persona del taller los envía; nunca se inventan.
+      return {
+        state: { ...state, mode: "human", awaitingPiece: false },
+        replyDraft:
+          "Perfecto. Te paso con la persona del taller para coordinar la transferencia y la factura.",
+        handoff: {
+          reason: "Datos de transferencia y factura solicitados",
+          requestedPiece: null,
+          message: original,
+        },
+      };
+    }
+  }
+  if (state.medallionExplained && /\b(mas info(?:rmacion)?|detalles|como (lo )?(adquiero|adquirirlo|compro|comprarlo))\b/.test(t)) {
+    state.paymentOffered = true;
+    return stay(INFO_AND_PAYMENT);
+  }
   // Preguntas frecuentes aprobadas por la dueña (6 nov 2026): uso, peso y montaje.
   const faq = (
     [
