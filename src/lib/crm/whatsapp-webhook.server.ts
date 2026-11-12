@@ -3,6 +3,7 @@ import {
   planAttention,
   ATTENTION_POLICY_VERSION,
   INTRO_QUESTION,
+  PREVIOUS_INTRO_QUESTIONS,
   PAYMENT_QUESTION,
   type AttentionPlan,
   type AttentionState,
@@ -154,7 +155,8 @@ export function createWhatsAppWebhook(deps: {
         const state = prior?.state ?? initialAttentionState();
         // Qué se ofreció se deduce de lo que realmente se envió, no de un estado guardado.
         if (prior?.lastReply) {
-          state.infoOffered = prior.lastReply.includes(INTRO_QUESTION);
+          const lastReply = prior.lastReply;
+          state.infoOffered = [INTRO_QUESTION, ...PREVIOUS_INTRO_QUESTIONS].some((q) => lastReply.includes(q));
           state.paymentOffered = prior.lastReply.includes(PAYMENT_QUESTION);
         }
         const stale = !!prior && event.occurredAt < prior.latestAt;

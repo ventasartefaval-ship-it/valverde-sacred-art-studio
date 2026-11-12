@@ -16,24 +16,23 @@ const run = (text, state = initialAttentionState(), options = {}) =>
 test("Pedir una foto del medallón deriva a la propietaria mientras no hay una imagen aprobada", () => {
   assert.equal(run("¿Me mandas una foto del medallón?").state.mode, "human");
 });
-test("La primera respuesta presenta a Fabricio, el relieve a $245 y ofrece más información sin preguntar la ciudad", () => {
+test("La primera respuesta agradece, da 60 cm, fibra de vidrio y $245, y pregunta por el proceso de compra", () => {
   for (const text of ["Hola", "¿Cuánto cuesta?", "Hola, quisiera más información"]) {
     const first = run(text);
-    assert.match(first.replyDraft, /^Hola, soy Fabricio Valverde, autor del Sagrado Corazón de Jesús que se encuentra en la Catedral de Guayaquil/);
-    assert.match(first.replyDraft, /relieve de la Sagrada Familia, hecho 100 % a mano/);
+    assert.match(first.replyDraft, /^Hola, gracias por tu interés en nuestro relieve de la Sagrada Familia\./);
+    assert.match(first.replyDraft, /Mide 60 cm de diámetro y está elaborado en fibra de vidrio\./);
     assert.match(first.replyDraft, /\$245/);
-    assert.match(first.replyDraft, /¿Te gustaría que te dé más información sobre cómo adquirirlo\?$/);
-    assert.doesNotMatch(first.replyDraft, /ciudad|\$285/);
+    assert.match(first.replyDraft, /¿Te gustaría saber más sobre el proceso de compra\?$/);
+    assert.doesNotMatch(first.replyDraft, /ciudad|\$285|resina/);
     assert.equal(first.state.infoOffered, true);
   }
 });
-test("Al aceptar más información responde 60 cm, fibra de vidrio sin resina, 10 días y anticipo del 40 % de $98", () => {
+test("Al aceptar más información responde sin repetir la medida: 6 libras, 10 días y anticipo del 40 % de $98", () => {
   const first = run("Hola");
-  for (const yes of ["Sí", "Si por favor", "Claro", "ok"]) {
+  for (const yes of ["Sí", "Si por favor", "Claro", "ok", "Quiero saber el proceso"]) {
     const p = run(yes, first.state);
-    assert.match(p.replyDraft, /60 cm/);
-    assert.match(p.replyDraft, /fibra de vidrio/);
-    assert.doesNotMatch(p.replyDraft, /resina/);
+    assert.doesNotMatch(p.replyDraft, /60 cm|resina/);
+    assert.match(p.replyDraft, /6 libras/);
     assert.match(p.replyDraft, /10 días/);
     assert.match(p.replyDraft, /anticipo del 40 %: \$98\./);
     assert.equal(p.state.mode, "automatic");
@@ -153,7 +152,7 @@ test("Al preguntar el peso también se da la medida, sin repetirla dos veces", (
 test("La información del relieve cierra ofreciendo los datos de transferencia y la factura", () => {
   const first = run("Hola");
   const p = run("Sí", first.state);
-  assert.match(p.replyDraft, /60 cm/);
+  assert.match(p.replyDraft, /6 libras/);
   assert.match(p.replyDraft, /10 días/);
   assert.match(p.replyDraft, /anticipo del 40 %: \$98\./);
   assert.match(p.replyDraft, /¿Deseas que te envíe mis datos para la transferencia y me pasas tus datos para la factura\?$/);

@@ -21,10 +21,12 @@ export const initialAttentionState = (): AttentionState => ({
 });
 const folded = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 export const ATTENTION_POLICY_VERSION = "medallion-2026-11-01-15nov";
-/** Presentación aprobada por la dueña (10 nov 2026): habla Fabricio Valverde, $245, hecho a mano. */
+/** Primer mensaje aprobado por la dueña (11 nov 2026): agradece, medida, fibra y $245. */
 export const INTRO =
-  "Hola, soy Fabricio Valverde, autor del Sagrado Corazón de Jesús que se encuentra en la Catedral de Guayaquil. Hoy te presento mi nuevo proyecto: un relieve de la Sagrada Familia, hecho 100 % a mano en un proceso artesanal. Tiene un valor de $245.";
-export const INTRO_QUESTION = "¿Te gustaría que te dé más información sobre cómo adquirirlo?";
+  "Hola, gracias por tu interés en nuestro relieve de la Sagrada Familia. Mide 60 cm de diámetro y está elaborado en fibra de vidrio. Tiene un valor de $245.";
+export const INTRO_QUESTION = "¿Te gustaría saber más sobre el proceso de compra?";
+/** Preguntas enviadas antes; un «sí» a ellas sigue llevando a la información de compra. */
+export const PREVIOUS_INTRO_QUESTIONS = ["¿Te gustaría que te dé más información sobre cómo adquirirlo?"];
 /** Plazo aprobado por la dueña (7 nov 2026): 10 días desde que se confirma el pedido, sin fecha fija. */
 export const DELIVERY = "El relieve está listo en 10 días a partir de la confirmación de tu pedido.";
 /** Anticipo aprobado por la dueña (10 nov 2026): 40 % de $245. */
@@ -35,8 +37,8 @@ export const WEIGHT_ANSWER = "Pesa 6 libras y mide 60 cm de diámetro.";
 /** Evita repetir la medida cuando la respuesta del peso ya la trae incluida. */
 const uniqueAnswers = (texts: string[]) =>
   texts.filter((text) => !(text === SIZE_ANSWER && texts.includes(WEIGHT_ANSWER)));
-/** Sin resina (10 nov 2026): solo fibra de vidrio. */
-export const DETAILS = `Mide 60 cm de diámetro y está elaborado en fibra de vidrio. Es apto para interior y exterior, es para colgar y pesa 6 libras. ${DELIVERY} ${DEPOSIT}`;
+/** La medida y el material ya van en el primer mensaje (11 nov 2026); aquí no se repiten. */
+export const DETAILS = `Es apto para interior y exterior, es para colgar y pesa 6 libras. ${DELIVERY} ${DEPOSIT}`;
 /** Cierre de venta aprobado por la dueña (10 nov 2026): ofrece sus datos de transferencia. */
 export const PAYMENT_QUESTION =
   "¿Deseas que te envíe mis datos para la transferencia y me pasas tus datos para la factura?";
@@ -115,13 +117,13 @@ export function planAttention(input: {
     )
   )
     return pass("Intención de compra o abono; requiere confirmación humana");
-  // Respuesta a «¿Te gustaría que te dé más información sobre cómo adquirirlo?».
+  // Respuesta a «¿Te gustaría saber más sobre el proceso de compra?».
   if (state.infoOffered) {
     state.infoOffered = false;
     if (/^(no|no gracias|no por ahora|por ahora no|todavia no|aun no)[!.,\s]*(gracias)?[!.\s]*$/.test(t)) return stay(null);
     if (
       /^(si|sii+|claro|dale|ok|okay|bueno|por favor|me interesa|me gustaria|de una|porfa|porfavor)\b/.test(t) ||
-      /\b(si por favor|mas info(?:rmacion)?|como (lo )?(adquiero|adquirirlo|compro|comprarlo))\b/.test(t)
+      /\b(si por favor|mas info(?:rmacion)?|proceso( de compra)?|como (lo )?(adquiero|adquirirlo|compro|comprarlo))\b/.test(t)
     ) {
       state.paymentOffered = true;
       return stay(INFO_AND_PAYMENT);

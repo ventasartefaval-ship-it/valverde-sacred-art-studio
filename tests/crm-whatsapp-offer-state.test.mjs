@@ -14,7 +14,7 @@ vm.runInNewContext(transpiled("src/lib/crm/attention-model.ts"), {
   module: attention,
   exports: attention.exports,
 });
-const { planAttention, INTRO, INTRO_QUESTION, PAYMENT_QUESTION } = attention.exports;
+const { planAttention, INTRO, INTRO_QUESTION, PREVIOUS_INTRO_QUESTIONS, PAYMENT_QUESTION } = attention.exports;
 
 const storeModule = { exports: {} };
 vm.runInNewContext(transpiled("src/lib/crm/whatsapp-store.server.ts"), {
@@ -65,7 +65,7 @@ function storeWith(rows, capture) {
   );
 }
 const offered = (lastReply) => ({
-  infoOffered: !!lastReply && lastReply.includes(INTRO_QUESTION),
+  infoOffered: !!lastReply && [INTRO_QUESTION, ...PREVIOUS_INTRO_QUESTIONS].some((q) => lastReply.includes(q)),
   paymentOffered: !!lastReply && lastReply.includes(PAYMENT_QUESTION),
 });
 
@@ -85,7 +85,7 @@ test("Lo que se ofreció se deduce del último mensaje realmente enviado", async
     enabled: true,
     eligibleConversation: true,
   });
-  assert.match(plan.replyDraft, /60 cm/);
+  assert.match(plan.replyDraft, /6 libras/);
   assert.match(plan.replyDraft, /¿Deseas que te envíe mis datos para la transferencia/);
   assert.equal(plan.state.paymentOffered, true);
 });
@@ -161,4 +161,14 @@ test("Si la base no responde por la última respuesta, el asistente no inventa u
     eligibleConversation: true,
   });
   assert.doesNotMatch(plan.replyDraft ?? "", /60 cm/);
+});
+
+test("Quien recibió la pregunta anterior «cómo adquirirlo» y responde «Sí» recibe la información de compra", () => {
+  const plan = planAttention({
+    state: { mode: "automatic", awaitingPiece: false, medallionExplained: true, ...offered("Hola... ¿Te gustaría que te dé más información sobre cómo adquirirlo?") },
+    text: "Sí",
+    enabled: true,
+    eligibleConversation: true,
+  });
+  assert.match(plan.replyDraft, /anticipo del 40 %: \$98\./);
 });
