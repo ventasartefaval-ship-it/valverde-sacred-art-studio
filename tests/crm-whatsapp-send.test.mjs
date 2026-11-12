@@ -179,7 +179,7 @@ test("Los rechazos solo registran códigos numéricos sin mensajes ni claves del
 });
 const PHOTO_ORIGIN = "https://valverde.test";
 const PHOTO_URL =
-  PHOTO_ORIGIN + "/__l5e/assets-v1/7e4861f8-cb80-4691-95d7-91269f21c9a9/fabricio-valverde.jpg";
+  PHOTO_ORIGIN + "/__l5e/assets-v1/2ee0277d-8eba-478c-bbdc-011e6e3ce031/relieve-sagrada-familia.png";
 const introBody = `${INTRO} ${INTRO_QUESTION}`;
 test("La presentación de Fabricio sale con su foto y el mismo texto como descripción", async () => {
   const h = setup({ body: introBody });

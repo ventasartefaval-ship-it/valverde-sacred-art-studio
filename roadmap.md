@@ -56,5 +56,5 @@
 
 ## Primer mensaje más corto (11 nov 2026)
 - [x] Nuevo primer mensaje: «Hola, gracias por tu interés en nuestro relieve de la Sagrada Familia. Mide 60 cm… fibra de vidrio. $245. ¿Te gustaría saber más sobre el proceso de compra?»; el segundo ya no repite medida. Pruebas pasan. Sin publicar.
-- [ ] Cambiar la foto de Fabricio por una foto de la Sagrada Familia — esperando que la usuaria la suba al chat.
+- [x] Foto de Fabricio y trayectoria quitadas; el primer mensaje sale con la foto del relieve.
 - [ ] Publicar — esperando permiso de la usuaria.

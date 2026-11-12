@@ -1,10 +1,10 @@
 import { ATTENTION_POLICY_VERSION, INTRO } from "./attention-model";
 import type { WhatsAppEnv } from "./whatsapp-webhook.server";
 /**
- * Foto de presentación del artista (asset pointer: src/assets/fabricio-valverde.jpg.asset.json).
+ * Foto del relieve de la Sagrada Familia en el primer mensaje (asset pointer: src/assets/relieve-sagrada-familia.png.asset.json).
  * La sirve la infraestructura de assets de Lovable en el propio origen de la app.
  */
-const ARTIST_PHOTO_PATH = "/__l5e/assets-v1/7e4861f8-cb80-4691-95d7-91269f21c9a9/fabricio-valverde.jpg";
+const ARTIST_PHOTO_PATH = "/__l5e/assets-v1/2ee0277d-8eba-478c-bbdc-011e6e3ce031/relieve-sagrada-familia.png";
 /** WhatsApp admite como máximo 1024 caracteres de descripción junto a una imagen. */
 const MAX_CAPTION = 1024;
 type ReplyClaim = {
